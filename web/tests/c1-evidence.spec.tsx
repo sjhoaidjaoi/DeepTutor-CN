@@ -1,0 +1,132 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { expect, it, vi } from 'vitest'
+import { CourseTraining } from '@/components/learning/practice/CourseTraining'
+import { initI18n } from '@/i18n/init'
+import { study } from '@/lib/course-library'
+
+vi.mock('@/lib/course-library', () => ({ study: vi.fn() }))
+initI18n('en')
+const row = {
+  id: 'x',
+  role: 'lesson',
+  slot: 'duplicates.lesson',
+  condition: 'duplicates',
+  item_version: 1,
+  grade: 'partial',
+  correct: null,
+  closed: 30,
+  reason: 'partial',
+  revision: 2,
+  status: 'closed',
+  answer: '1',
+  item: { array: [1, 2, 2], target: 2 },
+}
+const session = {
+  status: { duplicates: 'pending_review' },
+  goals: { duplicates: 'binary' },
+  minutes: { duplicates: 5 },
+  budget: 10,
+  saved: [],
+  plan: [],
+  blocked: [],
+  feasible: true,
+  last: row,
+  history: [row],
+}
+
+it('distinguishes withdrawn evidence from a never seen condition', async () => {
+  vi.mocked(study).mockResolvedValueOnce({
+    ...session,
+    status: { duplicates: 'unseen' },
+    objectives: { binary: { days: 0, conditions: [], next_ms: null, unseen: ['empty', 'beyond'] } },
+    last: { ...row, withdrawn: true },
+    history: [{ ...row, withdrawn: true }],
+  })
+  render(<CourseTraining workspace="w" id="math" />)
+  fireEvent.click(screen.getByText('Plan review'))
+  expect(await screen.findByText(/Seen · no active evidence/)).toBeVisible()
+  expect(screen.getByText(/Unseen conditions/)).toHaveTextContent('empty array')
+})
+
+it('does not call incomplete steps wrong and explicitly requests the explanation', async () => {
+  const call = vi.mocked(study)
+  call.mockResolvedValueOnce(session).mockResolvedValueOnce({
+    ...session,
+    explanation: { id: 'x', solution: '1,hi=mid', steps: ['[0,3) → [0,1)'] },
+  })
+  render(<CourseTraining workspace="w" id="math" />)
+  fireEvent.click(screen.getByText('Plan review'))
+  await screen.findByText(/Missing step/)
+  expect(screen.queryByText(/Answer did not match/)).toBeNull()
+  expect(screen.queryByText('1,hi=mid')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'View solution' }))
+  expect(await screen.findByText('1,hi=mid')).toBeVisible()
+  expect(call).toHaveBeenLastCalledWith(
+    'w',
+    'courses/math/training',
+    expect.objectContaining({ action: 'explain', attempt_id: 'x' })
+  )
+})
+
+it('uses the last valid plan for a correction while preserving an incomplete draft', async () => {
+  const call = vi.mocked(study)
+  const prefs = {
+    goal: '',
+    citation_id: '',
+    minutes: 10,
+    deadline_ms: null,
+    focus: [],
+    locked: [],
+    exclude: [],
+  }
+  call.mockResolvedValueOnce({ ...session, prefs }).mockResolvedValueOnce({
+    ...session,
+    prefs,
+    explanation: { id: 'x', solution: '1,hi=mid', steps: [] },
+  })
+  render(
+    <CourseTraining
+      workspace="w"
+      id="math"
+      sources={[{ id: 'new', label: 'PDF', preview: null }]}
+    />
+  )
+  fireEvent.click(screen.getByText('Plan review'))
+  const view = await screen.findByRole('button', { name: 'View solution' })
+  fireEvent.change(screen.getByLabelText(/Course reference/), { target: { value: 'new' } })
+  fireEvent.change(screen.getByLabelText('Minutes'), { target: { value: '' } })
+  fireEvent.click(view)
+  await screen.findByText('1,hi=mid')
+  expect(call).toHaveBeenLastCalledWith(
+    'w',
+    'courses/math/training',
+    expect.objectContaining({ citation_id: '', minutes: 10 })
+  )
+  expect(screen.getByLabelText(/Course reference/)).toHaveValue('new')
+})
+
+it('submits a revision bound appeal and offers cancellation', async () => {
+  const call = vi.mocked(study)
+  const appealed = { ...row, appealed: true, revision: 3, reason: 'appealed' }
+  call
+    .mockResolvedValueOnce(session)
+    .mockResolvedValueOnce({ ...session, last: appealed, history: [appealed] })
+  render(<CourseTraining workspace="w" id="math" />)
+  fireEvent.click(screen.getByText('Plan review'))
+  fireEvent.click(await screen.findByRole('button', { name: 'Request review' }))
+  fireEvent.change(screen.getByLabelText('Reason for review'), { target: { value: 'ambiguous' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Submit appeal' }))
+  await waitFor(() =>
+    expect(call).toHaveBeenLastCalledWith(
+      'w',
+      'courses/math/training',
+      expect.objectContaining({
+        action: 'appeal',
+        attempt_id: 'x',
+        base_revision: 2,
+        reason: 'ambiguous',
+      })
+    )
+  )
+  expect(await screen.findByRole('button', { name: 'Cancel appeal' })).toBeVisible()
+})

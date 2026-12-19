@@ -1,0 +1,34 @@
+# Standalone file. Never merge this with docker-compose.yml.
+name: deeptutor-campus
+services:
+  deeptutor:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      target: production
+      args:
+        NPM_REGISTRY: "${NPM_REGISTRY:-https://registry.npmjs.org}"
+        PIP_INDEX_URL: "${PIP_INDEX_URL:-}"
+        PIP_TRUSTED_HOST: "${PIP_TRUSTED_HOST:-}"
+        APT_MIRROR: "${APT_MIRROR:-}"
+    user: "${PUID:-1000}:${PGID:-1000}"
+    restart: unless-stopped
+    environment:
+      DEEPTUTOR_CAMPUS: "1"
+      CAMPUS_ORIGIN: "${CAMPUS_ORIGIN:?Set the public HTTPS origin}"
+      CAMPUS_MODEL_STOP: "${CAMPUS_MODEL_STOP:-1}"
+      BACKEND_HOST: 0.0.0.0
+      FRONTEND_HOST: 0.0.0.0
+      BACKEND_WORKERS: "1"
+    volumes:
+      - ../../data:/app/data
+    ports:
+      - "127.0.0.1:8001:8001"
+      - "127.0.0.1:3782:3782"
+    cap_drop:
+      - ALL
+    pids_limit: 512
+    mem_limit: "${CAMPUS_MEM_LIMIT:-4g}"
+    cpus: "${CAMPUS_CPUS:-2.0}"
+    security_opt:
+      - no-new-privileges:true

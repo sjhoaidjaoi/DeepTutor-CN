@@ -1,0 +1,128 @@
+const { chromium } = require('../../../../web/node_modules/playwright')
+const fs = require('node:fs')
+const path = require('node:path')
+const assert = require('node:assert/strict')
+const root = process.env.DEEPTUTOR_HOME
+const url = process.argv[2]
+const trial = process.argv[3] === 'live'
+const [first,second,code] = JSON.parse(fs.readFileSync(path.join(root,'cases.json')))
+assert.equal(url,'http://127.0.0.1:19002/learning/practice')
+assert.equal(process.env.DEEPTUTOR_MODEL_RUNTIME_MODE,trial?'live_test':'offline_test')
+const file = name => path.join(root,name)
+
+async function main(){
+  const browser = await chromium.launch({channel:'chrome',headless:true,args:['--disable-background-networking']})
+  const ctx = await browser.newContext({locale:'zh-CN',viewport:{width:1440,height:1500}})
+  await ctx.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort())
+  const page = await ctx.newPage()
+  // Chromium discards the event-stream body when the application closes its reader.
+  // Clone only these three responses for offline evidence, with no second request.
+  await page.addInitScript(()=>{
+    const original=window.fetch
+    window.fetch=async (...args)=>{
+      const response=await original(...args)
+      if (/\/team\/stream(\?|$)/.test(response.url)) window.teamFrames=response.clone().text()
+      return response
+    }
+  })
+  const errors=[], results=[]
+  page.on('pageerror',err=>errors.push(err.message))
+  page.setDefaultTimeout(30000)
+  const panel=page.getByRole('region',{name:'协作学习方案'})
+  const click=async name=>page.getByRole('button',{name,exact:true}).first().click()
+  async function open(){
+    await page.goto(url,{waitUntil:'domcontentloaded'})
+    await click('课程资料与复习')
+    await click('协作学习')
+  }
+  function save(){fs.writeFileSync(file('browser.json'),JSON.stringify({trial,results,errors},null,2))}
+  try {
+    await open()
+    await panel.getByLabel(/程序设计/).check()
+    await panel.getByText(/检查 Python 代码（可选/).click()
+    for (const [i,question] of [first,second,first].entries()){
+      const native=i===2
+      await panel.getByLabel('学习目标').fill(question)
+      await panel.getByLabel('Python 代码',{exact:true}).fill(question===first?code:'')
+      await panel.evaluate(el=>{
+        window.teamFrames=null
+        window.firstContent=0
+        const observer=new MutationObserver(()=>{
+          if(!window.firstContent && el.querySelector('[data-testid="team-preview"]')?.innerText){
+            window.firstContent=Date.now()
+            observer.disconnect()
+          }
+        })
+        observer.observe(el,{subtree:true,childList:true,characterData:true})
+      })
+      const pending = page.waitForResponse(r=>/\/team\/stream(\?|$)/.test(r.url()),{timeout:245000})
+      const start = Date.now()
+      await click(native?'原版深度执行':'生成学习方案')
+      const response=await pending
+      assert.equal(response.status(),200)
+      await page.waitForFunction(()=>!!window.teamFrames)
+      const frames=(await page.evaluate(()=>window.teamFrames)).split(/\r?\n\r?\n/).filter(s=>s.startsWith('data: ')).map(s=>JSON.parse(s.slice(6)))
+      assert.equal(frames.at(-1).type,'final')
+      const data=frames.at(-1).task
+      await panel.getByText(/复习分配/).waitFor()
+      const elapsed=Date.now()-start
+      const firstContent=await page.evaluate(()=>window.firstContent)
+      const deltas=frames.filter(f=>f.type==='delta').length
+      const fragments=frames.filter(f=>f.task?.kind==='native_delta')
+      results.push({...data,elapsed,firstContentMs:firstContent?firstContent-start:null,deltas,fragments:fragments.length,
+        receivedChars:fragments.reduce((n,f)=>n+f.task.chars,0)})
+      save()
+      if(native){
+        for(const role of ['深度解题','研究对照','编程助教']){
+          await panel.getByText('原版回传 · '+role,{exact:false}).first().waitFor({timeout:3000})
+        }
+        await page.setViewportSize({width:1440,height:2700})
+        await panel.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+      }
+      await panel.screenshot({path:file(native?'native.png':question===first?'parallel.png':'dependent.png'),animations:'disabled'})
+    }
+    await page.setViewportSize({width:390,height:1100})
+    await open()
+    await click('查看协作记录')
+    const history=page.getByRole('region',{name:'近期协作记录'})
+    await history.getByText(/复算结果 20/).first().waitFor()
+    assert.equal(await history.locator('article').count(),3)
+    assert.ok(await history.evaluate(e=>e.scrollWidth<=e.clientWidth+1))
+    await history.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}))
+    await page.screenshot({path:file('history.png'),animations:'disabled'})
+    assert.deepEqual(errors,[])
+    assert.equal(results[1].memory[0].sessions,1)
+    for (const data of results) {
+      assert.equal(data.coordination.mode,data===results[2]?'native':'model')
+      assert.ok(data.firstContentMs>0 && data.firstContentMs<data.elapsed)
+      assert.ok(data.deltas>=1)
+      assert.equal(data.plan.reduce((n,r)=>n+r.minutes,0),20)
+      assert.ok(!JSON.stringify(data.branches).includes('999'))
+    }
+    const native=results[2]
+    assert.ok(native.fragments>3 && native.deltas===4)
+    assert.equal(await history.getByText(/原版回传/).count(),3)
+    assert.ok(native.branches.every(b=>b.native && b.verified))
+    assert.ok(results[1].plan.find(r=>r.course==='程序设计').minutes>10)
+    assert.ok(results[0].coordination.batched && results[1].coordination.batched)
+    if (!trial){
+      assert.equal(native.coordination.retried,'code')
+      assert.deepEqual(results[0].coordination.repaired,['solve','research','code'])
+      const research=native.branches.find(b=>b.role==='research').native.text
+      assert.match(research,/可导/)
+      assert.match(research,/可能导致搜索失败/)
+      assert.doesNotMatch(research,/前者针对连续可微函数/)
+      assert.equal(results[0].coordination.retried,'solve')
+      assert.match(results[1].branches.find(b=>b.role==='teacher').text,/无序数组/)
+      assert.match(results[1].branches.find(b=>b.role==='teacher').text,/排除/)
+      assert.ok(results[0].branches.every(b=>b.verified))
+      assert.deepEqual(results[1].coordination.waves,[['teacher'],['practice']])
+    }
+    console.log('PASS Chrome, two tasks and native execution, reload, course history, narrow screen')
+  } catch(e) {
+    console.error(String(e).slice(0,420))
+    await page.screenshot({path:file('diagnostic.png')})
+    process.exitCode=1
+  } finally {save(); await browser.close()}
+}
+main()

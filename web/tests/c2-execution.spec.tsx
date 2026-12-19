@@ -1,0 +1,139 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { expect, it, vi } from 'vitest'
+import { CourseTraining } from '@/components/learning/practice/CourseTraining'
+import { initI18n } from '@/i18n/init'
+import { study } from '@/lib/course-library'
+
+vi.mock('@/lib/course-library', () => ({ study: vi.fn() }))
+initI18n('en')
+const prefs = {
+  minutes: 15,
+  goal: 'stack',
+  citation_id: '',
+  deadline_ms: null,
+  focus: [],
+  locked: [],
+  exclude: [],
+}
+const execution = {
+  revision: 'a',
+  state: 'ready',
+  completed: [],
+  skipped: [],
+  blocked: [],
+  startable: ['pop'],
+  remaining_ms: 900000,
+  spent_ms: 0,
+  deadline_ms: null,
+  total: 15,
+}
+const initial = {
+  prefs,
+  saved: ['pop'],
+  plan: ['pop'],
+  preview_id: 'x',
+  budget: 15,
+  status: { pop: 'unseen' },
+  minutes: { pop: 3 },
+  goals: { pop: 'stack' },
+  blocked: [],
+  feasible: true,
+  history: [],
+  execution,
+}
+const active = {
+  id: 'id',
+  role: 'lesson',
+  reason: 'no_anchor',
+  condition: 'pop',
+  item: { ops: 'pop()' },
+}
+const running = {
+  ...initial,
+  active,
+  execution: { ...execution, state: 'running', condition: 'pop', revision: 'b', window_ms: 900000 },
+}
+const paused = {
+  ...initial,
+  active: { id: 'id', condition: 'pop' },
+  execution: {
+    ...running.execution,
+    state: 'paused',
+    revision: 'c',
+    remaining_ms: 870000,
+    spent_ms: 30000,
+  },
+}
+const load = (button = 'Plan review') => {
+  render(<CourseTraining workspace="w" id="course" />)
+  fireEvent.click(screen.getByText(button))
+}
+
+it('uses confirmed revisions, hides the paused item and restores the draft on continue', async () => {
+  const call = vi.mocked(study)
+  call
+    .mockResolvedValueOnce(initial)
+    .mockResolvedValueOnce(running)
+    .mockResolvedValueOnce(paused)
+    .mockResolvedValueOnce(running)
+  load('Resume saved plan')
+  fireEvent.click(await screen.findByRole('button', { name: /Start timed/ }))
+  const input = await screen.findByRole('textbox')
+  expect(call).toHaveBeenLastCalledWith(
+    'w',
+    'courses/course/training',
+    expect.objectContaining({ action: 'begin', plan_revision: 'a', condition: 'pop' })
+  )
+  fireEvent.change(input, { target: { value: 'EMPTY' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Pause timer' }))
+  await screen.findByText('14:30')
+  expect(screen.queryByRole('textbox')).toBeNull()
+  expect(call).toHaveBeenLastCalledWith(
+    'w',
+    'courses/course/training',
+    expect.objectContaining({ action: 'pause', plan_revision: 'b' })
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Continue timer' }))
+  expect(await screen.findByRole('textbox')).toHaveValue('EMPTY')
+  expect(call).toHaveBeenLastCalledWith(
+    'w',
+    'courses/course/training',
+    expect.objectContaining({ action: 'continue', plan_revision: 'c' })
+  )
+})
+
+it('shows a preview diff and retains the existing version until explicit confirmation', async () => {
+  const call = vi.mocked(study)
+  call
+    .mockResolvedValueOnce({
+      ...initial,
+      plan: ['full'],
+      minutes: { pop: 3, full: 4 },
+      diff: { added: ['full'], removed: ['pop'], reordered: false },
+    })
+    .mockRejectedValueOnce(new Error('409'))
+  load()
+  expect(await screen.findByText(/Added ·/)).toBeVisible()
+  expect(screen.getByText(/Removed ·/)).toBeVisible()
+  expect(call.mock.lastCall?.[2]).toEqual(expect.objectContaining({ action: 'plan' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm remaining tasks' }))
+  expect(await screen.findByRole('alert')).toBeVisible()
+  expect(call).toHaveBeenLastCalledWith(
+    'w',
+    'courses/course/training',
+    expect.objectContaining({ action: 'save', preview_id: 'x' })
+  )
+})
+
+it('reloads an active timer without requiring a new preview or writing an attempt', async () => {
+  const call = vi.mocked(study)
+  call.mockResolvedValueOnce(paused)
+  render(<CourseTraining workspace="w" id="course" restoreTimer />)
+  expect(await screen.findByText('14:30')).toBeVisible()
+  expect(screen.queryByRole('textbox')).toBeNull()
+  expect(call).toHaveBeenLastCalledWith(
+    'w',
+    'courses/course/training',
+    expect.objectContaining({ action: 'resume' })
+  )
+})

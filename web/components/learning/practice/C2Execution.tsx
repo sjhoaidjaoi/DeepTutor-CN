@@ -1,0 +1,249 @@
+'use client'
+
+import { useEffect, useEffectEvent, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import type { Execution, Session } from '@/lib/course-library'
+
+const btn =
+  'rounded-lg border border-border bg-background px-3 py-2 text-sm hover:bg-muted disabled:opacity-50'
+const primary =
+  'rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground disabled:opacity-50'
+const subtle = 'text-xs leading-5 text-muted-foreground'
+type Send = (action: string, condition?: string) => void
+
+function duration(ms: number, roundUp = false) {
+  const seconds = (roundUp ? Math.ceil : Math.floor)(Math.max(0, ms) / 1000)
+  return [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2, '0')).join(':')
+}
+
+function Clock({ run, send, busy }: { run: Execution; send: Send; busy: boolean }) {
+  const { t } = useTranslation()
+  const [elapsed, setElapsed] = useState(0)
+  const sync = useEffectEvent(() => {
+    if (busy) return false
+    send('resume')
+    return true
+  })
+  useEffect(() => {
+    if (run.window_ms === null) return
+    const origin = performance.now()
+    const end = run.window_ms
+    const tick = () => {
+      const delta = performance.now() - origin
+      setElapsed(delta)
+      if (delta >= end && sync()) window.clearInterval(timer)
+    }
+    const timer = window.setInterval(tick, 500)
+    const refresh = () => {
+      if (!document.hidden) sync()
+    }
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [run])
+  const running = run.state === 'running'
+  const left = run.remaining_ms - (running ? elapsed : 0)
+  return (
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 tabular-nums">
+      <div>
+        <span className={subtle}>{t('c2.remaining')}</span>
+        <strong className="block text-2xl tracking-tight" role="timer">
+          {duration(left, true)}
+        </strong>
+      </div>
+      <div>
+        <span className={subtle}>{t('c2.spent')}</span>
+        <span className="block">{duration(run.spent_ms + (running ? elapsed : 0))}</span>
+      </div>
+      <div>
+        <span className={subtle}>{t('c2.total')}</span>
+        <span className="block">
+          {run.total} {t('study.unit')}
+        </span>
+      </div>
+      {run.window_ms !== null && (run.state === 'paused' || run.window_ms < run.remaining_ms) && (
+        <div>
+          <span className={subtle}>{t('c2.window')}</span>
+          <span className="block">{duration(run.window_ms - elapsed, true)}</span>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function C2Execution({
+  session,
+  send,
+  busy,
+  disabled,
+}: {
+  session: Session
+  send: Send
+  busy: boolean
+  disabled: boolean
+}) {
+  const { t } = useTranslation()
+  const run = session.execution
+  if (!run) return null
+  const labels = (ids: string[]) => ids.map(k => t('study.' + k)).join('、')
+  const active = run.state === 'running' || run.state === 'paused'
+  const unavailable = run.source_invalid || run.blocked.includes(run.condition)
+  return (
+    <section
+      className="min-w-0 space-y-3 rounded-xl border border-border bg-muted/30 p-3"
+      aria-label={t('c2.title')}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <strong>
+          {t('c2.title')} · {t('c2.' + run.state)}
+        </strong>
+        <span className={subtle}>
+          {t('c2.done')} {run.completed.length} /{' '}
+          {run.completed.length + run.skipped.length + session.saved.length}
+        </span>
+      </div>
+      <Clock
+        key={[run.revision, run.spent_ms, run.window_ms, run.remaining_ms].join('-')}
+        run={run}
+        send={send}
+        busy={busy}
+      />
+      {!!run.completed.length && (
+        <p className={subtle}>
+          {t('c2.done')} · {labels(run.completed)}
+        </p>
+      )}
+      {!!run.skipped.length && (
+        <p className={subtle}>
+          {t('c2.skipped')} · {labels(run.skipped)}
+        </p>
+      )}
+      {active ? (
+        <>
+          <p className={subtle}>
+            {t('study.' + run.condition)} · {t('c2.limit')}
+          </p>
+          {unavailable && <p role="alert">{t('c2.lost')}</p>}
+          <div className="flex flex-wrap gap-2">
+            {run.state === 'running' ? (
+              <button className={btn} onClick={() => send('pause')}>
+                {t('c2.pause')}
+              </button>
+            ) : (
+              <button className={primary} disabled={unavailable} onClick={() => send('continue')}>
+                {t('c2.continue')}
+              </button>
+            )}
+            {(run.state === 'paused' || unavailable) && (
+              <button className={btn} onClick={() => send('skip')}>
+                {t('study.skip')}
+              </button>
+            )}
+          </div>
+        </>
+      ) : (
+        !session.active && (
+          <>
+            {!!session.saved.length && (
+              <p className={subtle} role="status">
+                {t('study.saved')} · {session.saved.map(k => t('study.' + k)).join(' → ')}
+              </p>
+            )}
+            {session.saved.map((key, i) => (
+              <div key={key} className="flex flex-wrap items-center gap-2">
+                <span className="min-w-0 flex-1 text-sm">
+                  {i + 1}. {t('study.' + key)}
+                  <span className={'block ' + subtle}>
+                    {session.minutes[key]} {t('study.unit')}
+                    {!run.startable.includes(key) &&
+                      ' · ' +
+                        t(
+                          run.source_invalid
+                            ? 'study.unavailable'
+                            : run.blocked.includes(key)
+                              ? 'c2.blocked'
+                              : 'study.tooLong'
+                        )}
+                  </span>
+                </span>
+                <button
+                  className={primary}
+                  aria-label={t('c2.begin') + ' · ' + t('study.' + key)}
+                  disabled={disabled || !run.startable.includes(key)}
+                  onClick={() => send('begin', key)}
+                >
+                  {t('c2.begin')}
+                </button>
+                <button
+                  className={btn}
+                  aria-label={t('study.skip') + ' · ' + t('study.' + key)}
+                  disabled={disabled}
+                  onClick={() => send('omit', key)}
+                >
+                  {t('study.skip')}
+                </button>
+              </div>
+            ))}
+            {run.state === 'finished' && <p className={subtle}>{t('c2.finishedNote')}</p>}
+          </>
+        )
+      )}
+    </section>
+  )
+}
+
+export function Changes({ session, newRound }: { session: Session; newRound: boolean }) {
+  const { t } = useTranslation()
+  const { diff, execution, minimum } = session
+  const labels = (ids: string[]) => ids.map(k => t('study.' + k)).join(' → ')
+  return (
+    <div className="space-y-1 text-sm">
+      {!!session.plan.length && (
+        <p>
+          <strong>{t('c2.proposed')}</strong> · {labels(session.plan)}
+        </p>
+      )}
+      {execution && diff && (
+        <div className={subtle}>
+          {newRound && <p>{t('c2.resetNote')}</p>}
+          {!!diff.added.length && (
+            <p>
+              {t('c2.added')} · {labels(diff.added)}
+            </p>
+          )}
+          {!!diff.removed.length && (
+            <p>
+              {t('c2.removed')} · {labels(diff.removed)}
+            </p>
+          )}
+          {diff.reordered && <p>{t('c2.reordered')}</p>}
+          {!diff.added.length && !diff.removed.length && !diff.reordered && <p>{t('c2.same')}</p>}
+        </div>
+      )}
+      {!!minimum && (
+        <p>
+          {t('c2.minimum')} {minimum} {t('study.unit')}
+        </p>
+      )}
+      {session.is_exact === false && (
+        <p>
+          {t('c2.reduced')} {session.retained} / {session.candidates}
+        </p>
+      )}
+      {!!session.gains && !!session.plan.length && (
+        <details className={subtle}>
+          <summary className="cursor-pointer">{t('c2.why')}</summary>
+          <p>{t('c2.rule')}</p>
+          {session.plan.map(k => (
+            <p key={k}>
+              {t('study.' + k)} · {t('c2.gain')} {session.gains?.[k]} ·{' '}
+              {t(session.personal?.includes(k) ? 'c2.personal' : 'c2.template')}
+            </p>
+          ))}
+        </details>
+      )}
+    </div>
+  )
+}
