@@ -44,7 +44,8 @@ export function Sheet({ run: r, setBank, star, back, favorites }: Props) {
     (q, i) => objective(q) && q.answer && q.answer === r.answers[i]
   ).length
   const scored = r.questions.filter(q => objective(q) && q.answer).length
-  const number = (i: number) => (r.extracted ? (r.questions[i].position ?? i + 1) : i + 1)
+  const number = (i: number) =>
+    r.originalNumbers?.[i] ?? (r.extracted ? (r.questions[i].position ?? i + 1) : i + 1)
   const mistakes = done
     ? r.questions.flatMap((q, i) =>
         objective(q) && q.answer && q.answer !== r.answers[i] ? [i] : []
@@ -63,7 +64,9 @@ export function Sheet({ run: r, setBank, star, back, favorites }: Props) {
   function retry() {
     const now = Date.now()
     const questions = mistakes.map(i => r.questions[i])
-    const next = newRun(questions, '本卷错题重练', now)
+    const title = r.originalNumbers ? r.title : r.title + ' · 错题重练'
+    const next = newRun(questions, title, now)
+    next.originalNumbers = mistakes.map(number)
     next.folio = 'cet-retry-' + now
     if (r.extracted) {
       next.extracted = { ...r.extracted, graded: questions.length, missing: [] }

@@ -245,3 +245,33 @@ it('retires a stale archived answer when the same edition turns disputed', () =>
   expect(state.records[old.id]).toEqual(previous)
   expect(state.recent[0].objective).toBe(0)
 })
+
+it('keeps original sample numbers across repeated retries and draft recovery', () => {
+  const sample = [q, { ...q, id: 'second' }, { ...q, id: 'third' }]
+  const finished = finish(
+    {
+      ...initial,
+      run: { ...newRun(sample, '综合练习', 1), folio: 'sample', answers: ['B', 'A', 'A'] },
+    },
+    2
+  )
+  let current = finished
+  function Exercise() {
+    const [state, setBank] = useState(current)
+    current = state
+    return (
+      <Sheet run={state.run!} setBank={setBank} back={() => {}} star={() => {}} favorites={[]} />
+    )
+  }
+  render(<Exercise />)
+  fireEvent.click(screen.getByText('重练本卷客观错题（2）'))
+  expect(current.run?.originalNumbers).toEqual([2, 3])
+  fireEvent.click(screen.getAllByRole('button', { name: 'B two' })[0])
+  const draft = suspend(current)
+  expect(draft.drafts?.[0].originalNumbers).toEqual([2, 3])
+  fireEvent.click(screen.getByText('提交试卷'))
+  fireEvent.click(screen.getByText('确认交卷'))
+  fireEvent.click(screen.getByText('重练本卷客观错题（1）'))
+  expect(screen.getByText('第 3 题')).toBeTruthy()
+  expect(current.run?.title).toBe('综合练习 · 错题重练')
+})

@@ -178,6 +178,7 @@ export type Run = {
   index: number
   answers: string[]
   folio?: string
+  originalNumbers?: number[]
   scratch?: string
   flags?: number[]
   finished?: number
