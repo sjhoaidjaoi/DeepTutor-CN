@@ -383,6 +383,9 @@ def run(store: DoubtStore, course_id: str, command: dict, *, now=None, transacti
                 if role == "transfer" and exposure is not None and now - exposure < DAY:
                     role, reason = "lesson", "too_soon"
                 item = bank.item_for(condition, role)
+                if role == "transfer" and journal.seen_elsewhere(bank.fingerprint(item)):
+                    role, reason = "practice", "seen"
+                    item = bank.item_for(condition, role)
                 active = dict(id=rid, start_id=command["request_id"], condition=condition,
                               goal=goal, citation_id=citation_id, opened=now, status="open",
                               slot=f"{condition}.{role}", role=role, item=item, helped=False,

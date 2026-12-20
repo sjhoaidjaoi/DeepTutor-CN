@@ -4,7 +4,7 @@ from uuid import uuid4
 
 import pytest
 
-from deeptutor.services.cn_study import bank, course_files, live_study, team, training
+from deeptutor.services.cn_study import bank, course_files, evidence, live_study, team, training
 from deeptutor.services.cn_study.store import DoubtStore, RevisionConflict
 from deeptutor.services.cn_study.student import StudentStore
 
@@ -82,6 +82,39 @@ def test_solution_shown_in_another_course_cannot_count_as_independent_recall(flo
     result = call(flow.cid, "submit", now + 2, attempt_id=transfer["id"], answer=bank.solve(transfer["item"])[0])
     assert result["last"]["reason"] == "assisted"
     assert result["evidence_counts"]["passed"] == 0
+
+
+@pytest.mark.parametrize("isolated,legacy", [(False, False), (True, False), (False, True)])
+def test_retest_variant_already_seen_in_another_course(flow, monkeypatch, isolated, legacy):
+    second_store = (DoubtStore(flow.store.path.parent, "student", "v1", "other-workspace")
+                    if isolated else flow.store)
+    second = second_store.course_change("", 0, "create", {"course": "程序设计", "term": "冬季"})
+    monkeypatch.setattr(training, "REVIEWED_ITEMS", {("full", bank.version("full"))})
+
+    def call(store, course, action, now, **options):
+        cmd = dict(action=action, request_id=uuid4().hex, goal="stack", minutes=15, focus=[], exclude=[])
+        return training.run(store, course, cmd | options, now=now)
+
+    def answer(store, course, condition, now):
+        item = call(store, course, "start", now, condition=condition)["active"]
+        return call(store, course, "submit", now + 1, attempt_id=item["id"], answer=bank.solve(item["item"])[0])
+
+    answer(flow.store, flow.cid, "pop", 0)
+    first = answer(flow.store, flow.cid, "full", training.DAY + 1)
+    assert first["evidence_counts"]["passed"] == 1
+    answer(second_store, second, "pop", 2 * training.DAY)
+    if legacy:
+        with monkeypatch.context() as earlier_rules:
+            earlier_rules.setattr(evidence.Journal, "seen_elsewhere", lambda *args, **kwargs: False)
+            previous = answer(second_store, second, "full", 3 * training.DAY + 1)
+        assert previous["evidence_counts"]["passed"] == 1
+        later = call(second_store, second, "resume", 3 * training.DAY + 3)
+        assert later["last"]["timeline"] == previous["last"]["timeline"]
+    else:
+        later = answer(second_store, second, "full", 3 * training.DAY + 1)
+    assert later["last"]["reason"] == ("independent" if isolated else "seen")
+    assert later["evidence_counts"]["passed"] == int(isolated)
+    assert call(flow.store, flow.cid, "resume", 3 * training.DAY + 3)["evidence_counts"]["passed"] == 1
 
 
 def test_team_handoff_keeps_review_and_exam_records_in_their_own_scope(flow, tmp_path):

@@ -41,10 +41,13 @@ class Journal:
         self.scope = scope
         self.index = {}
         self.receipts = {}
+        self._other_items = None
         for source in db.execute(
-            "SELECT payload FROM drills WHERE owner=? AND course_id=? ORDER BY rowid", scope
+            "SELECT rowid,payload FROM drills WHERE owner=? AND course_id=? ORDER BY rowid", scope
         ):
-            row = json.loads(source[0])
+            row = json.loads(source[1])
+            if row.get("role") == "transfer":
+                row["seen_elsewhere"] = self.seen_elsewhere(row.get("fingerprint"), before=source[0])
             self._add(row)
         if not db.execute("SELECT 1 FROM sqlite_master WHERE name='c1_events'").fetchone():
             return  # Read-only summaries of pre-C1 courses must not migrate the database.
@@ -56,6 +59,15 @@ class Journal:
             data = json.loads(payload)
             self.receipts[key, kind, request] = data
             _apply(self.index[key], kind, at, data)
+
+    def seen_elsewhere(self, fingerprint, *, before=None):
+        if self._other_items is None:
+            self._other_items = dict(self.db.execute(
+                "SELECT json_extract(payload,'$.fingerprint'),MIN(rowid) FROM drills "
+                "WHERE owner=? AND course_id<>? GROUP BY 1", self.scope,
+            ))
+        earlier = self._other_items.get(fingerprint) if fingerprint else None
+        return earlier is not None and (before is None or earlier < before)
 
     def _add(self, row):
         row.update(revision=0, timeline=[], appealed=False, withdrawn=False)
@@ -150,7 +162,7 @@ def project(records, tasks, approved, available):
         elif row["helped"]:
             reason = "assisted"
         elif role == "transfer":
-            if key in seen or row["fingerprint"] in fingerprints:
+            if key in seen or row["fingerprint"] in fingerprints or row.get("seen_elsewhere"):
                 reason = "seen"
             elif not ref or ref["excluded"] or ref["appealed"]:
                 reason = "anchor_invalid"
