@@ -181,8 +181,11 @@ def _cn(groups):
 def _windows(text, marker, suffix):
     # A relay page can put campus selection next to the national registration window.
     campus = r"(?:校内|学校|本校|高校|院校|校级)[^:。；;，,<>]{0,12}$"
-    return {m.groups() for m in re.finditer(marker + suffix, text)
-            if not re.search(campus, text[max(0, m.start() - 20):m.start()])}
+    return {
+        match.groups()
+        for match in re.finditer(marker + suffix, text)
+        if not re.search(campus, text[max(0, match.start() - 20) : match.start()])
+    }
 
 
 def _range(text, marker):
@@ -195,7 +198,9 @@ def _range(text, marker):
 
 def _registration(text, heading, row):
     # Only explicit statements attached to the known registration heading apply to this track.
-    status = _windows(text, heading, r"(?:时间)?:?(已撤回|取消报名|暂停报名|(?:报名)?入口已失效)(?=$|[。；;，,<])")
+    status = _windows(
+        text, heading, r"(?:时间)?:?(已撤回|取消报名|暂停报名|(?:报名)?入口已失效)(?=$|[。；;，,<])"
+    )
     if len(status) > 1:
         raise ValueError("报名状态冲突")
     if status:
@@ -241,8 +246,7 @@ def parse(key, raw, current):
             if len(matches) != 1:
                 raise ValueError("缺少起止日期")
             (window,) = matches
-            start, end = [datetime.strptime(s, "%Y.%m.%d%H:%M").replace(tzinfo=CST)
-                          for s in window]
+            start, end = [datetime.strptime(s, "%Y.%m.%d%H:%M").replace(tzinfo=CST) for s in window]
             times[field] = start.isoformat()
             if field == "open":
                 times["deadline"] = end.isoformat()
@@ -308,8 +312,13 @@ def refresh(root, loader=fetch):
     if results:
         data.update(items=list(current.values()), updated=checked)
     status = "ok" if len(results) == len(SOURCES) else ("partial" if results else "offline")
-    data["contestSync"] = dict(state=status, checked=checked, ok=len(results), total=len(SOURCES),
-                               refreshed=[row["id"] for rows in results.values() for row in rows])
+    data["contestSync"] = dict(
+        state=status,
+        checked=checked,
+        ok=len(results),
+        total=len(SOURCES),
+        refreshed=[row["id"] for rows in results.values() for row in rows],
+    )
     atomic(root / CACHE, encode(data))
     return data["contestSync"]
 

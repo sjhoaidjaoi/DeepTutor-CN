@@ -148,6 +148,7 @@ def test_replay_track_changes_withdrawal_and_recovery(tmp_path):
                 f"专项赛（鸿蒙应用开发）报名{heading}：{code}。"
                 f"数字科技创新赛报名及提交作品时间：2026年10月8日至{art}。"
             ).encode()
+
         return live.refresh(tmp_path, loader)
 
     def rows():

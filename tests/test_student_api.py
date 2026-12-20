@@ -60,8 +60,13 @@ def test_linked_deadline_stays_in_its_workspace(client, monkeypatch):
     first = client.get("desk").json()["identity"]
     client.headers["X-Student-Identity"] = first
     deadline = {
-        "id": "contest-deadline:track-a", "kind": "报名截止", "name": "合成赛道甲",
-        "at": "2027-04-18", "minutes": 0, "weeks": 1, "place": "",
+        "id": "contest-deadline:track-a",
+        "kind": "报名截止",
+        "name": "合成赛道甲",
+        "at": "2027-04-18",
+        "minutes": 0,
+        "weeks": 1,
+        "place": "",
         "contest": {"id": "track-a", "deadline": "2027-04-18", "scope": "national"},
     }
     data = {"rows": [deadline], "seen": [], "alerts": False}
