@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
+import { createRef } from 'react'
 import { expect, it, vi } from 'vitest'
-import { CourseTraining } from '@/components/learning/practice/CourseTraining'
+import { CourseTraining, type TrainingActions } from '@/components/learning/practice/CourseTraining'
 import { C2Execution } from '@/components/learning/practice/C2Execution'
 import { initI18n } from '@/i18n/init'
 import { study } from '@/lib/course-library'
@@ -124,6 +125,41 @@ it('shows a preview diff and retains the existing version until explicit confirm
     'courses/course/training',
     expect.objectContaining({ action: 'save', preview_id: 'x' })
   )
+})
+
+it.each([
+  ['calculus', 'chain', []],
+  ['stack', 'pop', ['pop']],
+] as const)('switches from %s to all algorithms using only supported task preferences', async (goal, task, locked) => {
+  const call = vi.mocked(study)
+  call.mockClear().mockResolvedValueOnce({
+    ...initial,
+    goals: { [task]: goal }, status: { [task]: 'unseen' },
+    prefs: { ...prefs, goal, locked: [task] },
+  }).mockResolvedValueOnce(initial)
+  load('Resume saved plan')
+  const select = await screen.findByRole('combobox', { name: 'Training goal' })
+  expect(select).toHaveValue(goal)
+  fireEvent.change(select, { target: { value: '' } })
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Plan review' })))
+  expect(call).toHaveBeenLastCalledWith('w', 'courses/course/training', expect.objectContaining({
+    action: 'plan', goal: '', locked,
+  }))
+})
+
+it('clears a handoff focus if the goal changes before the first plan', async () => {
+  const call = vi.mocked(study)
+  call.mockClear().mockResolvedValueOnce(initial)
+  const ref = createRef<TrainingActions>()
+  render(<CourseTraining workspace="w" id="course" actions={ref} />)
+  act(() => ref.current?.chooseReference('', { goal: 'calculus', minutes: 10, focus: 'chain' }))
+  const select = screen.getByRole('combobox', { name: 'Training goal' })
+  expect(select).toHaveValue('calculus')
+  fireEvent.change(select, { target: { value: '' } })
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Plan review' })))
+  expect(call).toHaveBeenLastCalledWith('w', 'courses/course/training', expect.objectContaining({
+    action: 'plan', goal: '', minutes: 10, focus: [],
+  }))
 })
 
 it('reloads an active timer without requiring a new preview or writing an attempt', async () => {

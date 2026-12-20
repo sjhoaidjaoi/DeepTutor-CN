@@ -16,6 +16,7 @@ import { C1Progress, C1Evidence, Prompt } from './C1Evidence'
 import { study, type Session, type Drill } from '@/lib/course-library'
 
 const reviewLabel = '近期自测有误，优先复习'
+const algorithmGoals = ['binary', 'stack']
 const btn =
   'rounded-lg border border-border bg-background px-3 py-2 disabled:opacity-50 hover:bg-muted'
 const input = 'min-w-0 rounded-lg border border-border bg-background px-3 py-2'
@@ -212,14 +213,17 @@ export function CourseTraining({
               className={input + ' mt-1 w-full'}
               value={goal}
               onChange={e => {
-                setGoal(e.target.value)
+                const selected = e.target.value
+                setGoal(selected)
                 setDirty(true)
-                if (session?.goals && e.target.value)
-                  setPrefs(
-                    Object.fromEntries(
-                      Object.entries(prefs).filter(([key]) => session.goals[key] === e.target.value)
-                    )
+                setPrefs(
+                  Object.fromEntries(
+                    Object.entries(prefs).filter(([key]) => {
+                      const topic = session?.goals?.[key]
+                      return topic && (selected ? topic === selected : algorithmGoals.includes(topic))
+                    })
                   )
+                )
               }}
             >
               <option value="">{citation ? t('study.pickGoal') : '数据结构与算法（全部）'}</option>
@@ -323,7 +327,7 @@ export function CourseTraining({
                   .filter(([key]) =>
                     goal
                       ? session.goals[key] === goal
-                      : !session.goals?.[key] || ['binary', 'stack'].includes(session.goals[key])
+                      : !session.goals?.[key] || algorithmGoals.includes(session.goals[key])
                   )
                   .map(([key, status]) => (
                     <div
