@@ -6,6 +6,7 @@ import { Assistant } from '../shared'
 import {
   answerAt,
   finish,
+  newRun,
   mark,
   objective,
   letter,
@@ -43,7 +44,34 @@ export function Sheet({ run: r, setBank, star, back, favorites }: Props) {
     (q, i) => objective(q) && q.answer && q.answer === r.answers[i]
   ).length
   const scored = r.questions.filter(q => objective(q) && q.answer).length
-  const number = (i: number) => (r.extracted ? r.questions[i].position : i + 1)
+  const number = (i: number) => (r.extracted ? (r.questions[i].position ?? i + 1) : i + 1)
+  const mistakes = done
+    ? r.questions.flatMap((q, i) =>
+        objective(q) && q.answer && q.answer !== r.answers[i] ? [i] : []
+      )
+    : []
+  const pending = r.questions.flatMap((q, i) => (objective(q) && !q.answer ? [number(i)] : []))
+  const unanswered = r.questions.findIndex((_, i) => !r.answers[i].trim())
+  function jump(index: number) {
+    select('')
+    requestAnimationFrame(() => {
+      const target = document.getElementById('cet-q-' + index)
+      target?.focus({ preventScroll: true })
+      target?.scrollIntoView?.({ block: 'start' })
+    })
+  }
+  function retry() {
+    const now = Date.now()
+    const questions = mistakes.map(i => r.questions[i])
+    const next = newRun(questions, '本卷错题重练', now)
+    next.folio = 'cet-retry-' + now
+    if (r.extracted) {
+      next.extracted = { ...r.extracted, graded: questions.length, missing: [] }
+    }
+    setBank(old => (old.run === r ? { ...old, run: next } : old))
+    select('')
+    scrollTop()
+  }
   const firstAudio = r.questions.findIndex(q => q.kind === '听力')
   const flags = r.flags || []
   function edit(index: number, value: string, now: number) {
@@ -128,6 +156,7 @@ export function Sheet({ run: r, setBank, star, back, favorites }: Props) {
               还剩 {r.questions.length - answered} 题未答，标记了 {flags.length}{' '}
               题。交卷后不能更改，有参考答案的未答客观题将计入错题。
             </span>
+            {unanswered >= 0 && <button onClick={() => jump(unanswered)}>定位首道未答题</button>}
             <button onClick={() => select('')}>继续答题</button>
             <button
               className="sv-primary"
@@ -159,12 +188,7 @@ export function Sheet({ run: r, setBank, star, back, favorites }: Props) {
                 key={q.id}
                 data-result={result(r, q, i)}
                 aria-label={'第 ' + number(i) + ' 题 ' + result(r, q, i)}
-                onClick={() => {
-                  select('')
-                  requestAnimationFrame(() =>
-                    document.getElementById('cet-q-' + i)?.scrollIntoView({ block: 'start' })
-                  )
-                }}
+                onClick={() => jump(i)}
               >
                 {number(i)}
                 {flags.includes(i) && <Flag size={13} />}
@@ -190,16 +214,39 @@ export function Sheet({ run: r, setBank, star, back, favorites }: Props) {
           </div>
         )}
         {done ? (
-          <div role="status">
-            {r.questions.some(q => objective(q) && !q.answer) && (
-              <p>待核题号 {r.questions.flatMap((q, i) => objective(q) && !q.answer ? [number(i)] : []).join('、')} · 不计入正确率和错题重练</p>
+          <div className="cet-review">
+            <div role="status">
+              {scored ? (
+                <>
+                  <strong>
+                    客观题答对 {correct} / {scored}
+                  </strong>
+                  <span>正确率 {Math.round((correct / scored) * 100)}%</span>
+                </>
+              ) : (
+                <strong>本卷暂无可计分客观题</strong>
+              )}
+              {pending.length > 0 && <p>待核题号 {pending.join('、')} · 不计入正确率和错题重练</p>}
+              {r.questions.some(q => !objective(q)) && <p>主观题请对照参考答案逐题自评。</p>}
+            </div>
+            {mistakes.length > 0 && (
+              <div className="cet-retry">
+                <span>错题定位</span>
+                {mistakes.map(i => (
+                  <button key={i} aria-label={'查看错题 ' + number(i)} onClick={() => jump(i)}>
+                    {number(i)}
+                  </button>
+                ))}
+                <button className="sv-primary" onClick={retry}>
+                  重练本卷客观错题（{mistakes.length}）
+                </button>
+                <small>
+                  重练将离开本次解析。
+                  {r.questions.some((q, i) => !objective(q) && r.self?.[i] === undefined) &&
+                    '请先完成主观题自评。'}
+                </small>
+              </div>
             )}
-            {!!scored && (
-              <strong>
-                客观题答对 {correct} / {scored}
-              </strong>
-            )}
-            {r.questions.some(q => !objective(q)) && <p>主观题请对照参考答案逐题自评。</p>}
             {r.scratch && (
               <details>
                 <summary>我的草稿</summary>
@@ -222,7 +269,7 @@ export function Sheet({ run: r, setBank, star, back, favorites }: Props) {
           const flagged = flags.includes(i)
           const outcome = result(r, q, i)
           return (
-            <article className="cet-question" id={'cet-q-' + i} key={q.id}>
+            <article tabIndex={-1} className="cet-question" id={'cet-q-' + i} key={r.start + q.id}>
               {start && <h3>{section(q)}</h3>}
               <div className="sv-row ex-between cet-number">
                 <b>第 {number(i)} 题</b>
@@ -322,8 +369,18 @@ export function Sheet({ run: r, setBank, star, back, favorites }: Props) {
                     {q.answer || (objective(q) ? '未核实' : '无配套范文，请对照题目要求自评')}
                   </p>
                   <p>
-                    <b>{objective(q) && !q.answer ? '待核原因' : r.extracted && /^(原文检索提示|选词回填|听力复盘)/.test(q.explanation) ? '自动定位提示' : '解析'}　</b>
-                    {q.explanation}
+                    <b>
+                      {!objective(q)
+                        ? '自评提示'
+                        : !q.answer
+                          ? '待核原因'
+                          : /^(原文检索提示|选词回填|听力复盘)/.test(q.explanation)
+                            ? '自动定位提示'
+                            : '参考解析'}
+                      　
+                    </b>
+                    {q.explanation ||
+                      (objective(q) && !q.answer ? '暂无可靠答案，暂不计分。' : '暂无补充说明。')}
                   </p>
                   {!objective(q) && r.extracted && (
                     <p>
