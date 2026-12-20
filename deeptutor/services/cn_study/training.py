@@ -311,6 +311,8 @@ def run(store: DoubtStore, course_id: str, command: dict, *, now=None, transacti
         evidence.project(records, ALL_TASKS, REVIEWED_ITEMS, available)
         active = next((r for r in reversed(records) if r["status"] == "open"), None)
         execution = Execution(db, scope, now)
+        before = execution.row["tasks"].copy()
+        adjustment = None
         if execution.current and now >= execution.stop_at():
             journal.append(active, "expired", active["id"], execution.stop_at(), {})
             execution.finish({"action": "expired", "request_id": "expire-" + active["id"]})
@@ -331,6 +333,8 @@ def run(store: DoubtStore, course_id: str, command: dict, *, now=None, transacti
                 raise SourceUnavailable
             if action != "begin":
                 execution.control(command, active)
+                if action == "omit":
+                    adjustment = ("skipped", command["condition"])
         if action in {"begin", "start"}:
             if action == "begin":
                 if active:
@@ -424,6 +428,8 @@ def run(store: DoubtStore, course_id: str, command: dict, *, now=None, transacti
                 if action in {"submit", "skip"}:
                     if execution.current:
                         execution.finish(command)
+                        if action == "skip" or data["grade"] == "incorrect":
+                            adjustment = ("skipped" if action == "skip" else "incorrect", r["condition"])
                     active = None
                 elif action == "hint" and execution.current:
                     execution.record(command, attempt=r["id"], condition=r["condition"])
@@ -445,6 +451,10 @@ def run(store: DoubtStore, course_id: str, command: dict, *, now=None, transacti
             raise ValueError
         evidence.project(records, ALL_TASKS, REVIEWED_ITEMS, available)
         result = _recommend(execution, records, command, available)
+        comparison = None
+        if execution.revision and action in {"plan", "save"} and not command.get("new_round"):
+            trigger = "budget" if result["prefs"]["minutes"] < execution.row["prefs"]["minutes"] else "preview"
+            comparison = execution.comparison(before, result, trigger)
         if action == "save":
             same = (not command.get("request_id") and execution.revision
                     and execution.row["preview_id"] == command.get("preview_id")
@@ -454,8 +464,12 @@ def run(store: DoubtStore, course_id: str, command: dict, *, now=None, transacti
                     raise RevisionConflict("STALE_PLAN")
                 if not result["feasible"] or not result["plan"]:
                     raise ValueError
+                execution.row["comparison"] = dict(comparison, applied=True) if comparison else None
                 execution.confirm(command, result)
             result = _recommend(execution, records, dict(command, action="resume"), available)
+        if adjustment:
+            execution.row["comparison"] = execution.comparison(before, result, *adjustment)
+            execution.persist()
         completed = [r for r in records if r["status"] == "closed"]
         visible = _public(active) if active else None
         if execution.current and execution.current["since"] is None:
@@ -466,5 +480,6 @@ def run(store: DoubtStore, course_id: str, command: dict, *, now=None, transacti
             "last": _public(completed[-1]) if completed and not active else None,
             "history": [_public(r) for r in reversed(records) if r["status"] != "open"] if not active else [],
             "evidence_counts": evidence.counts(records),
+            "comparison": comparison if action == "plan" else execution.row.get("comparison"),
             "explanation": explanation,
         }

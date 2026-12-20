@@ -55,14 +55,39 @@ class Execution:
 
     def record(self, cmd, *, condition="", attempt="", duration=0):
         self.row["revision"] = uuid4().hex
-        self.db.execute("INSERT OR REPLACE INTO review_plans VALUES(?,?,?)",
-                        (*self.scope, json.dumps(self.row)))
+        self.persist()
         self.db.execute(
             "INSERT INTO review_events(owner,course_id,request_id,digest,revision,kind,at_ms,"
             "attempt_id,condition,duration_ms,spent_ms) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
             (*self.scope, cmd.get("request_id") or uuid4().hex, digest(cmd), self.revision,
              cmd["action"], self.now, attempt, condition, duration, self.row["spent"]),
         )
+
+    def persist(self):
+        self.db.execute("INSERT OR REPLACE INTO review_plans VALUES(?,?,?)",
+                        (*self.scope, json.dumps(self.row)))
+
+    def comparison(self, before, proposal, trigger, condition=""):
+        costs = proposal["minutes"]
+        after = proposal["plan"]
+        omissions = proposal["omissions"]
+        rows = []
+        for key in dict.fromkeys([*before, *after]):
+            prior = before.index(key) + 1 if key in before else None
+            following = after.index(key) + 1 if key in after else None
+            if following is None:
+                reason = omissions.get(key, "unavailable")
+            elif key in proposal["remediation"]:
+                reason = "remediation"
+            elif key in proposal["due"]:
+                reason = "due"
+            else:
+                reason = "selected"
+            rows.append(dict(condition=key, minutes=costs[key], before=prior,
+                             after=following, reason=reason))
+        return dict(trigger=trigger, condition=condition, tasks=rows,
+                    before_total=self.row["prefs"]["minutes"], after_total=proposal["prefs"]["minutes"],
+                    budget=proposal["budget"], remaining=sum(costs[key] for key in after))
 
     def confirm(self, cmd, preview):
         if self.current:
@@ -106,6 +131,7 @@ class Execution:
         self.row["tasks"].remove(c["condition"])
         self.row["completed" if cmd["action"] == "submit" else "skipped"].append(c["condition"])
         self.row["current"] = None
+        self.row.pop("comparison", None)
         self.record(cmd, attempt=c["id"], condition=c["condition"], duration=c["duration"])
 
     def control(self, cmd, active):

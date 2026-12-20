@@ -144,6 +144,46 @@ def test_execution_and_replan(course):
         course("begin", 166000, plan_revision=withdrawn["execution"]["revision"], condition="mixed")
 
 
+def test_budget_comparison_preserves_completed_and_explains_deferral(course):
+    prefs = dict(goal="stack", minutes=20, locked=["mixed"])
+    execution = save(course, **prefs)
+    started = course("begin", 0, condition="pop", plan_revision=execution["revision"])
+    course("submit", 60_000, answer="8,EMPTY", attempt_id=started["active"]["id"],
+           plan_revision=started["execution"]["revision"])
+    shorter = prefs | {"minutes": 10}
+    proposed = course("plan", 60_000, **shorter)
+    comparison = proposed["comparison"]
+    assert (comparison["before_total"], comparison["after_total"], comparison["budget"]) == (20, 10, 9)
+    assert comparison["trigger"] == "budget" and comparison["remaining"] == 6
+    assert proposed["saved"] == ["full", "mixed"] and proposed["plan"] == ["mixed"]
+    tasks = {row["condition"]: row for row in comparison["tasks"]}
+    assert (tasks["mixed"]["before"], tasks["mixed"]["after"]) == (2, 1)
+    assert tasks["full"]["after"] is None and tasks["full"]["reason"] == "deferred"
+    assert "pop" not in tasks and proposed["execution"]["completed"] == ["pop"]
+    applied = course("save", 60_000, preview_id=proposed["preview_id"], **shorter)
+    assert applied["comparison"] == dict(comparison, applied=True)
+    assert course("resume", 60_000)["comparison"] == applied["comparison"]
+
+
+@pytest.mark.parametrize("action", ["submit", "skip", "omit"])
+def test_comparison_after_incorrect_answer_or_skip_respects_prerequisites(course, action):
+    execution = save(course, goal="stack", minutes=20)
+    command = dict(condition="pop", plan_revision=execution["revision"], request_id="adjustment")
+    if action != "omit":
+        started = course("begin", 0, **(command | {"request_id": "begin"}))
+        command.update(attempt_id=started["active"]["id"], answer="19,EMPTY",
+                       plan_revision=started["execution"]["revision"])
+    result = course(action, 60_000, **command)
+    comparison = result["comparison"]
+    assert comparison["trigger"] == ("incorrect" if action == "submit" else "skipped")
+    assert comparison["condition"] == "pop" and comparison["remaining"] <= comparison["budget"]
+    tasks = {row["condition"]: row for row in comparison["tasks"]}
+    assert tasks["pop"]["reason"] == ("completed" if action == "submit" else "skipped")
+    assert tasks["mixed"]["after"] is None and tasks["mixed"]["reason"] == "dependency"
+    assert "mixed" not in result["execution"]["startable"]
+    assert course(action, 60_001, **command)["comparison"] == comparison
+
+
 @pytest.mark.parametrize("deadline,limit", [(None, 181000), (180100, 180100)])
 def test_expiry_caps_clock_and_never_awards_credit(course, deadline, limit):
     plan = save(course, minutes=3, focus=["pop"], deadline_ms=deadline)

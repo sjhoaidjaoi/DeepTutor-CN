@@ -194,18 +194,51 @@ export function C2Execution({
   )
 }
 
+const deferredReasons = new Set(['deferred', 'dependency', 'tooLong', 'conflicting', 'reduced'])
+
+function disposition(before: number | null, after: number | null, reason: string) {
+  if (after === null) return deferredReasons.has(reason) ? 'deferred' : 'removed'
+  if (before === null) return 'added'
+  return after > before ? 'later' : 'retained'
+}
+
+function Comparison({ comparison }: { comparison: NonNullable<Session['comparison']> }) {
+  const { t } = useTranslation()
+  const { trigger, condition, before_total, after_total, remaining, budget, tasks, applied } = comparison
+  return (
+    <section className="space-y-2 rounded-lg border border-border p-3" aria-label={t('c2.comparison')}>
+      <p><strong>{t('c2.comparison')}</strong> · {t(applied ? 'c2.applied' : 'c2.proposed')}</p>
+      <p>{t('c2.trigger.' + trigger, { task: condition ? t('study.' + condition) : '' })}</p>
+      <p className={subtle}>{t('c2.comparisonBudget', { before_total, after_total, remaining, budget })}</p>
+      <ul className="space-y-2">
+        {tasks.map(({ condition: key, minutes, before, after, reason }) => (
+          <li key={key}>
+            <strong>{t('study.' + key)}</strong> · {minutes} {t('study.unit')} ·{' '}
+            {t('c2.disposition.' + disposition(before, after, reason))}
+            <p className={subtle}>
+              {t('c2.positions', { before: before ?? '—', after: after ?? '—' })} ·{' '}
+              {t(after === null ? 'study.' + reason : 'c2.selection.' + reason)}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 export function Changes({ session, newRound }: { session: Session; newRound: boolean }) {
   const { t } = useTranslation()
   const { diff, execution, minimum } = session
   const labels = (ids: string[]) => ids.map(k => t('study.' + k)).join(' → ')
   return (
     <div className="space-y-1 text-sm">
-      {!!session.plan.length && (
+      {session.comparison && <Comparison comparison={session.comparison} />}
+      {!session.comparison && !!session.plan.length && (
         <p>
           <strong>{t('c2.proposed')}</strong> · {labels(session.plan)}
         </p>
       )}
-      {execution && diff && (
+      {!session.comparison && execution && diff && (
         <div className={subtle}>
           {newRound && <p>{t('c2.resetNote')}</p>}
           {!!diff.added.length && (
