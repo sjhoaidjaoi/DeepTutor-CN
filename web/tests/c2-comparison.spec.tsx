@@ -2,7 +2,6 @@ import { render, screen, within } from '@testing-library/react'
 import { expect, it } from 'vitest'
 import { Changes } from '@/components/learning/practice/C2Execution'
 import { initI18n } from '@/i18n/init'
-import type { Session } from '@/lib/course-library'
 
 initI18n('en')
 
@@ -12,7 +11,7 @@ it.each([
   ['incorrect', 'dependency', /was incorrect/i, /prerequisite/i],
   ['pending_review', 'dependency', /is awaiting review/i, /prerequisite/i],
 ] as const)('shows the before and after queue when triggered by %s', (trigger, reason, heading, omitted) => {
-  const session = {
+  const session: Parameters<typeof Changes>[0]['session'] = {
     plan: ['mixed'],
     comparison: {
       trigger, condition: 'pop', before_total: 20, after_total: 10, remaining: 6, budget: 9,
@@ -21,7 +20,7 @@ it.each([
         { condition: 'full', minutes: 4, before: 1, after: null, reason },
       ],
     },
-  } as Session
+  }
   render(<Changes session={session} newRound={false} />)
   const comparison = within(screen.getByRole('region', { name: /plan comparison/i }))
   expect(comparison.getByText(heading)).toBeVisible()
@@ -31,13 +30,13 @@ it.each([
 })
 
 it('shows the remaining budget change when the total minutes stay the same', () => {
-  const session = {
+  const session: Parameters<typeof Changes>[0]['session'] = {
     plan: [],
     comparison: {
       trigger: 'budget', condition: '', before_total: 20, after_total: 20,
       before_budget: 20, budget: 10, remaining: 7, tasks: [],
     },
-  } as Session
+  }
   render(<Changes session={session} newRound={false} />)
   expect(screen.getByText(/remaining budget 20 → 10 minutes/i)).toBeVisible()
 })

@@ -229,7 +229,12 @@ function Comparison({ comparison }: { comparison: NonNullable<Session['compariso
   )
 }
 
-export function Changes({ session, newRound }: { session: Session; newRound: boolean }) {
+type PlanChanges = Pick<Session,
+  'comparison' | 'plan' | 'diff' | 'execution' | 'minimum' | 'is_exact' | 'retained' |
+  'candidates' | 'gains' | 'personal'
+>
+
+export function Changes({ session, newRound }: { session: PlanChanges; newRound: boolean }) {
   const { t } = useTranslation()
   const { diff, execution, minimum } = session
   const labels = (ids: string[]) => ids.map(k => t('study.' + k)).join(' → ')
