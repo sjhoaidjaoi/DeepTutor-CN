@@ -175,6 +175,31 @@ it('reloads an active timer without requiring a new preview or writing an attemp
   )
 })
 
+it.each(['8,EMPTY', '9,EMPTY'])('handles a submission of %s after refreshing the same timed attempt', async answer => {
+  const call = vi.mocked(study)
+  call.mockClear()
+    .mockResolvedValueOnce(running)
+    .mockRejectedValueOnce(new Error('connection lost'))
+    .mockResolvedValueOnce(running)
+    .mockResolvedValueOnce(initial)
+  load('Resume saved plan')
+  fireEvent.change(await screen.findByRole('textbox'), { target: { value: '8,EMPTY' } })
+  const submit = screen.getByRole('button', { name: 'Submit answer' })
+  fireEvent.click(submit)
+  await screen.findByRole('alert')
+  const receipt = (call.mock.lastCall?.[2] as { request_id: string }).request_id
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Resume saved plan' })))
+  const input = screen.getByRole('textbox')
+  expect(input).toHaveValue('8,EMPTY')
+  fireEvent.change(input, { target: { value: answer } })
+  await act(async () => fireEvent.click(submit))
+  expect(call).toHaveBeenLastCalledWith('w', 'courses/course/training', expect.objectContaining({
+    action: 'submit', answer, attempt_id: 'id',
+  }))
+  const finalReceipt = (call.mock.lastCall?.[2] as { request_id: string }).request_id
+  expect(finalReceipt === receipt).toBe(answer === '8,EMPTY')
+})
+
 it('decreases an idle deadline budget, disables starts that no longer fit, and reloads at expiry', () => {
   vi.useFakeTimers({ toFake: ['performance', 'setInterval', 'clearInterval'] })
   try {

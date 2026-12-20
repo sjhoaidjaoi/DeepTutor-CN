@@ -117,11 +117,13 @@ export function CourseTraining({
         base_revision: row?.revision,
         reason,
       }
-      const key = JSON.stringify(payload)
-      if (key !== retry.current.key) retry.current = { key, id: crypto.randomUUID() }
+      const readsPlan = action === 'resume' || action === 'plan'
+      const key = JSON.stringify([workspace, id, payload])
+      if (!readsPlan && key !== retry.current.key) retry.current = { key, id: crypto.randomUUID() }
+      const requestId = readsPlan ? crypto.randomUUID() : retry.current.id
       const next = await study<Session>(workspace, 'courses/' + id + '/training', {
         ...payload,
-        request_id: retry.current.id,
+        request_id: requestId,
       })
       if (next.active?.id !== active?.id) setAnswer('')
       if (action === 'resume' || action === 'save') setNewRound(false)
@@ -150,7 +152,7 @@ export function CourseTraining({
           )
         )
       }
-      retry.current = { key: '', id: '' }
+      if (!readsPlan && retry.current.id === requestId) retry.current = { key: '', id: '' }
       if (action === 'explain' && !next.explanation) setError('c1.retryExplain')
       setSession(next)
       onProgress?.(next)
