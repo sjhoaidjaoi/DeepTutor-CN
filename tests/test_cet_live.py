@@ -132,3 +132,27 @@ def test_reordered_choices_and_cross_edition_cache(monkeypatch):
     assert live._quarantine(checked, PAPER)["graded"] == 0
     other = live._assemble(dict(PAPER, paper=2), [Q])
     assert live._quarantine(other, PAPER)["graded"] == 0
+
+
+def test_fallback_cannot_erase_conflict_evidence(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from deeptutor.services.cn_study import cet_questions
+
+    path = "四级真题/2025.12/真题PDF/样例第一套.pdf"
+    paper = dict(PAPER, url=PAPER["url"].replace("example", path))
+    monkeypatch.setitem(live.MEDIA, live.edition(paper), {"bank": "mock"})
+    monkeypatch.setattr(live, "_fetch", lambda *_: b"mock")
+    monkeypatch.setattr(cet_questions, "parse", lambda *_: [Q])
+    monkeypatch.setattr(live.cet_answers, "parse", lambda *a, **kw: {
+        1: dict(answer="", conflict_source="原卷与配套答案汇总")
+    })
+    monkeypatch.setattr(live, "_bank", lambda *_: [Q, dict(Q, position=2)])
+    monkeypatch.setattr(live.cet_nju, "parse", lambda *_: {1: dict(answer="B")})
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        result = live._paper(paper, [path], pool)
+    assert result["alternate"] and result["graded"] == 1
+    live._crosscheck(result, paper, b"mock")
+    cached = live._quarantine(json.loads(json.dumps(result)), paper)
+    assert cached["conflicts"] == [1]
+    assert [q["answer"] for q in cached["questions"]] == ["", "B"]
+    assert "原卷与配套答案汇总" in cached["questions"][0]["explanation"]

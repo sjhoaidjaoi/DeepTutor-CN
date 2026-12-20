@@ -57,6 +57,7 @@ def test_pair_conflict_and_incomplete_options_are_ungraded(monkeypatch):
     assert result[1]["explanation"].endswith("News about the trees.")
     assert result[2]["answer"] == ""
     assert "冲突" in result[2]["explanation"]
+    assert result[2]["conflict_source"] == "原卷与配套答案汇总"
     assert 3 not in result
 
 
@@ -189,3 +190,24 @@ def test_split_a_lost_matching_item_only_on_full_topic_agreement():
     assert extras[0]["stem"].startswith("It is said")
     assert questions[4]["stem"].endswith("island E.")
     assert not cet_nju.supplement(raw, PAPER, questions + extras)
+
+
+@pytest.mark.parametrize("level,positions", [
+    ("四", [8, 11, 13, 19, 20]),
+    ("六", [1, 2, 3, 4, 7]),
+])
+def test_appended_suite_cannot_supply_missing_keys(monkeypatch, level, positions):
+    paper = dict(PAPER, subject=f"英语{level}级", year=2024, month=12)
+    title = f"2024年12月英语{level}级第二套\nKEYS 第2套\n"
+    prefix = title + "25. B\n" + "header " * 32
+    for n in positions:
+        for marker, expected in [("第三套", {25}), ("第 2 套", {25, n})]:
+            text = f"{prefix}\n{marker}\n{n}. A\n"
+            monkeypatch.setattr(keys, "_pdf", lambda _: text)
+            rows = keys.parse({}, paper, [question(25), question(n)], b"mock")
+            assert set(rows) == expected
+            assert rows[25]["answer"] == "B"
+
+
+def test_ambiguous_header_rejects_entire_key():
+    assert not list(keys._embedded("KEYS 第2套\n1. A\n第三套\n2. B", 2))

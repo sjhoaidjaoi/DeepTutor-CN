@@ -105,8 +105,13 @@ def _embedded(text, number):
     if len(markers) != 1:
         return
     tail = text[markers[0].start():]
-    if any(int(n) != number for n in _SUITE.findall(tail[:90].translate(_DIGITS))):
-        return
+    # Later pages can append another edition after a valid answer block.
+    for suite in _SUITE.finditer(tail.translate(_DIGITS)):
+        if int(suite[1]) != number:
+            if suite.start() < 90:
+                return
+            tail = tail[:suite.start()]
+            break
     yield from _table(tail)
 
 
@@ -247,5 +252,6 @@ def parse(files: dict[str, bytes], paper: dict, questions: list[dict], original:
             if re.fullmatch("[A-Z]", answer) and ord(answer) - 65 < len(question["options"]):
                 output[n] = dict(answer=answer, explanation=notes.get(n) or explain(question, answer))
         elif len(keys[n]) > 1:
-            output[n] = dict(answer="", explanation="同套公开参考答案存在冲突，本题暂不计分。")
+            output[n] = dict(answer="", explanation="同套公开参考答案存在冲突，本题暂不计分。",
+                             conflict_source="原卷与配套答案汇总")
     return output
