@@ -19,7 +19,7 @@ function nextStep(row: Drill) {
   return 'retry'
 }
 
-export function C1Progress({ session, goal }: { session: Session; goal: string }) {
+export function C1Progress({ session, goal }: { session: Pick<Session, 'objectives'>; goal: string }) {
   const { t, i18n } = useTranslation()
   return (
     <div className="grid gap-2 sm:grid-cols-2">
@@ -29,12 +29,7 @@ export function C1Progress({ session, goal }: { session: Session; goal: string }
           <section key={key} className="rounded-lg border border-border bg-card p-3">
             <div className="flex flex-wrap items-center justify-between gap-1">
               <strong>
-                {(
-                  { calculus: '微积分', linear: '线性代数', physics: '大学物理' } as Record<
-                    string,
-                    string
-                  >
-                )[key] ?? t(key === 'binary' ? 'study.topicBinary' : 'study.topicStack')}
+                {t(key === 'binary' ? 'study.topicBinary' : key === 'stack' ? 'study.topicStack' : 'study.' + key)}
               </strong>
               <span className={subdued}>
                 {t('c1.proven')} {info.conditions.length} / 3 · {info.days} {t('c1.days')}

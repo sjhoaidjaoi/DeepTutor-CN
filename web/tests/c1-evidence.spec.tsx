@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
-import { C1Evidence } from '@/components/learning/practice/C1Evidence'
+import { C1Evidence, C1Progress } from '@/components/learning/practice/C1Evidence'
 import { CourseTraining } from '@/components/learning/practice/CourseTraining'
 import { initI18n } from '@/i18n/init'
 import { study, type Drill, type Session } from '@/lib/course-library'
@@ -138,6 +138,18 @@ const attempt: Drill = {
   grade: 'correct', appealed: false, withdrawn: false, eligible: true,
   pending_review: false, helped: false, timeline: [], item: { ops: 'push(7)' },
 }
+
+it('uses the selected language for the calculus goal and its conditions', () => {
+  const progress = {
+    objectives: {
+      calculus: { conditions: ['chain'], days: 1, multi_condition: false, counterexample: false,
+        next_ms: null, unseen: [] },
+    },
+  }
+  render(<C1Progress session={progress} goal="calculus" />)
+  expect(screen.getByText('Calculus')).toBeVisible()
+  expect(screen.getByText('Chain rule')).toBeVisible()
+})
 
 it.each([
   ['independent', /first unassisted response counts/i, /try another unseen condition/i],
