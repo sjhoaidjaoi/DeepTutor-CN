@@ -211,3 +211,9 @@ def test_appended_suite_cannot_supply_missing_keys(monkeypatch, level, positions
 
 def test_ambiguous_header_rejects_entire_key():
     assert not list(keys._embedded("KEYS 第2套\n1. A\n第三套\n2. B", 2))
+
+
+def test_missing_number_cannot_shift_later_answers():
+    assert list(keys._table("1 3 4 A B C")) == []
+    assert list(keys._table("1. A\n3. C\n4. D")) == [(1, "A"), (3, "C"), (4, "D")]
+    assert list(keys._table("12 1314 A B C")) == []
