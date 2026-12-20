@@ -62,6 +62,7 @@ export type Execution = {
   remaining_ms: number
   window_ms: number | null
   deadline_ms: number | null
+  deadline_remaining_ms?: number | null
   total: number
   completed: string[]
   skipped: string[]

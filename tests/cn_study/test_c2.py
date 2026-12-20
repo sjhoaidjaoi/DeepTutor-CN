@@ -294,11 +294,14 @@ def test_custom_estimate_and_correction(course):
 
 def test_deadline_during_pause_and_exam_end(course):
     saved = save(course, deadline_ms=210000)
+    assert saved["window_ms"] is None and saved["deadline_remaining_ms"] == 210000
     key = saved["startable"][0]
     active = course("begin", 100, condition=key, plan_revision=saved["revision"])
-    course("pause", 5100, plan_revision=active["execution"]["revision"])
+    paused = course("pause", 5100, plan_revision=active["execution"]["revision"])
+    assert paused["execution"]["deadline_remaining_ms"] == 204900
     expired = course("resume", 210000)
     assert expired["execution"]["spent_ms"] == 5000 and expired["conflict"] == "EXAM_ENDED"
+    assert expired["execution"]["deadline_remaining_ms"] == 0
     assert not expired["active"] and expired["budget"] == 0
 
 

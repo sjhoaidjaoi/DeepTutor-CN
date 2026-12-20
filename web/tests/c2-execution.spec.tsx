@@ -1,6 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { CourseTraining } from '@/components/learning/practice/CourseTraining'
+import { C2Execution } from '@/components/learning/practice/C2Execution'
 import { initI18n } from '@/i18n/init'
 import { study } from '@/lib/course-library'
 
@@ -136,4 +137,55 @@ it('reloads an active timer without requiring a new preview or writing an attemp
     'courses/course/training',
     expect.objectContaining({ action: 'resume' })
   )
+})
+
+it('decreases an idle deadline budget, disables starts that no longer fit, and reloads at expiry', () => {
+  vi.useFakeTimers({ toFake: ['performance', 'setInterval', 'clearInterval'] })
+  try {
+    const send = vi.fn()
+    const session: Parameters<typeof C2Execution>[0]['session'] = {
+      ...initial,
+      active: null,
+      execution: {
+        ...execution,
+        state: 'ready', condition: '', source_invalid: false, window_ms: null,
+        deadline_ms: Date.now() + 240000, deadline_remaining_ms: 240000, remaining_ms: 240000,
+      },
+    }
+    render(<C2Execution session={session} send={send} busy={false} disabled={false} />)
+    const begin = screen.getByRole('button', { name: /Start timed/ })
+    expect(begin).toBeEnabled()
+    expect(screen.getByRole('timer')).toHaveTextContent('04:00')
+    act(() => vi.advanceTimersByTime(61000))
+    expect(screen.getByRole('timer')).toHaveTextContent('02:59')
+    expect(begin).toBeDisabled()
+    expect(send).not.toHaveBeenCalled()
+    act(() => vi.advanceTimersByTime(180000))
+    expect(screen.getByRole('timer')).toHaveTextContent('00:00')
+    expect(send).toHaveBeenCalledExactlyOnceWith('resume')
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('keeps study time frozen during a pause while the deadline budget decreases', () => {
+  vi.useFakeTimers({ toFake: ['performance', 'setInterval', 'clearInterval'] })
+  try {
+    const session: Parameters<typeof C2Execution>[0]['session'] = {
+      ...paused,
+      active: null,
+      execution: {
+        ...paused.execution,
+        state: 'paused', source_invalid: false, window_ms: 180000,
+        deadline_ms: Date.now() + 180000, deadline_remaining_ms: 180000, remaining_ms: 180000,
+      },
+    }
+    render(<C2Execution session={session} send={vi.fn()} busy={false} disabled={false} />)
+    expect(screen.getByRole('timer')).toHaveTextContent('03:00')
+    act(() => vi.advanceTimersByTime(2000))
+    expect(screen.getByRole('timer')).toHaveTextContent('02:58')
+    expect(screen.getByText('00:30')).toBeVisible()
+  } finally {
+    vi.useRealTimers()
+  }
 })

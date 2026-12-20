@@ -207,7 +207,9 @@ class Execution:
         return dict(state=state, revision=self.revision, spent_ms=spent, remaining_ms=remaining,
                     condition=c["condition"] if c else "", source_invalid=invalid,
                     window_ms=self.stop_at() - self.now if c else None,
-                    deadline_ms=prefs["deadline_ms"], total=prefs["minutes"],
+                    deadline_ms=prefs["deadline_ms"],
+                    deadline_remaining_ms=None if prefs["deadline_ms"] is None else max(0, prefs["deadline_ms"] - self.now),
+                    total=prefs["minutes"],
                     blocked=blocked, completed=row["completed"], skipped=row["skipped"],
                     startable=[k for k in row["tasks"] if k not in blocked and not invalid
                                and costs[k] * MINUTE <= remaining and not c])

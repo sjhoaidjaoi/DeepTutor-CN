@@ -16,35 +16,9 @@ function duration(ms: number, roundUp = false) {
   return [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2, '0')).join(':')
 }
 
-function Clock({ run, send, busy }: { run: Execution; send: Send; busy: boolean }) {
+function Clock({ run, elapsed, left }: { run: Execution; elapsed: number; left: number }) {
   const { t } = useTranslation()
-  const [elapsed, setElapsed] = useState(0)
-  const sync = useEffectEvent(() => {
-    if (busy) return false
-    send('resume')
-    return true
-  })
-  useEffect(() => {
-    if (run.window_ms === null) return
-    const origin = performance.now()
-    const end = run.window_ms
-    const tick = () => {
-      const delta = performance.now() - origin
-      setElapsed(delta)
-      if (delta >= end && sync()) window.clearInterval(timer)
-    }
-    const timer = window.setInterval(tick, 500)
-    const refresh = () => {
-      if (!document.hidden) sync()
-    }
-    document.addEventListener('visibilitychange', refresh)
-    return () => {
-      window.clearInterval(timer)
-      document.removeEventListener('visibilitychange', refresh)
-    }
-  }, [run])
   const running = run.state === 'running'
-  const left = run.remaining_ms - (running ? elapsed : 0)
   return (
     <div className="flex flex-wrap items-center gap-x-5 gap-y-2 tabular-nums">
       <div>
@@ -73,23 +47,54 @@ function Clock({ run, send, busy }: { run: Execution; send: Send; busy: boolean 
   )
 }
 
-export function C2Execution({
-  session,
-  send,
-  busy,
-  disabled,
-}: {
-  session: Session
+type ExecutionProps = {
+  session: Pick<Session, 'active' | 'execution' | 'minutes' | 'saved'>
   send: Send
   busy: boolean
   disabled: boolean
-}) {
-  const { t } = useTranslation()
-  const run = session.execution
+}
+
+export function C2Execution(props: ExecutionProps) {
+  const run = props.session.execution
   if (!run) return null
-  const labels = (ids: string[]) => ids.map(k => t('study.' + k)).join('、')
+  const key = [run.revision, run.state, run.spent_ms, run.window_ms, run.remaining_ms, run.deadline_remaining_ms].join('-')
+  return <TimedExecution key={key} {...props} run={run} />
+}
+
+function TimedExecution({ session, send, busy, disabled, run }: ExecutionProps & { run: Execution }) {
+  const { t } = useTranslation()
+  const [elapsed, setElapsed] = useState(0)
   const active = run.state === 'running' || run.state === 'paused'
+  const ticking = active || run.state === 'ready'
+  const deadline = run.deadline_remaining_ms ?? Infinity
+  const limit = Math.min(run.window_ms ?? Infinity, deadline)
+  const expired = ticking && elapsed >= limit
+  const left = Math.min(run.remaining_ms - (run.state === 'running' ? elapsed : 0), deadline - elapsed)
+  const sync = useEffectEvent(() => {
+    if (busy || (!active && disabled)) return false
+    send('resume')
+    return true
+  })
+  useEffect(() => {
+    if (!ticking || !Number.isFinite(limit)) return
+    const origin = performance.now()
+    const timer = window.setInterval(() => {
+      const delta = performance.now() - origin
+      setElapsed(Math.min(delta, limit))
+      if (delta >= limit && sync()) window.clearInterval(timer)
+    }, 500)
+    const refresh = () => {
+      if (!document.hidden) sync()
+    }
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [limit, ticking])
+  const labels = (ids: string[]) => ids.map(k => t('study.' + k)).join('、')
   const unavailable = run.source_invalid || run.blocked.includes(run.condition)
+  const canStart = (key: string) => !expired && run.startable.includes(key) && session.minutes[key] * 60000 <= left
   return (
     <section
       className="min-w-0 space-y-3 rounded-xl border border-border bg-muted/30 p-3"
@@ -97,19 +102,14 @@ export function C2Execution({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <strong>
-          {t('c2.title')} · {t('c2.' + run.state)}
+          {t('c2.title')} · {t('c2.' + (expired && !active ? 'ended' : run.state))}
         </strong>
         <span className={subtle}>
           {t('c2.done')} {run.completed.length} /{' '}
           {run.completed.length + run.skipped.length + session.saved.length}
         </span>
       </div>
-      <Clock
-        key={[run.revision, run.spent_ms, run.window_ms, run.remaining_ms].join('-')}
-        run={run}
-        send={send}
-        busy={busy}
-      />
+      <Clock run={run} elapsed={elapsed} left={left} />
       {!!run.completed.length && (
         <p className={subtle}>
           {t('c2.done')} · {labels(run.completed)}
@@ -128,11 +128,11 @@ export function C2Execution({
           {unavailable && <p role="alert">{t('c2.lost')}</p>}
           <div className="flex flex-wrap gap-2">
             {run.state === 'running' ? (
-              <button className={btn} onClick={() => send('pause')}>
+              <button className={btn} disabled={expired} onClick={() => send('pause')}>
                 {t('c2.pause')}
               </button>
             ) : (
-              <button className={primary} disabled={unavailable} onClick={() => send('continue')}>
+              <button className={primary} disabled={unavailable || expired} onClick={() => send('continue')}>
                 {t('c2.continue')}
               </button>
             )}
@@ -157,7 +157,7 @@ export function C2Execution({
                   {i + 1}. {t('study.' + key)}
                   <span className={'block ' + subtle}>
                     {session.minutes[key]} {t('study.unit')}
-                    {!run.startable.includes(key) &&
+                    {!canStart(key) &&
                       ' · ' +
                         t(
                           run.source_invalid
@@ -171,7 +171,7 @@ export function C2Execution({
                 <button
                   className={primary}
                   aria-label={t('c2.begin') + ' · ' + t('study.' + key)}
-                  disabled={disabled || !run.startable.includes(key)}
+                  disabled={disabled || !canStart(key)}
                   onClick={() => send('begin', key)}
                 >
                   {t('c2.begin')}
