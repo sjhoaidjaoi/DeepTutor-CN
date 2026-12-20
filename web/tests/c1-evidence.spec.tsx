@@ -147,14 +147,19 @@ it.each([
   ['review_revoked', /approval was revoked/i, /under review/i],
   ['reviewed_later', /does not award retroactive credit/i, /practice first/i],
 ])('explains %s and shows only totals in the course summary', (reason, explanation, next) => {
-  const pending = reason.startsWith('review')
+  const pending = reason === 'review_revoked'
   const row = { ...attempt, reason, eligible: reason === 'independent', pending_review: pending }
   const session = {
     history: [row],
-    evidence_counts: { passed: Number(row.eligible), pending: Number(pending), practice: 0, unavailable: 0 },
+    evidence_counts: {
+      passed: Number(row.eligible), pending: Number(pending), practice: Number(reason === 'reviewed_later'), unavailable: 0,
+    },
   } as Session
   render(<C1Evidence session={session} preview={() => null} update={vi.fn()} />)
   expect(screen.getByText(explanation)).toBeVisible()
   expect(screen.getByText(next)).toBeVisible()
   expect(screen.getByText(/course attempts/i)).not.toHaveTextContent('push(7)')
+  if (reason === 'reviewed_later') {
+    expect(screen.getByText(/course attempts/i)).toHaveTextContent('0 passed independently · 0 awaiting review · 1 other responses')
+  }
 })

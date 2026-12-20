@@ -62,7 +62,7 @@
   "c1.reason.independent": "Eligible delayed attempt. The first unassisted response counts.",
   "c1.reason.incorrect": "The attempt qualified for independent retesting, but the first response was incorrect.",
   "c1.reason.review_revoked": "The item approval was revoked. This attempt no longer counts as an independent pass.",
-  "c1.reason.reviewed_later": "The item was approved after this attempt. Approval does not award retroactive credit.",
+  "c1.reason.reviewed_later": "The item was approved after you opened it. Approval does not award retroactive credit.",
   "c1.reason.legacy": "Earlier attempt kept for practice history.",
   "c1.reason.withdrawn": "Evidence withdrawn. The answer and exposure remain on record.",
   "c1.reason.appealed": "Appeal pending. This evidence is suspended.",

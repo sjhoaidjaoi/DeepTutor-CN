@@ -75,8 +75,8 @@ def _public(row: dict) -> dict:
 
 def _ready(records):
     latest = {r["condition"]: r for r in records if r["status"] == "closed" and not r["excluded"]}
-    return {k for k, r in latest.items() if r["correct"] and not r["helped"]
-            and not r["pending_review"] and not (k == "pop" and r.get("item_version") != bank.POP_VERSION)}
+    return {k for k, r in latest.items() if evidence.usable_correct_answer(r)
+            and not (k == "pop" and r.get("item_version") != bank.POP_VERSION)}
 
 
 class SourceUnavailable(Exception):

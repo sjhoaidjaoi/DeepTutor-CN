@@ -169,7 +169,7 @@ def project(records, tasks, approved, available):
                 reason = "incorrect"
         row["reason"] = reason
         row["pending_review"] = reason in {
-            "appealed", "partial", "unknown", "unreviewed", "version", "review_revoked", "reviewed_later",
+            "appealed", "partial", "unknown", "unreviewed", "version", "review_revoked",
         }
         row["eligible"] = reason in {"independent", "incorrect"} and role == "transfer"
         if row["status"] == "closed" and not (row["eligible"] and row["correct"]):
@@ -177,6 +177,12 @@ def project(records, tasks, approved, available):
         seen.add(key)
         fingerprints.add(row.get("fingerprint"))
         by_id[row["id"]] = row
+
+
+def usable_correct_answer(row):
+    """Accept practice evidence without using an attempt retroactively approved."""
+    return (row["correct"] and not row["excluded"] and not row["helped"]
+            and not row["pending_review"] and row["reason"] != "reviewed_later")
 
 
 def counts(records):

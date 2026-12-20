@@ -44,7 +44,7 @@
   "c1.reason.independent": "达到延迟条件，按首次无帮助作答记录独立复测结果。",
   "c1.reason.incorrect": "具备独立复测资格，但首次作答有误，未计入独立通过。",
   "c1.reason.review_revoked": "本题审核资格已撤销，原作答暂不计入独立通过。",
-  "c1.reason.reviewed_later": "本题在作答后才通过审核，原作答不会补记为独立通过。",
+  "c1.reason.reviewed_later": "本题在开题后才通过审核，原作答仅计练习。",
   "c1.reason.legacy": "旧记录仅作练习参考。",
   "c1.reason.withdrawn": "本次证据已撤回，保留作答与曝光记录。",
   "c1.reason.appealed": "申诉待复核，已暂停使用本次证据。",

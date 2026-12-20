@@ -356,7 +356,36 @@ def test_c1_review_changes_explain_loss_of_credit(tmp_path, monkeypatch, review_
     assert recovered["last"]["timeline"] == submitted["last"]["timeline"]
     assert recovered["last"]["eligible"] is False
     assert recovered["evidence_counts"]["passed"] == 0
-    assert recovered["evidence_counts"]["pending"] == (change != "hint")
+    assert recovered["evidence_counts"]["pending"] == (change not in {"hint", "approve"})
+
+
+def test_late_approval_resolves_pending_without_granting_credit_or_prerequisites(tmp_path, monkeypatch):
+    from deeptutor.services.cn_study import bank, training
+
+    store = DoubtStore(tmp_path, "u", "g", "")
+    cid = store.course_change("", 0, "create", {"course": "a", "term": ""})
+    monkeypatch.setattr(training, "REVIEWED_ITEMS", set())
+
+    def call(action, now, **options):
+        cmd = dict(action=action, request_id=uuid4().hex, goal="stack", minutes=15, focus=[], exclude=[])
+        return run(store, cid, cmd | options, now=now)
+
+    first = call("start", 0, condition="full")["active"]
+    call("submit", 1, attempt_id=first["id"], answer=bank.solve(first["item"])[0])
+    transfer = call("start", DAY+1, condition="pop")["active"]
+    answer = bank.solve(transfer["item"])[0]
+    submitted = call("submit", DAY+2, attempt_id=transfer["id"], answer=answer)
+    assert submitted["evidence_counts"]["pending"] == 1
+    monkeypatch.setattr(training, "REVIEWED_ITEMS", {("pop", bank.version("pop"))})
+    preview = call("plan", DAY+3, locked=["mixed"])
+    assert preview["last"]["reason"] == "reviewed_later"
+    assert not preview["last"]["pending_review"] and not preview["last"]["eligible"]
+    assert preview["last"]["timeline"] == submitted["last"]["timeline"]
+    assert preview["evidence_counts"] == dict(passed=0, pending=0, practice=2, unavailable=0)
+    assert preview["status"]["pop"] == "needs_retest"
+    assert training.progress(store, cid)["pending"] == 0
+    assert preview["plan"].index("pop") < preview["plan"].index("mixed")
+    assert "mixed" in preview["blocked"]
 
 
 def test_plans_enforce_budget_dependencies_and_focus():

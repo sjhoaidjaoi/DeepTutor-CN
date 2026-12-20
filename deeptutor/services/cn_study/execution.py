@@ -5,7 +5,7 @@ from math import ceil
 from statistics import median
 from uuid import uuid4
 
-from .evidence import WINDOW
+from .evidence import WINDOW, usable_correct_answer
 from .store import RevisionConflict
 
 MINUTE = 60_000
@@ -175,8 +175,7 @@ class Execution:
         self.record(cmd, condition=c["condition"], attempt=c["id"], duration=c["duration"])
 
     def estimates(self, records, tasks):
-        usable = {r["id"] for r in records if r["status"] == "closed" and not r["excluded"]
-                  and not r["helped"] and not r["pending_review"] and r["correct"]}
+        usable = {r["id"] for r in records if r["status"] == "closed" and usable_correct_answer(r)}
         samples = {k: [] for k in tasks}
         for attempt, key, duration in self.db.execute(
             "SELECT attempt_id,condition,duration_ms FROM review_events "
