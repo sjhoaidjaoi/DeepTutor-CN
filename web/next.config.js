@@ -155,7 +155,7 @@ const nextConfig = {
       // redirect() throws mid-render, and React 19.2's dev performance track
       // then measures that aborted render with a negative end time — the
       // "cannot have a negative time stamp" overlay (vercel/next.js#86060).
-      { source: "/", destination: "/chat", permanent: false },
+      { source: "/", destination: process.env.NEXT_PUBLIC_CN_CHAT_HOME === "1" ? "/learning/practice" : process.env.NEXT_PUBLIC_CN_HOME === "1" ? "/learning/student" : "/chat", permanent: false },
       // Existing clips used the singular URL; preserve their record query.
       { source: "/notebook/:path*", destination: "/notebooks/:path*", permanent: true },
       { source: "/mastery/:pathId/study", destination: "/learning/mastery/:pathId/sessions", statusCode: 301 },

@@ -1,0 +1,82 @@
+const assert = require('node:assert/strict')
+const fs = require('node:fs/promises')
+
+// Runs only inside the isolated offline student-centre acceptance harness.
+module.exports = async function contests(page, shot) {
+  assert.equal(new URL(page.url()).hostname, '127.0.0.1')
+  assert.equal(process.env.CAMPUS_MODEL_STOP, '1')
+  const hub = page.getByRole('region', { name: '竞赛中心' })
+  const button = (name, root = hub) => root.getByRole('button', { name, exact: true })
+  const sync = () => page.locator('.sv-sync').getByText('已同步', { exact: true }).waitFor()
+  const title = '第二十届全国大学生软件创新大赛'
+  const algo = hub.getByRole('article', { name: title })
+  await hub.waitFor()
+  await hub.getByText(/已核验快照/).waitFor()
+  await button('全专业').click()
+  await hub.getByRole('article', { name: '全国大学生数学建模竞赛', exact: true }).waitFor()
+  assert.equal(await algo.count(), 0)
+  await button('偏好与提醒').click()
+  await hub.getByLabel('专业', { exact: true }).fill('计算机科学与技术')
+  await button('保存偏好').click()
+  await button('为我推荐').click()
+  await algo.getByText(/推荐理由 · 计算机/).waitFor()
+  await button('收藏' + title, algo).click()
+  await button('取消收藏' + title, algo).waitFor()
+  await sync()
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await button('取消收藏' + title, algo).waitFor()
+  await button('我的收藏').click()
+  await button('查看详情', algo).click()
+  assert.equal(
+    await algo.getByRole('link', { name: '报名入口' }).getAttribute('href'),
+    'https://www.swcontest.com.cn/'
+  )
+  await shot('contests')
+
+  const download = page.waitForEvent('download')
+  await button('导出日历', algo).click()
+  const file = await download
+  assert.match(file.suggestedFilename(), /\.ics$/)
+  const contents = await fs.readFile(await file.path(), 'utf8')
+  assert.match(contents, /BEGIN:VCALENDAR/)
+  assert.match(contents, /全国大学生软件创新大赛/)
+  assert.doesNotMatch(contents, /教学示例/)
+  assert.equal(contents.match(/BEGIN:VEVENT/g)?.length, 3)
+  assert.match(contents, /TRIGGER:-P3D/)
+
+  await algo.getByText('寻找队友', { exact: true }).click()
+  await button('发起组队', algo).click()
+  const teamTitle = '离线模拟招募 · 算法与测试'
+  await algo.getByLabel('招募内容').fill(teamTitle)
+  await algo.getByLabel('公开联系代号').fill('示例昵称')
+  await algo.getByLabel('我同意公开以上内容').check()
+  await button('确认公开发布', algo).click()
+  await algo.getByText(teamTitle, { exact: true }).waitFor()
+  await button('刷新招募', algo).click()
+  await button('撤下招募', algo).click()
+  await button('确认撤下', algo).click()
+  await algo.getByText('已撤下招募').waitFor()
+  assert.equal(await algo.getByText(teamTitle, { exact: true }).count(), 0)
+
+  await hub.getByRole('button', { name: /^站内消息/ }).click()
+  if (await button('全部已读').isEnabled()) await button('全部已读').click()
+  await button('站内消息').waitFor()
+  await button('添加竞赛').click()
+  const personalTitle = '个人练习赛 · 报名提醒验收'
+  const nextDay = new Date(Date.now() + 32 * 3600000).toISOString().slice(0, 10)
+  await hub.getByLabel('竞赛名称', { exact: true }).fill(personalTitle)
+  await hub.getByLabel('报名截止日期').fill(nextDay)
+  await button('保存竞赛').click()
+  await button('站内消息 · 1').click()
+  await hub
+    .getByText(/报名即将截止/)
+    .first()
+    .waitFor()
+  await button('查看竞赛').first().click()
+  const personal = hub.getByRole('article', { name: personalTitle })
+  await button('暂停本赛提醒', personal).click()
+  await button('恢复本赛提醒', personal).waitFor()
+  assert.equal(await personal.getByText('寻找队友').count(), 0)
+  await button('站内消息').waitFor()
+  await sync()
+}

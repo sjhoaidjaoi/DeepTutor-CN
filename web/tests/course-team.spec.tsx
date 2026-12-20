@@ -4,7 +4,7 @@ import { CourseTeam } from '@/components/learning/practice/CourseTeam'
 import { study } from '@/lib/course-library'
 
 vi.mock('@/lib/course-library', () => ({ study: vi.fn() }))
-vi.mock('@/components/learning/practice/CourseDesk', () => ({ useTeamHandoff: () => null }))
+vi.mock('@/components/learning/practice/courseBridge', () => ({ useTeamHandoff: () => null }))
 const c = { id: 'a', course: '高数', term: '春', revision: 1, archived: 0, links: [] }
 const props = {
   course: c,

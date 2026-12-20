@@ -27,6 +27,7 @@ import {
   LearningSkeleton,
 } from './LearningShell'
 import { LearningCard } from './LearningCard'
+import { StudentEntry } from '@/components/student/Entry'
 import { LearningWays } from './LearningWays'
 import { LEARNING_SURFACES, learningSurface } from './surfaces'
 
@@ -46,7 +47,7 @@ export function LearningDashboard() {
       back={false}
       title={t('navigation.learning')}
       subtitle={t('navigation.learningDescription')}
-      action={<LearningCreateMenu />}
+      action={<div className="flex flex-wrap items-center gap-3"><StudentEntry /><LearningCreateMenu /></div>}
     >
       <div className="mb-6 flex flex-wrap items-center gap-2">
         <div className="flex flex-wrap gap-1" role="group" aria-label={t('navigation.learningFilter')}>

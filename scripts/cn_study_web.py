@@ -170,7 +170,7 @@ def serve(root,check,live, *, batch="06-H", ports=(API, WEB), trial=False, brows
                 env=env,stdout=log,stderr=log,creationflags=subprocess.CREATE_NO_WINDOW if os.name=="nt" else 0)
             stack.callback(stop,frontend)
             wait_until(origin)
-            url=origin+"/learning/practice"
+            url=origin+{"06-X": "/", "06-W": "/", "06-V": "/learning/student"}.get(batch, "/learning/practice")
             if check or live:
                 script=browser_script or PROJECT/f"docs/agent/evidence/web-{release}-1218/browser.cjs"
                 subprocess.run(["node",str(script),url,"live" if (live or trial) else "offline"],
@@ -178,7 +178,8 @@ def serve(root,check,live, *, batch="06-H", ports=(API, WEB), trial=False, brows
             else:
                 import webbrowser
                 print(url,"在课程资料与复习中选择文件。按 Ctrl+C 结束。",flush=True)
-                webbrowser.open(url)
+                if batch not in ("06-W", "06-X") or os.getenv("DEEPTUTOR_CN_SKIP_OPEN") != "1":
+                    webbrowser.open(url)
                 while thread.is_alive() and frontend.poll() is None:
                     sleep(1)
         finally:

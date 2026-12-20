@@ -1,0 +1,138 @@
+'use client'
+import dynamic from 'next/dynamic'
+import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
+import { activeWorkspaceId, workspaceIdOf } from '@/lib/workspace-scope'
+import {
+  NotebookPen,
+  ClipboardList,
+  Trophy,
+  CalendarDays,
+  Library,
+  Shapes,
+  ChartNoAxesCombined,
+  Settings,
+  MessagesSquare,
+} from 'lucide-react'
+import Image from 'next/image'
+import { scopedUrl } from '@/lib/workspace-scope'
+import Home from './Home'
+import { StudentProvider } from './shared'
+import { ContestWatch } from './contests'
+import { Today } from './Schedule'
+import './student.css'
+import './home.css'
+
+const loading = () => <p className="sv-muted">正在打开…</p>
+const areas = [
+  {
+    key: 'notes',
+    name: '笔记',
+    Icon: NotebookPen,
+    Page: dynamic(() => import('./notes'), { ssr: false, loading }),
+  },
+  {
+    key: 'exams',
+    name: '四六级真题',
+    Icon: ClipboardList,
+    Page: dynamic(() => import('./exams'), { ssr: false, loading }),
+  },
+  {
+    key: 'contests',
+    name: '竞赛',
+    Icon: Trophy,
+    Page: dynamic(() => import('./contests'), { ssr: false, loading }),
+  },
+  {
+    key: 'schedule',
+    name: '课表',
+    Icon: CalendarDays,
+    Page: dynamic(() => import('./Schedule'), { ssr: false, loading }),
+  },
+  {
+    key: 'resources',
+    name: '资源库',
+    Icon: Library,
+    Page: dynamic(() => import('./Resources'), { ssr: false, loading }),
+  },
+  {
+    key: 'tools',
+    name: '工具箱',
+    Icon: Shapes,
+    Page: dynamic(() => import('./Tools'), { ssr: false, loading }),
+  },
+  {
+    key: 'growth',
+    name: '成长档案',
+    Icon: ChartNoAxesCombined,
+    Page: dynamic(() => import('./Growth'), { ssr: false, loading }),
+  },
+]
+function Desk() {
+  const [area, select] = useState('')
+  const top = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const update = () => {
+      select(location.hash.slice(1).split('?')[0])
+      if (top.current) top.current.scrollTop = 0
+    }
+    update()
+    window.addEventListener('hashchange', update)
+    return () => window.removeEventListener('hashchange', update)
+  }, [])
+  const Page = areas.find(a => a.key === area)?.Page
+  return (
+    <div className="sv-body" ref={top}>
+      <header className="sv-head">
+        <a
+          href={
+            process.env.NEXT_PUBLIC_CN_CHAT_HOME === '1' ? scopedUrl('/learning/practice') : '#home'
+          }
+          className="sv-brand"
+          aria-current={!Page ? 'page' : undefined}
+          aria-label="DeepTutor 学生首页"
+        >
+          <Image src="/brand/color-logo.png" width={32} height={32} alt="" priority />
+          DeepTutor
+        </a>
+        <nav aria-label="学习工具">
+          <a href={scopedUrl('/learning/practice')}>
+            <MessagesSquare size={16} />
+            课程对话
+          </a>
+          {areas.map(({ key, name, Icon }) => (
+            <a key={key} href={'#' + key} aria-current={area === key ? 'page' : undefined}>
+              <Icon size={16} />
+              {name}
+            </a>
+          ))}
+        </nav>
+        <div className="sv-actions">
+          {area !== 'contests' && (
+            <ContestWatch
+              open={() => {
+                location.hash = 'contests'
+              }}
+            />
+          )}
+          <a href={scopedUrl('/settings')} aria-label="设置">
+            <Settings size={18} />
+          </a>
+        </div>
+      </header>
+      {Page && area !== 'schedule' && <Today compact />}
+      {Page ? <Page /> : <Home />}
+    </div>
+  )
+}
+export default function Student() {
+  const search = useSearchParams()
+  const scope = workspaceIdOf(new URLSearchParams(search.toString())) ?? activeWorkspaceId()
+  return (
+    <main className="sv" aria-label="学生中心">
+      <StudentProvider key={scope}>
+        <Desk />
+      </StudentProvider>
+    </main>
+  )
+}

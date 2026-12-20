@@ -11,27 +11,16 @@ import {
 } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import dynamic from 'next/dynamic'
-import { BookOpen, X } from 'lucide-react'
+import { BookOpen, GraduationCap, X } from 'lucide-react'
 import { activeWorkspaceId, scopedUrl } from '@/lib/workspace-scope'
 import { apiFetch } from '@/lib/api'
+
+import { Launcher, DraftContext, TeamContext, type Draft, type Handoff } from './courseBridge'
 
 const Panel = dynamic(() => import('./CourseQuestions').then(m => m.CourseQuestions), {
   ssr: false,
 })
-type Draft = { workspace: string; question?: string; library?: string }
-type Handoff = {
-  receipt?: string
-  workspace: string
-  capability: string
-  label: string
-  text: string
-}
-const TeamContext = createContext<((value: Handoff) => void) | null>(null)
 const Pending = createContext<{ value: Handoff; clear: () => void } | null>(null)
-export function useTeamHandoff() {
-  return useContext(TeamContext)
-}
-
 export function TeamImport({
   accept,
   available,
@@ -74,9 +63,6 @@ export function TeamImport({
   )
 }
 
-type Open = (value: Omit<Draft, 'workspace'>) => void
-const Launcher = createContext<Open | null>(null)
-const DraftContext = createContext<Draft | null>(null)
 const labels = {
   title: '课程助教',
   chat: '把草稿带入课程提问',
@@ -86,9 +72,21 @@ const labels = {
   description: '在当前工作区学习，关闭面板后可回到原页面。',
 }
 
-export function useCourseDraft(workspace: string) {
-  const draft = useContext(DraftContext)
-  return draft?.workspace === workspace ? draft : null
+export function StudentButton({ compact, onOpen }: { compact?: boolean; onOpen?: () => void }) {
+  const open = useContext(Launcher)
+  if (!open) return null
+  return (
+    <a
+      href={scopedUrl('/learning/student')}
+      aria-label="学生中心"
+      title="学生中心"
+      onClick={onOpen}
+      className={compact ? 'dt-nav-icon shrink-0' : 'mx-2 mb-1 inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground'}
+    >
+      <GraduationCap size={16} />
+      {!compact && <span>学生中心</span>}
+    </a>
+  )
 }
 
 export function CourseButton({

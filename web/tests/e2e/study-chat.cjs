@@ -1,0 +1,214 @@
+const { chromium } = require('playwright')
+const assert = require('node:assert/strict')
+const path = require('node:path')
+const url = process.argv[2]
+assert.ok(['http://127.0.0.1:19034/learning/practice', 'http://127.0.0.1:19036/learning/practice', 'http://127.0.0.1:19038/learning/practice', 'http://127.0.0.1:19040/learning/practice'].includes(url))
+assert.equal(process.argv[3], 'offline')
+assert.equal(process.env.CAMPUS_MODEL_STOP, '1')
+async function main() {
+  const browser = await chromium.launch({ channel: 'chrome', headless: true })
+  const page = await browser.newPage({ locale: 'zh-CN', viewport: { width: 1366, height: 900 } })
+  await page.route('**/*', route =>
+    new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort()
+  )
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  page.setDefaultTimeout(8500)
+  const shot = name =>
+    page.screenshot({
+      path: path.join(process.env.DEEPTUTOR_HOME, name + '.png'),
+      animations: 'disabled',
+    })
+  const btn = name => page.getByRole('button', { name, exact: typeof name === 'string' }).first()
+  const click = name => btn(name).click()
+  const text = re => page.getByText(re).first()
+  const input = name => page.getByRole('textbox', { name, exact: true })
+  const fresh = async () => {
+    await page.goto(url, { waitUntil: 'domcontentloaded' })
+    await input('向课程提问').waitFor()
+  }
+  const noOverflow = async () =>
+    assert.ok(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth <= innerWidth &&
+          [...document.querySelectorAll('main[aria-label="课程学习对话"] textarea')]
+            .filter(e => e.getBoundingClientRect().width)
+            .every(e => e.getBoundingClientRect().bottom <= innerHeight)
+      )
+    )
+  try {
+    await fresh()
+    await text('今天想学点什么？').waitFor()
+    await noOverflow()
+    await shot('home')
+    await click('课程资料')
+    await page.getByRole('dialog').waitFor()
+    assert.doesNotMatch(await page.getByRole('dialog').innerText(), /[a-f0-9]{12}-|CN-Study-/)
+    await page.keyboard.press('Escape')
+    await click('题库与今日复习')
+    await btn('开始今日复习').waitFor()
+    await click('关闭面板')
+    await click('学习进度')
+    await click('课程疑问')
+    await btn('记录疑问').waitFor()
+    await click('关闭面板')
+    console.log('PASS navigation')
+    await input('向课程提问').fill('请解释链式法则')
+    await input('向课程提问').press('Enter')
+    await btn('开放式练习').waitFor()
+    await shot('lesson')
+    await click('自测')
+    await click('开放式练习')
+    const answer = input('写下你的解题过程')
+    await answer.waitFor()
+    assert.equal(await input('向课程提问').count(), 0)
+    await answer.fill('我认为需要先确定内层函数。')
+    await answer.press('Enter')
+    await shot('answer')
+    await click('提交批改')
+    await text('参考思路').waitFor({ state: 'attached' })
+    await text('我认为需要先确定内层函数。').waitFor()
+    await shot('feedback')
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await text('参考思路').waitFor({ state: 'attached' })
+    assert.equal(await text('我认为需要先确定内层函数。').count(), 0)
+    console.log('PASS lesson and feedback')
+    await click('协作学习')
+    await page
+      .getByLabel(/程序设计/)
+      .first()
+      .check()
+    await input('学习目标').fill('比较链式法则和二分查找')
+    await click('生成学习方案')
+    await text(/复习分配 · 共 20 分钟/).waitFor()
+    const cards = page.getByRole('region', { name: '逐课原文自测' }).first()
+    await cards.scrollIntoViewIfNeeded()
+    await shot('plan')
+    async function recall(button, state) {
+      const pending = page.waitForResponse(
+        r => r.url().includes('/team/recall') && r.request().method() === 'POST'
+      )
+      await click(button)
+      const response = await pending
+      assert.equal(response.status(), 200)
+      const row = await response.json()
+      assert.equal(row.state, state)
+      return row
+    }
+    const field = input('填入原文关键词')
+    await recall(/大学课程自习.*开始自测/, 'ready')
+    await field.fill('暂时不记得')
+    const wrong = await recall('提交核对', 'review')
+    await btn('合上答案再试').waitFor()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await fresh()
+    await click('协作学习')
+    await click('查看协作记录')
+    await recall(/大学课程自习.*继续订正/, 'review')
+    await field.fill(wrong.answer)
+    await noOverflow()
+    await shot('mobile')
+    await recall('提交核对', 'corrected')
+    await recall('继续下一门', 'ready')
+    const shown = await recall('先看原文', 'review')
+    await recall('合上答案再试', 'review')
+    await field.fill(shown.answer)
+    await recall('提交核对', 'corrected')
+    await cards.getByText('已完成 2/2').waitFor()
+    await fresh()
+    await click('协作学习')
+    await click('查看协作记录')
+    await cards.getByText('已完成 2/2').waitFor()
+    const item = await recall(/程序设计.*已订正/, 'corrected')
+    await click('带入程序设计限时规划')
+    await page.getByRole('dialog', { name: '复习规划' }).waitFor()
+    await page.waitForFunction(
+      ({ ref, minutes }) =>
+        Array.from(document.querySelectorAll('dialog select')).some(x => x.value === ref) &&
+        Array.from(document.querySelectorAll('dialog input')).some(
+          x => Number(x.value) === minutes
+        ),
+      item
+    )
+    await noOverflow()
+    assert.doesNotMatch(await page.getByRole('dialog').innerText(), /[a-f0-9]{12}-|CN-Study-/)
+    assert.match(await page.getByRole('dialog').innerText(), /算法\.md/)
+    await shot('transfer')
+    console.log('PASS team correction, history, planning, 390px')
+    await click('关闭面板')
+    await click('教材问答')
+    await input('向课程提问').waitFor()
+    await page.setViewportSize({ width: 1366, height: 900 })
+    const pick = page.locator('main[aria-label="课程学习对话"] header select')
+    const options = await pick.locator('option').allTextContents()
+    await input('向课程提问').fill('这条草稿仅属于程序设计')
+    await pick.selectOption({ label: options.find(x => x.includes('大学课程自习')) })
+    await text('参考思路').waitFor({ state: 'attached' })
+    assert.equal(await input('向课程提问').inputValue(), '')
+    const upload = page.waitForEvent('filechooser')
+    await click('上传课程资料')
+    const chooser = await upload
+    await chooser.setFiles({
+      name: '采购课堂案例.md',
+      mimeType: 'text/markdown',
+      buffer: Buffer.from(
+        '# 采购规则\n若库存短缺，则需要补货。\n若需要补货，则启动采购。\n若启动采购，则生成订单。'
+      ),
+    })
+    await text('已解析').waitFor()
+    await click('检索范围与时间')
+    const material = page.getByLabel('检索范围', { exact: true })
+    await material
+      .locator('option')
+      .filter({ hasText: '采购课堂案例.md' })
+      .first()
+      .waitFor({ state: 'attached' })
+    assert.doesNotMatch(await material.innerText(), /[a-f0-9]{12}-/)
+    await click('检索范围与时间')
+    await click('协作学习')
+    await input('学习目标').fill('已知库存短缺，能否推出生成订单？')
+    await click('生成学习方案')
+    await text('库存短缺 → 需要补货 → 启动采购 → 生成订单').waitFor()
+    await input('学习目标').fill('已知生成订单，能否推出库存短缺？')
+    await click('生成学习方案')
+    await text('仅凭现有教材不能推出').waitFor()
+    await click('教材问答')
+    await input('向课程提问').fill('请解释链式法则')
+    await click('开始学习')
+    await btn('自测').waitFor()
+    await input('向课程提问').fill('链式法则怎么用？')
+    await click('开始学习')
+    await page
+      .locator('[data-current-turn]')
+      .getByText('链式法则怎么用？', { exact: true })
+      .waitFor()
+    await btn('自测').waitFor()
+    await page.locator('article').getByText('请解释链式法则', { exact: true }).waitFor()
+    assert.equal(await input('向课程提问').inputValue(), '')
+    await shot('follow')
+    await click('自测')
+    await click('原文填空')
+    await input('填写原文中的词').fill('模拟未匹配答案')
+    await click('核对答案')
+    await text('建议再看一次原文').waitFor()
+    await click('带入独立复测与限时规划')
+    await page.waitForFunction(() =>
+      Array.from(document.querySelectorAll('dialog select')).some(x => x.value === 'calculus')
+    )
+    console.log(
+      'PASS draft isolation, upload, forward and reverse reasoning, follow-up, cloze and handoff'
+    )
+    assert.deepEqual(errors, [])
+  } catch (err) {
+    console.error(errors, String(err).slice(0, 650))
+    await shot('failure')
+    process.exitCode = 1
+  } finally {
+    await browser.close()
+  }
+}
+main().catch(e => {
+  console.error(e)
+  process.exitCode = 1
+})

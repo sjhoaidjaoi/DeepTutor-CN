@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useTranslation } from 'react-i18next'
 import { BookOpen, Plus, RefreshCw, Trash2 } from 'lucide-react'
@@ -12,13 +12,13 @@ const field = 'w-full rounded-lg border border-border bg-background px-3 py-2 te
 type CourseKey = Pick<Doubt, 'course' | 'term'>
 const group = (row: CourseKey) => JSON.stringify([row.course, row.term])
 
-export function CourseQuestions() {
+export function CourseQuestions({ review }: { review?: ReactNode } = {}) {
   const search = useSearchParams()
   const workspace = workspaceIdOf(new URLSearchParams(search.toString())) ?? activeWorkspaceId()
-  return <WorkspaceQuestions key={workspace} workspace={workspace} />
+  return <WorkspaceQuestions key={workspace} workspace={workspace} review={review} />
 }
 
-function WorkspaceQuestions({ workspace }: { workspace: string }) {
+function WorkspaceQuestions({ workspace, review }: { workspace: string; review?: ReactNode }) {
   const { t } = useTranslation()
   const [rows, setRows] = useState<Doubt[] | null>(null)
   const [selection, select] = useState<CourseKey | null>(null)
@@ -95,12 +95,12 @@ function WorkspaceQuestions({ workspace }: { workspace: string }) {
     })
   }
 
-  if (!rows && !error) return null
+  if (!rows && !error) return review ?? null
   const groups = new Map<string, CourseKey>(rows?.map(row => [group(row), row]))
   if (selection) groups.set(filter, selection)
   const current = groups.get(filter)
   const visible = (rows ?? []).filter(row => !filter || group(row) === filter)
-  return (
+  const notes = (
     <section
       className="rounded-xl border border-border bg-card p-5 text-sm"
       aria-labelledby="cn-study"
@@ -136,7 +136,7 @@ function WorkspaceQuestions({ workspace }: { workspace: string }) {
           {t(error)}
         </p>
       )}
-      {rows && (
+      {rows && !review && (
         <CourseLibrary
           workspace={workspace}
           doubts={rows}
@@ -271,5 +271,23 @@ function WorkspaceQuestions({ workspace }: { workspace: string }) {
         </>
       )}
     </section>
+  )
+  if (!review) return notes
+  if (!rows)
+    return (
+      <div className="min-h-0 flex-1 overflow-auto">
+        {notes}
+        {review}
+      </div>
+    )
+  return (
+    <CourseLibrary
+      workspace={workspace}
+      doubts={rows}
+      refresh={refresh}
+      selection={selection}
+      select={select}
+      extras={{ review, notes }}
+    />
   )
 }

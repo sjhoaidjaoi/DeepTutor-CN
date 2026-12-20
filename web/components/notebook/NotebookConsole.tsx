@@ -27,6 +27,7 @@ import {
   type CrumbItem,
 } from "@/components/layout/LocationCrumbs";
 import "@/components/notebook/favorites.css";
+import { StudentEntry } from "@/components/student/Entry";
 import NotebookRecordRow from "@/components/notebook/NotebookRecordRow";
 import PickerShell from "@/components/common/PickerShell";
 import { FolderGlyph } from "@/components/reading/library/FolderGlyph";
@@ -260,6 +261,7 @@ function NotebookList({
           </button>
         }
       />
+      <StudentEntry notes />
       {banner}
       {notebooks.length > 0 && (
         <div className="dt-fav-home-toolbar">
@@ -634,6 +636,7 @@ function NotebookDetail({
           onRename={selected ? () => setEditing(true) : undefined}
         />
       </PageBarSlot>
+      <StudentEntry notes />
       {banner}
       {recordError && (
         <p

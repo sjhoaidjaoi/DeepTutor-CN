@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { RecallPanel, type RecallCard, type Transfer } from './RecallPanel'
-import { Network } from 'lucide-react'
+import { useStudyChat, ChatPane, Student, Tutor, Welcome, StudyComposer, chip } from './StudyChat'
+import { Network, SlidersHorizontal, History } from 'lucide-react'
 import { streamLesson, study, type Course } from '@/lib/course-library'
-import { useTeamHandoff } from './CourseDesk'
+import { useTeamHandoff } from './courseBridge'
 
 const titles: Record<string, string> = {
   solve: '深度解题',
@@ -99,7 +100,9 @@ const status = { done: '已完成', missing: '需要补充', recovered: '已恢�
 
 export function CourseTeam({ active, ...props }: Props) {
   const [open, setOpen] = useState(false)
+  const chat = useStudyChat()
   if (active) return null
+  if (chat) return <TeamPanel {...props} />
   return (
     <div className="min-w-0 rounded-xl border border-border bg-background text-sm">
       <button
@@ -117,6 +120,12 @@ export function CourseTeam({ active, ...props }: Props) {
 }
 
 function TeamPanel({ workspace, course, courses, transfer }: Omit<Props, 'active'>) {
+  const chat = useStudyChat()
+  const [configure, setConfigure] = useState(true)
+  const [dock, setDock] = useState<HTMLDivElement | null>(null)
+  const [answering, setAnswering] = useState('')
+  const [submittedCode, setSubmittedCode] = useState('')
+  const [asked, setAsked] = useState('')
   const [question, setQuestion] = useState('')
   const [code, setCode] = useState('')
   const [allow, setAllow] = useState(false)
@@ -153,6 +162,10 @@ function TeamPanel({ workspace, course, courses, transfer }: Omit<Props, 'active
   const [chars, setChars] = useState(0)
   useEffect(() => () => running.current?.abort(), [])
   async function run(native = false) {
+    if (busy || loading) return
+    setSubmittedCode(code)
+    setAsked(question)
+    setConfigure(false)
     setPreview('')
     setStages({})
     setChecked([])
@@ -199,6 +212,10 @@ function TeamPanel({ workspace, course, courses, transfer }: Omit<Props, 'active
       } else {
         setResult(await study<Result>(workspace, path, payload))
       }
+      if (chat) {
+        setQuestion('')
+        setCode('')
+      }
     } catch (e) {
       if (running.current?.signal.aborted) return
       setError(
@@ -211,22 +228,28 @@ function TeamPanel({ workspace, course, courses, transfer }: Omit<Props, 'active
       setBusy(false)
     }
   }
-  return (
-    <section
-      aria-label="协作学习方案"
-      className="min-w-0 space-y-3 px-3 pb-3 [overflow-wrap:anywhere]"
-    >
+  const intro = (
+    <>
       <p className="text-xs text-muted-foreground">
         默认本机处理。生成方案会记录摘要并更新相关知识点的复测等待时间。
       </p>
+    </>
+  )
+  const historyButton = (
+    <>
       <button
         type="button"
-        className={btn}
-        disabled={busy || loading}
+        className={chat ? chip : btn}
+        disabled={busy || loading || !!answering}
         onClick={() => (records ? setRecords(undefined) : void history())}
       >
+        {chat && <History size={15} />}
         {records ? '收起协作记录' : loading ? '正在读取…' : '查看协作记录'}
       </button>
+    </>
+  )
+  const historyList = (
+    <>
       {records && (
         <div aria-label="近期协作记录" role="region" className="space-y-2">
           <p className="text-xs text-muted-foreground">
@@ -254,6 +277,9 @@ function TeamPanel({ workspace, course, courses, transfer }: Omit<Props, 'active
               ))}
               {r.receipt && r.cards && r.receipt !== result?.receipt && (
                 <RecallPanel
+                  dock={chat ? dock : null}
+                  answering={answering}
+                  onAnswering={setAnswering}
                   workspace={workspace}
                   receipt={r.receipt}
                   names={names}
@@ -268,26 +294,32 @@ function TeamPanel({ workspace, course, courses, transfer }: Omit<Props, 'active
           ))}
         </div>
       )}
+    </>
+  )
+  const settings = (
+    <>
       <fieldset
         disabled={busy || loading}
         className="min-w-0 space-y-3"
         onChange={() => {
-          setResult(undefined)
+          if (!chat) setResult(undefined)
           setAllow(false)
           setError('')
         }}
       >
-        <label className="block">
-          学习目标
-          <textarea
-            rows={2}
-            value={question}
-            maxLength={500}
-            className={input + ' mt-1 block w-full resize-y'}
-            placeholder="例如，比较两门课的求导方法，检查我的 Python 实现"
-            onChange={e => setQuestion(e.target.value)}
-          />
-        </label>
+        {!chat && (
+          <label className="block">
+            学习目标
+            <textarea
+              rows={2}
+              value={question}
+              maxLength={500}
+              className={input + ' mt-1 block w-full resize-y'}
+              placeholder="例如，比较两门课的求导方法，检查我的 Python 实现"
+              onChange={e => setQuestion(e.target.value)}
+            />
+          </label>
+        )}
         {options.length > 0 && (
           <div className="flex flex-wrap gap-3 text-xs">
             <span>同时参考其他课程（最多 3 门）</span>
@@ -349,16 +381,18 @@ function TeamPanel({ workspace, course, courses, transfer }: Omit<Props, 'active
               onChange={e => setMinutes(Number(e.target.value))}
             />
           </label>
-          <button
-            type="button"
-            disabled={
-              !question.trim() || !Number.isInteger(minutes) || minutes < 3 || minutes > 180
-            }
-            className="rounded-lg bg-primary px-3 py-2 text-primary-foreground disabled:opacity-50"
-            onClick={() => void run()}
-          >
-            {busy ? '正在分配任务…' : '生成学习方案'}
-          </button>
+          {!chat && (
+            <button
+              type="button"
+              disabled={
+                !question.trim() || !Number.isInteger(minutes) || minutes < 3 || minutes > 180
+              }
+              className="rounded-lg bg-primary px-3 py-2 text-primary-foreground disabled:opacity-50"
+              onClick={() => void run()}
+            >
+              {busy ? '正在分配任务…' : '生成学习方案'}
+            </button>
+          )}
           {course.team_stream_available && (
             <button
               type="button"
@@ -382,8 +416,59 @@ function TeamPanel({ workspace, course, courses, transfer }: Omit<Props, 'active
           </p>
         )}
       </fieldset>
+    </>
+  )
+  const logs = result && (
+    <>
+      <p className="text-xs text-muted-foreground">
+        {result.coordination?.mode === 'native'
+          ? '原版深度执行 · '
+          : result.coordination?.mode === 'model'
+            ? '模型规划 · '
+            : result.coordination?.mode === 'fallback'
+              ? '模型方案不可用，已改用本机规划 · '
+              : '本机规划 · '}
+        {result.parallel ? '并行协作' : '专项处理'} ·{' '}
+        {[
+          '课程检索',
+          ...(result.coordination?.waves.map(group =>
+            group.map(role => titles[role]).join(' + ')
+          ) ?? [result.branches.map(b => titles[b.role]).join(' + ')]),
+          '核验',
+          '限时规划',
+        ].join(' → ')}
+        {result.coordination?.mode === 'model' && (
+          <span className="block mt-1">
+            {!result.coordination.reviewed
+              ? '交叉核验未通过，采用本机结果'
+              : result.branches.some(b => b.verified === false)
+                ? '部分任务未通过核验，已改用本机分析'
+                : '已完成交叉核验'}
+            {result.coordination.retried && ' · 已重新检查' + titles[result.coordination.retried]}
+          </span>
+        )}
+        <span className="block mt-1">
+          {result.trace
+            .map(
+              row =>
+                (titles[row.role] ?? '模型' + titles[row.role.slice(3)]) +
+                (row.failed ? '（已降级）' : ' ' + row.ms + ' ms')
+            )
+            .join(' · ')}
+        </span>
+      </p>
+    </>
+  )
+  const output = (
+    <>
       {busy && course.team_stream_available && (
-        <div className="space-y-2 rounded-lg bg-muted/50 p-3">
+        <div
+          className={
+            chat
+              ? 'space-y-2 border-l-2 border-primary/40 pl-4'
+              : 'space-y-2 rounded-lg bg-muted/50 p-3'
+          }
+        >
           <p role="status">
             {stage}
             {chars > 0 && ' · 已接收 ' + chars + ' 字，分项核验后显示'}
@@ -415,50 +500,27 @@ function TeamPanel({ workspace, course, courses, transfer }: Omit<Props, 'active
       {error && <p role="alert">{error}</p>}
       {result && (
         <>
-          <p className="text-xs text-muted-foreground">
-            {result.coordination?.mode === 'native'
-              ? '原版深度执行 · '
-              : result.coordination?.mode === 'model'
-                ? '模型规划 · '
-                : result.coordination?.mode === 'fallback'
-                  ? '模型方案不可用，已改用本机规划 · '
-                  : '本机规划 · '}
-            {result.parallel ? '并行协作' : '专项处理'} ·{' '}
-            {[
-              '课程检索',
-              ...(result.coordination?.waves.map(group =>
-                group.map(role => titles[role]).join(' + ')
-              ) ?? [result.branches.map(b => titles[b.role]).join(' + ')]),
-              '核验',
-              '限时规划',
-            ].join(' → ')}
-            {result.coordination?.mode === 'model' && (
-              <span className="block mt-1">
-                {!result.coordination.reviewed
-                  ? '交叉核验未通过，采用本机结果'
-                  : result.branches.some(b => b.verified === false)
-                    ? '部分任务未通过核验，已改用本机分析'
-                    : '已完成交叉核验'}
-                {result.coordination.retried &&
-                  ' · 已重新检查' + titles[result.coordination.retried]}
-              </span>
-            )}
-            <span className="block mt-1">
-              {result.trace
-                .map(
-                  row =>
-                    (titles[row.role] ?? '模型' + titles[row.role.slice(3)]) +
-                    (row.failed ? '（已降级）' : ' ' + row.ms + ' ms')
-                )
-                .join(' · ')}
-            </span>
-          </p>
+          {chat ? (
+            <details className="text-xs text-muted-foreground">
+              <summary className="cursor-pointer">协作过程与核验</summary>
+              {logs}
+            </details>
+          ) : (
+            logs
+          )}
           {result.coordination?.mode === 'native' &&
             result.branches.some(b => b.verified === false) && (
               <p role="status">部分原版任务未通过核验，下方已注明本机处理的项目。</p>
             )}
           {result.branches.map(b => (
-            <article key={b.role} className="space-y-2 rounded-lg bg-muted/50 p-3">
+            <article
+              key={b.role}
+              className={
+                chat
+                  ? 'space-y-2 border-l-2 border-primary/40 pl-4'
+                  : 'space-y-2 rounded-lg bg-muted/50 p-3'
+              }
+            >
               <h4 className="font-medium">
                 {titles[b.role]} · {status[b.status]}
                 {b.verified === true
@@ -521,7 +583,7 @@ function TeamPanel({ workspace, course, courses, transfer }: Omit<Props, 'active
                       capability: b.capability,
                       label: titles[b.role],
                       text:
-                        question +
+                        (chat ? asked : question) +
                         '\n' +
                         ({
                           solve: '请分步推导，并独立检查结论。',
@@ -530,7 +592,7 @@ function TeamPanel({ workspace, course, courses, transfer }: Omit<Props, 'active
                           teacher: '请按先修知识逐步讲解。',
                           practice: '请出一道同类练习，先不要展示答案。',
                         }[b.role] || '') +
-                        (b.role === 'code' && code ? '\n' + code : ''),
+                        (b.role === 'code' && submittedCode ? '\n' + submittedCode : ''),
                     })
                   }
                 >
@@ -558,7 +620,9 @@ function TeamPanel({ workspace, course, courses, transfer }: Omit<Props, 'active
               ))}
             </details>
           )}
-          <h4 className="font-medium">复习分配 · 共 {minutes} 分钟</h4>
+          <h4 className="pt-2 font-semibold">
+            复习分配 · 共 {result.plan.reduce((sum, row) => sum + row.minutes, 0)} 分钟
+          </h4>
           {result.plan.map(p => (
             <p key={p.course_id}>
               {p.course} · {p.minutes} 分钟 · {p.title}
@@ -566,6 +630,9 @@ function TeamPanel({ workspace, course, courses, transfer }: Omit<Props, 'active
           ))}
           {result.receipt && result.cards && (
             <RecallPanel
+              dock={chat ? dock : null}
+              answering={answering}
+              onAnswering={setAnswering}
               key={result.receipt}
               workspace={workspace}
               receipt={result.receipt}
@@ -604,8 +671,8 @@ function TeamPanel({ workspace, course, courses, transfer }: Omit<Props, 'active
               <p key={m.course_id} className="mt-2">
                 {m.course} · 协作 {m.sessions ?? 0} 次{m.revisit ? '，待核对' + m.revisit : ''} ·
                 有效作答 {m.attempts} 次，近 7 天 {m.recent} 次 ·{' '}
-                {m.weak.length ? '本课历史薄弱项 ' + m.weak.join('、') : '暂无明确薄弱项'} · 独立复测待审{' '}
-                {m.pending} 项
+                {m.weak.length ? '本课历史薄弱项 ' + m.weak.join('、') : '暂无明确薄弱项'} ·
+                独立复测待审 {m.pending} 项
                 {m.reason && (
                   <span className="block text-xs text-muted-foreground">{m.reason}</span>
                 )}
@@ -640,6 +707,103 @@ function TeamPanel({ workspace, course, courses, transfer }: Omit<Props, 'active
           )}
         </>
       )}
+    </>
+  )
+  if (chat) {
+    const first = !busy && !records && !result && !error
+    const invalid = !Number.isInteger(minutes) || minutes < 3 || minutes > 180
+    return (
+      <ChatPane
+        label="协作学习方案"
+        step={records ? 'history' : busy ? 'busy' : result?.receipt || 'start'}
+        center={first}
+        footer={
+          <>
+            <div ref={setDock} />
+            {!answering && (
+              <StudyComposer
+                label="学习目标"
+                placeholder="描述你想一起复习的知识点…"
+                value={question}
+                change={value => {
+                  setQuestion(value)
+                  setAllow(false)
+                }}
+                limit={500}
+                disabled={busy || loading}
+                locked={invalid}
+                send={() => void run()}
+                action="生成学习方案"
+                tools={
+                  <button
+                    type="button"
+                    className={chip}
+                    disabled={busy}
+                    aria-expanded={configure}
+                    onClick={() => {
+                      setConfigure(!configure)
+                      setAllow(false)
+                    }}
+                    aria-label="协作设置"
+                  >
+                    <SlidersHorizontal size={15} />
+                    {minutes} 分钟
+                  </button>
+                }
+                caption={
+                  allow ? (
+                    '本次已选择北京百炼，发送前请核对范围'
+                  ) : (
+                    <span>
+                      协作学习 · {others.length + 1} 门课 · 生成学习方案会更新复测等待时间
+                    </span>
+                  )
+                }
+              />
+            )}
+          </>
+        }
+      >
+        {first && (
+          <Welcome
+            title="这次想一起学什么？"
+            subtitle={'以「' + course.course + '」为主课，可以再选三门课一起复习。'}
+          />
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 font-semibold">
+            <Network size={17} className="text-primary" />
+            协作学习
+          </h2>
+          {historyButton}
+        </div>
+        {historyList}
+        {!answering && (configure || invalid) && (
+          <div className="space-y-3 rounded-2xl border border-border bg-card p-4 text-sm">
+            {settings}
+            {invalid && <p role="alert">总时长应为 3 至 180 分钟的整数。</p>}
+          </div>
+        )}
+        {(result || busy) && (
+          <>
+            <Student>{asked}</Student>
+            <Tutor />
+          </>
+        )}
+        {output}
+      </ChatPane>
+    )
+  }
+  return (
+    <section
+      aria-label="协作学习方案"
+      className="min-w-0 space-y-3 px-3 pb-3 [overflow-wrap:anywhere]"
+    >
+      {intro}
+      {historyButton}
+      {historyList}
+      {settings}
+      {output}
     </section>
   )
 }

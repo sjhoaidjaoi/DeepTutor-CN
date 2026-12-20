@@ -1,0 +1,248 @@
+.sv {
+  width: 100%;
+  font-size: 14px;
+  color: var(--foreground);
+  height: 100%;
+  min-width: 0;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+  --sv-accent: light-dark(#225fb3, #95bcff);
+  --sv-hover: color-mix(in srgb, var(--foreground) 5%, var(--background));
+  --sv-line: var(--border);
+  --sv-faint: var(--muted-foreground);
+}
+.sv-body {
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+  scrollbar-gutter: stable;
+  padding: 0 clamp(12px, 3vw, 44px) 56px;
+}
+.sv-body > * {
+  max-width: 1240px;
+  margin-inline: auto;
+}
+.sv-head,
+.sv-head nav,
+.sv-row,
+.sv-btn,
+.sv-item,
+.sv-welcome {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.sv-head {
+  justify-content: space-between;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--sv-line);
+  padding-block: 8px 14px;
+}
+.sv-head nav {
+  gap: 4px;
+}
+.sv-head nav a {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  color: var(--sv-faint);
+  font-weight: 500;
+}
+.sv-head a[aria-current],
+.sv-head a:hover {
+  background: var(--sv-hover);
+  color: var(--foreground);
+}
+.sv-sync {
+  font-size: 12px;
+  align-self: flex-end;
+  color: var(--sv-faint);
+  padding: 4px 28px;
+}
+.sv-stack {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.sv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 14px;
+}
+.sv-card,
+.sv-tile {
+  border: 1px solid var(--sv-line);
+  padding: 18px;
+  border-radius: 16px;
+  background: var(--background);
+  min-width: 0;
+}
+.sv-card > * + * {
+  margin-top: 12px;
+}
+.sv-tile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  transition:
+    background 0.18s,
+    border-color 0.18s;
+}
+.sv-tile:hover {
+  background: var(--sv-hover);
+  border-color: var(--sv-faint);
+}
+.sv-tile > span {
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  color: #4472c2;
+  background: #4472c211;
+}
+.sv-tile > svg {
+  margin-left: auto;
+  color: var(--sv-faint);
+}
+.sv-tile p,
+.sv-muted,
+.sv-date {
+  color: var(--sv-faint);
+  font-size: 13px;
+}
+.sv-tile strong {
+  font-size: 16px;
+}
+.sv-welcome {
+  padding: 14px 2px 10px;
+  justify-content: space-between;
+}
+.sv-welcome h1 {
+  font-size: 28px;
+  font-weight: 660;
+  margin: 5px 0;
+}
+.sv-item {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--sv-line);
+}
+.sv-item > strong {
+  margin-right: auto;
+}
+.sv-row > label {
+  display: grid;
+  gap: 5px;
+  max-width: 100%;
+  font-size: 13px;
+}
+.sv-card > form.sv-row {
+  align-items: end;
+}
+.sv-assistant {
+  margin-block: 12px;
+}
+:where(.sv) h2 {
+  font-size: 18px;
+  font-weight: 600;
+}
+.sv :where(button:not(.sv-notes *), .sv-btn) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--sv-line);
+  border-radius: 9px;
+  min-height: 34px;
+  padding: 6px 12px;
+  font-size: 13px;
+  cursor: pointer;
+  color: inherit;
+  background: var(--background);
+}
+.sv
+  :where(
+    input:not([type='checkbox'], [type='radio'], [type='file'], .sv-notes *),
+    select:not(.sv-notes *),
+    textarea:not(.sv-notes *)
+  ) {
+  min-width: 0;
+  max-width: 100%;
+  padding: 7px 10px;
+  background: var(--background);
+  color: inherit;
+  border: 1px solid var(--sv-line);
+  border-radius: 9px;
+}
+:where(.sv) :where(textarea) {
+  width: 100%;
+}
+:where(.sv) :where(input[type='number']) {
+  width: 95px;
+}
+:where(.sv) :where(button, .sv-btn):hover {
+  background: var(--sv-hover);
+}
+.sv .sv-primary {
+  color: white;
+  background: #255ea9;
+  border-color: transparent;
+}
+.sv .sv-primary:hover {
+  background: #174a8d;
+}
+.sv button:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+.sv :focus-visible {
+  outline: 2px solid #548fe5;
+  outline-offset: 2px;
+}
+.sv :where(.sv-card a) {
+  color: var(--sv-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 760px) {
+  .sv-body {
+    scrollbar-gutter: auto;
+  }
+  .sv-head nav {
+    max-width: calc(100% - 46px);
+  }
+  .sv-head > button {
+    padding: 6px;
+  }
+  .sv-head nav a {
+    padding: 6px 8px;
+    font-size: 13px;
+  }
+  .sv-head {
+    flex-wrap: nowrap;
+    margin-bottom: 14px;
+  }
+  .sv-card {
+    padding: 13px;
+  }
+  .sv-sync {
+    padding-right: 14px;
+  }
+  .sv-tile {
+    padding: 14px;
+  }
+  .sv-grid {
+    gap: 10px;
+  }
+  .sv-welcome h1 {
+    font-size: 24px;
+  }
+}

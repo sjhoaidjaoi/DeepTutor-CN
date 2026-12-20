@@ -77,7 +77,7 @@ export function ReviewHome() {
     setRevision(value => value + 1)
     void refresh()
   }
-  return (
+  const home = (
     <LearningShell
       title={t('Practice')}
       subtitle={t('A little recall today. Remember more tomorrow.')}
@@ -180,7 +180,7 @@ export function ReviewHome() {
               <ArrowRight size={13} />
             </Link>
           </div>
-          {summary && <CourseQuestions />}
+
           <details className="group rounded-xl border border-border">
             <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 text-sm font-medium">
               {t('Practice analytics')}
@@ -194,4 +194,5 @@ export function ReviewHome() {
       )}
     </LearningShell>
   )
+  return summary && !session && !importing ? <CourseQuestions review={home} /> : home
 }

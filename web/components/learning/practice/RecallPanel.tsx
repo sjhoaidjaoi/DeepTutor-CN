@@ -1,6 +1,8 @@
 'use client'
 
-import { useState } from 'react'
+import { createPortal } from 'react-dom'
+import { StudyComposer, chip } from './StudyChat'
+import { useEffect, useRef, useState } from 'react'
 import { study } from '@/lib/course-library'
 
 type State = 'ready' | 'review' | 'matched' | 'corrected'
@@ -30,24 +32,41 @@ type Props = {
   names: Record<string, string>
   cards: RecallCard[]
   transfer?: Transfer
+  dock?: HTMLDivElement | null
+  answering?: string
+  onAnswering?: (id: string) => void
 }
 const labels = { ready: '开始自测', review: '继续订正', matched: '与原文一致', corrected: '已订正' }
 const button =
   'rounded-lg border border-border bg-background px-3 py-2 text-sm hover:bg-muted disabled:opacity-50'
 const done = (state: State) => state === 'matched' || state === 'corrected'
 
-export function RecallPanel({ workspace, receipt, names, cards, transfer }: Props) {
+export function RecallPanel({
+  workspace,
+  receipt,
+  names,
+  cards,
+  transfer,
+  dock,
+  answering,
+  onAnswering,
+}: Props) {
   const [items, setItems] = useState(cards)
   const [current, setCurrent] = useState<{ id: string; exercise: Exercise }>()
   const [answer, setAnswer] = useState('')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
+  const box = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (dock && current) box.current?.scrollIntoView({ block: 'nearest' })
+  }, [current, dock])
   const count = items.filter(x => done(x.state)).length
   const active = items.find(x => x.course_id === current?.id)
   const exercise = current?.exercise
   async function send(card: RecallCard, action: 'open' | 'submit' | 'reveal') {
     if (pending) return
     const id = card.course_id
+    if (dock) onAnswering?.(receipt)
     setPending(true)
     setError('')
     try {
@@ -64,7 +83,9 @@ export function RecallPanel({ workspace, receipt, names, cards, transfer }: Prop
       )
       setAnswer('')
       setCurrent({ id, exercise: response })
+      if (dock && response.answer) onAnswering?.('')
     } catch {
+      if (dock) onAnswering?.('')
       setCurrent(undefined)
       setAnswer('')
       setError('暂时无法继续。请结束正在进行的作答，再重新打开协作记录，检查课程资料和最新进度。')
@@ -75,6 +96,7 @@ export function RecallPanel({ workspace, receipt, names, cards, transfer }: Prop
   if (!cards.length) return null
   return (
     <section
+      ref={box}
       aria-label="逐课原文自测"
       className="min-w-0 space-y-2 rounded-lg border border-border p-3"
     >
@@ -93,7 +115,7 @@ export function RecallPanel({ workspace, receipt, names, cards, transfer }: Prop
             key={card.course_id}
             type="button"
             className={button + ' max-w-full break-all text-left'}
-            disabled={pending}
+            disabled={pending || !!answering}
             aria-pressed={current?.id === card.course_id}
             onClick={() => void send(card, 'open')}
           >
@@ -169,6 +191,46 @@ export function RecallPanel({ workspace, receipt, names, cards, transfer }: Prop
                 </button>
               )}
             </div>
+          ) : dock ? (
+            answering === receipt &&
+            createPortal(
+              <StudyComposer
+                label="填入原文关键词"
+                placeholder="填入原文关键词"
+                limit={120}
+                answer
+                value={answer}
+                disabled={pending}
+                change={setAnswer}
+                action="提交核对"
+                send={() => void send(active, 'submit')}
+                tools={
+                  <>
+                    <button
+                      type="button"
+                      className={chip}
+                      disabled={pending}
+                      onClick={() => void send(active, 'reveal')}
+                    >
+                      先看原文
+                    </button>
+                    <button
+                      type="button"
+                      className={chip}
+                      disabled={pending}
+                      onClick={() => {
+                        setCurrent(undefined)
+                        setAnswer('')
+                        onAnswering?.('')
+                      }}
+                    >
+                      收起
+                    </button>
+                  </>
+                }
+              />,
+              dock
+            )
           ) : (
             <div className="flex flex-wrap gap-2">
               <input

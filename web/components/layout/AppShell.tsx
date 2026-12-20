@@ -80,6 +80,18 @@ export default function AppShell({ sidebar, pageBar, children, homeHref = "/" }:
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [drawerOpen]);
 
+  if (pathname === '/learning/student') {
+    return (
+      <CourseDesk>
+        <div data-desktop-shell className="h-dvh w-screen min-w-0 overflow-hidden">
+          <PageChromeProvider>
+            <Suspense>{children}</Suspense>
+          </PageChromeProvider>
+        </div>
+      </CourseDesk>
+    )
+  }
+
   return (
     <CourseDesk><SidebarDrawerContext.Provider value={{ close }}>
       {/* dvh, not vh: iOS Safari's 100vh includes the retracted address bar, so

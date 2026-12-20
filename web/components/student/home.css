@@ -1,0 +1,456 @@
+.sv-body > * {
+  max-width: 1440px;
+}
+.sv .sv-head {
+  position: sticky;
+  top: 0;
+  z-index: 18;
+  background: var(--background);
+  padding: 8px 0 13px;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: nowrap;
+  margin-bottom: 22px;
+}
+.sv .sv-head .sv-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--foreground);
+  font-size: 21px;
+  font-weight: 730;
+  letter-spacing: -0.8px;
+  background: none;
+}
+.sv .sv-head nav {
+  gap: clamp(1px, 0.35vw, 7px);
+}
+.sv .sv-head nav a {
+  padding: 8px clamp(6px, 0.8vw, 15px);
+  font-weight: 550;
+  color: var(--foreground);
+}
+.sv .sv-head nav a:is(:hover, [aria-current]) {
+  color: var(--sv-accent);
+  background: color-mix(in srgb, var(--sv-accent) 9%, transparent);
+}
+.sv-actions,
+.sv-actions a,
+.sh-title,
+.sh-title h2,
+.sh-title a,
+.sh-prompts,
+.sh-kicker,
+.sh-add,
+.sh-add a,
+.sh-paper-title,
+.sh-paper-title a,
+.sh-sets a,
+.sh-contest,
+.sv-welcome form > div,
+.sv-welcome form a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sv-actions {
+  color: var(--sv-faint);
+  gap: 12px;
+}
+.sv .sv-actions button {
+  border: none;
+  padding: 6px;
+  background: none;
+}
+.sv .sv-sync {
+  font-size: 11px;
+  padding: 4px 4vw 0;
+}
+.sv .sh {
+  max-width: 1250px;
+  padding: 4px 0 20px;
+  --sh-soft: light-dark(#f4f7fc, #1e2634);
+  --sh-blue: light-dark(#1c58c8, #a3c4ff);
+}
+.sh-hero,
+.sh-discover {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(340px, 1fr);
+  gap: 24px;
+}
+.sh .sv-welcome {
+  padding: 24px 32px;
+  display: flex;
+  align-items: stretch;
+  flex-direction: column;
+  gap: 10px;
+  border-radius: 22px;
+  background:
+    radial-gradient(ellipse at 97% 0%, #8de2db52, transparent 49%),
+    linear-gradient(118deg, light-dark(#e8f1ff, #1b2b4c), light-dark(#f2f6ff, #262c3d));
+  border: 1px solid #83a7f32e;
+}
+.sh-kicker {
+  font-weight: 600;
+  color: var(--sh-blue);
+}
+.sh h1 {
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  font-size: clamp(24px, 2vw, 32px);
+  margin: 0 0 2px;
+}
+.sh form {
+  background: var(--background);
+  border-radius: 15px;
+  padding: 14px 15px 11px;
+  box-shadow:
+    0 4px 12px #1537720a,
+    0 0 0 1px #527fc825;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.sh form:focus-within {
+  box-shadow: 0 0 0 2px #6794deaa;
+}
+.sh form textarea {
+  padding: 0;
+  border: 0;
+  resize: none;
+  outline: 0;
+  flex: 1;
+  font-size: 15px;
+}
+.sh form > div,
+.sh-title {
+  justify-content: space-between;
+}
+.sh form a,
+.sh-prompts {
+  color: var(--sv-faint);
+  font-size: 13px;
+}
+.sh form button {
+  background: #235dc8;
+  color: #fff;
+  border-color: transparent;
+  border-radius: 22px;
+  font-weight: 550;
+  padding-inline: 16px;
+}
+.sh form button:hover {
+  background: #194fae;
+}
+.sh .sh-prompts {
+  gap: 12px;
+  color: var(--sh-blue);
+  flex-wrap: wrap;
+}
+.sh .sh-prompts button {
+  background: none;
+  border: none;
+  padding: 0;
+  color: inherit;
+  min-height: 26px;
+}
+.sh .sh-prompts button:hover,
+.sh a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.sh-agenda {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--sv-line);
+  border-radius: 20px;
+  padding: 22px 24px;
+  gap: 13px;
+}
+.sh-title h2 {
+  font-size: 19px;
+  font-weight: 650;
+  gap: 9px;
+}
+.sh-title h2 svg {
+  color: var(--sh-blue);
+}
+.sh-title a,
+.sh-paper-title a {
+  color: var(--sv-faint);
+  font-size: 13px;
+  gap: 2px;
+}
+.sh-agenda .sh-title h2 {
+  font-size: 16px;
+}
+.sh-week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  text-align: center;
+}
+.sh-week span {
+  font-size: 12px;
+  color: var(--sv-faint);
+  padding: 5px 0;
+  border-radius: 10px;
+}
+.sh-week b {
+  display: block;
+  color: var(--foreground);
+  font-size: 16px;
+  font-weight: 550;
+}
+.sh-week [aria-current],
+.sh-week [aria-current] b {
+  background: #235dc8;
+  color: white;
+}
+.sh-agenda .sv-card {
+  flex: 1;
+  font-size: 13px;
+  padding: 10px 0 0;
+  border: 0;
+  border-top: 1px solid var(--sv-line);
+  border-radius: 0;
+  max-height: 128px;
+  overflow: auto;
+}
+.sh-agenda .sv-card > * + * {
+  margin-top: 5px;
+}
+.sh-add a {
+  flex: 1;
+  padding: 7px;
+  justify-content: center;
+  background: var(--sh-soft);
+  font-size: 13px;
+  border-radius: 9px;
+  color: var(--sh-blue);
+  font-weight: 550;
+}
+.sh-links {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  padding: 22px 0;
+  margin: 8px 0 24px;
+  border-bottom: 1px solid var(--sv-line);
+}
+.sh-links a {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-direction: column;
+  font-weight: 500;
+  font-size: 13px;
+}
+.sh-links svg {
+  color: var(--sh-blue);
+}
+.sh-links a:nth-child(3n + 2) svg {
+  color: light-dark(#16817a, #69c9c0);
+}
+.sh-links a:nth-child(3n) svg {
+  color: light-dark(#7854b7, #c6acff);
+}
+.sh-discover {
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(28px, 5vw, 72px);
+}
+.sh-discover .sh-title {
+  margin-bottom: 14px;
+}
+.sh-discover h3 {
+  font-weight: 630;
+  font-size: 16px;
+}
+.sh-level {
+  border-radius: 14px;
+  padding: 14px 18px;
+  background: var(--sh-soft);
+  margin: 12px 0;
+}
+.sh-level-1 {
+  background: light-dark(#f2faf7, #152c29);
+}
+.sh-paper-title span {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: light-dark(#dce9fc, #233d5d);
+  color: var(--sh-blue);
+}
+.sh-level-1 .sh-paper-title span {
+  background: light-dark(#d2efe7, #234843);
+  color: light-dark(#207b6f, #abefe1);
+}
+.sh-paper-title {
+  gap: 14px;
+}
+.sh-paper-title a,
+.sh-contest small {
+  margin-left: auto;
+}
+.sh small,
+.sh-contest p {
+  font-size: 12px;
+  color: var(--sv-faint);
+}
+.sh-sets {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-top: 10px;
+}
+.sh-sets a {
+  background: var(--background);
+  border-radius: 9px;
+  justify-content: space-between;
+  padding: 7px 12px;
+  font-size: 13px;
+}
+.sh-sets svg {
+  color: var(--sv-faint);
+}
+.sh-title small,
+.sh-contest small {
+  background: var(--sh-soft);
+  border-radius: 5px;
+  padding: 2px 7px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.sh-contest {
+  padding: 13px 0;
+  gap: 15px;
+  border-bottom: 1px solid var(--sv-line);
+}
+.sh-contest > div:first-child {
+  width: 64px;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.sh-contest svg {
+  width: 100%;
+  height: 100%;
+}
+.sh-contest p {
+  margin-top: 4px;
+  font-size: 13px;
+}
+.sh footer {
+  text-align: center;
+  margin-top: 30px;
+  color: var(--sv-faint);
+  font-size: 12px;
+}
+@media (max-width: 1140px) {
+  .sv .sv-head {
+    position: static;
+    display: grid;
+    grid-template-columns: 1fr auto;
+  }
+  .sv .sv-head nav {
+    grid-row: 2;
+    grid-column: 1/-1;
+    max-width: none;
+    justify-content: space-between;
+  }
+  .sv-actions {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .sh-hero {
+    gap: 14px;
+  }
+  .sh .sv-welcome,
+  .sh-agenda {
+    padding: 18px;
+  }
+}
+@media (max-width: 860px) {
+  .sh-hero,
+  .sh-discover {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sh-links {
+    grid-template-columns: repeat(5, 1fr);
+    gap: 16px 0;
+    padding: 15px 0;
+  }
+  .sv .sv-head nav {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .sv .sv-head nav a {
+    justify-content: center;
+    font-size: 13px;
+    padding: 7px 2px;
+    gap: 4px;
+  }
+  .sh .sh-prompts {
+    gap: 8px;
+  }
+  .sh .sh-prompts button {
+    font-size: 12px;
+  }
+  .sv .sv-head {
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+  }
+  .sh .sv-welcome {
+    padding: 15px;
+  }
+  .sh .sv-welcome h1 {
+    font-size: 23px;
+  }
+  .sh form {
+    padding: 12px;
+  }
+  .sh form button {
+    padding: 6px 10px;
+  }
+  .sh-discover h3 {
+    font-size: 14px;
+  }
+  .sh-links a {
+    font-size: 12px;
+  }
+  .sh-sets {
+    gap: 6px;
+  }
+  .sh-sets a {
+    padding: 6px;
+  }
+  .sh-contest {
+    gap: 10px;
+  }
+  .sh-agenda {
+    padding: 13px 16px;
+  }
+  .sv .sv-sync {
+    padding-right: 12px;
+  }
+}
+@media (max-width: 440px) {
+  .sv .sv-head nav a svg {
+    display: none;
+  }
+  .sh .sh-prompts svg {
+    display: none;
+  }
+}
+
+@media (min-width: 1141px) {
+  .sv-body {
+    scroll-padding-top: 66px;
+  }
+  .sv-body:has(.cet-reader) .sv-head {
+    position: static;
+  }
+}

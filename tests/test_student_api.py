@@ -1,0 +1,119 @@
+from io import BytesIO
+from types import SimpleNamespace
+from uuid import uuid4
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+import pytest
+
+from deeptutor.api.routers import practice, student
+from deeptutor.services.cn_study import student_files as files
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    root = SimpleNamespace(get_user_root=lambda: tmp_path, workspace_root=tmp_path)
+    user = SimpleNamespace(id="learner", generation=1, check_session=lambda: None)
+    for mod in (practice, student):
+        monkeypatch.setattr(mod, "get_path_service", lambda: root)
+        monkeypatch.setattr(mod, "get_current_user", lambda: user)
+    monkeypatch.setattr(practice, "campus", lambda: False)
+    monkeypatch.setenv("DEEPTUTOR_CN_STUDY", "1")
+    monkeypatch.setenv("CAMPUS_MODEL_STOP", "1")
+    app = FastAPI()
+    app.include_router(practice.router)
+    with TestClient(app, base_url="http://testserver/cn/v1/student/") as session:
+        session.headers["X-Student-Identity"] = session.get("desk").json()["identity"]
+        yield session
+
+
+def test_documents_conflict_and_gates(client, monkeypatch):
+    assert client.get("desk").json()["sections"] == {}
+    payload = dict(area="notes", revision=0, data={"text": "笔记"})
+    assert client.post("save", json=payload).json() == {"revision": 1}
+    assert client.post("save", json=payload).status_code == 409
+    assert client.post("save", json=payload | {"area": "quota"}).status_code == 422
+    assert client.get("desk").json()["sections"]["notes"]["data"] == payload["data"]
+    monkeypatch.setattr(practice, "campus", lambda: True)
+    assert client.get("desk").status_code == 404
+    assert client.post("save", json=payload).status_code == 404
+    assert client.get("teams").status_code == 404
+
+
+def test_stale_tab_identity_blocks_reads_writes_and_external_actions(client, monkeypatch):
+    old = client.headers["X-Student-Identity"]
+    user = student.get_current_user()
+    user.generation += 1
+    assert client.get("desk").status_code == 412
+    assert client.post("save", json={"area":"notes","revision":0,"data":{}}).status_code == 412
+    assert client.post("assist", json={"id":str(uuid4()), "text":"mock","task":"growth"}).status_code == 412
+    assert client.post("teams", json={}).status_code == 412
+    del client.headers["X-Student-Identity"]
+    assert client.post("save", json={"area":"notes","revision":0,"data":{}}).status_code == 412
+    assert client.get("desk").json()["identity"] != old
+
+
+def test_team_consent(client):
+    data = {"contest": "mock", "title": "水利建模", "contact": "模拟"}
+    assert client.post("teams", json=data).status_code == 422
+    rows = client.post("teams", json=data | {"consent": True}).json()
+    assert len(rows) == 1 and rows[0]["mine"]
+    assert client.post("teams", json={"id": rows[0]["id"]}).json() == []
+
+
+def test_disabled_and_simulated_ai(client, monkeypatch):
+    from deeptutor.services import llm
+    calls = []
+
+    async def fake(text, **kwargs):
+        calls.append((text, kwargs["model"]))
+        if len(calls) == 2:
+            raise ValueError
+        return "本地模拟输出"
+
+    monkeypatch.setattr(llm, "complete", fake)
+    data = dict(task="notes", text="请解释", id=str(uuid4()))
+    assert client.post("assist", json=data).status_code == 403
+    assert not calls
+    monkeypatch.setattr(student, "policy", lambda _: {
+        "daily": 2, "enabled": True, "tier": "mock", "models": {"notes": "local-only"}})
+    assert client.post("assist", json=data | {"task": "growth"}).status_code == 403
+    assert client.post("assist", json=data).json()["answer"] == "本地模拟输出"
+    assert client.post("assist", json=data).status_code == 409
+    assert client.post("assist", json=data | {"id": str(uuid4())}).status_code == 502
+    assert client.post("assist", json=data | {"id": str(uuid4())}).status_code == 429
+    assert calls == [("请解释", "local-only")] * 2
+
+
+def test_printable_and_extraction(client):
+    import pymupdf
+    from docx import Document
+    from pptx import Presentation
+    source = "# 例题\n\n|A|B|\n|---|---|\n|1|2|"
+    doc = Document(BytesIO(files.document(source, "A3")))
+    assert doc.tables[0].cell(1, 1).text == "2"
+    assert round(doc.sections[0].page_width.mm) == 297
+    assert len(Presentation(BytesIO(files.slides())).slides) == 5
+    with pymupdf.open() as pdf:
+        for text in ("One", "Two"):
+            page = pdf.new_page()
+            page.insert_text((50, 50), text)
+        raw = pdf.tobytes()
+    assert files.extract(files.pdf_bundle([raw, raw], "2")) == "Two\n\nTwo"
+    with pytest.raises(ValueError):
+        files.pdf_bundle([raw], "3")
+    response = client.post("convert", data={"mode": "extract"}, files={"files": ("a.pdf", raw)})
+    assert response.json()["text"] == "One\n\nTwo"
+
+
+def test_public_practice_gate(client, monkeypatch):
+    from deeptutor.services.cn_study import cet_live
+    path = "cet/4-2026-6-1"
+    monkeypatch.delenv("DEEPTUTOR_CN_EXTRACT", raising=False)
+    assert client.get(path).status_code == 404
+    monkeypatch.setenv("DEEPTUTOR_CN_EXTRACT", "1")
+    assert client.get("cet/invented").status_code == 404
+    monkeypatch.setattr(cet_live, "practice", lambda root, key: {"edition": key})
+    assert client.get(path).json() == {"edition": "4-2026-6-1"}
+    client.headers["X-Student-Identity"] = "stale"
+    assert client.get(path).status_code == 412

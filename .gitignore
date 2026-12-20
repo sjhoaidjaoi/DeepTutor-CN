@@ -12,6 +12,16 @@ data/
 # cross-agent handoff is maintained under docs/agent/.
 /docs/*
 !/docs/agent/
+!/docs/TEAM-START.md
+# Keep private maintainer notes and blind assessments out of shared branches.
+/docs/agent/history/
+/docs/agent/evidence/
+/docs/agent/CURRENT_STATE.md
+/docs/agent/HANDOFF.md
+/docs/agent/TASKS.md
+/tests/cn_study/test_review_tool.py
+/scripts/cn_study_review.py
+/scripts/cn_study_review.html
 # Phase 02.6 local handoff drafts retained by their original author.
 /docs/agent/history/2026-12-09-phase02-6-closure-handoff.md
 /docs/agent/history/2026-12-09-phase02-6-handoff.md
@@ -323,3 +333,18 @@ dmypy.json
 /atce-human-annotation-kit/
 /tests/cn_study/sealed_c1.json
 /web/.next-cn*/
+# Local credentials, downloaded content and reviewer-only test inputs
+*.pem
+*.key
+*.p12
+*.pfx
+*.env.*
+!.env.example
+/.secrets/
+/credentials.json
+/web/credentials.json
+/.local/
+/private/
+/tests/cn_study/private/
+/web/playwright-report/
+/web/test-results/

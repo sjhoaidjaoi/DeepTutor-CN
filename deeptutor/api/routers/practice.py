@@ -30,6 +30,7 @@ from deeptutor.services.session import get_sqlite_session_store
 from deeptutor.services.workspace.context import current_workspace_id
 
 from .question_notebook import NotebookEntryItem
+from .student import create_router as student_router
 
 router = APIRouter()
 
@@ -62,6 +63,9 @@ def _doubts(response: Response) -> DoubtStore:
     return DoubtStore(
         get_path_service().get_user_root(), user.id, user.generation, current_workspace_id()
     )
+
+
+router.include_router(student_router(_doubts))
 
 
 @router.get("/cn/v1/desk")

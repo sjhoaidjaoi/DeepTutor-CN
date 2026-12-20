@@ -1,6 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useId, useState, useRef } from 'react'
+import { StudyFrame, Welcome, displayName, chip, type Panel } from './StudyChat'
+import type { ReactNode } from 'react'
 import Image from 'next/image'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, BookMarked } from 'lucide-react'
@@ -16,7 +18,7 @@ import {
 } from '@/lib/course-library'
 import type { Doubt } from '@/lib/cn-study-api'
 import { CourseTraining, type TrainingActions } from './CourseTraining'
-import { useCourseDraft } from './CourseDesk'
+import { useCourseDraft } from './courseBridge'
 import { CourseTeam } from './CourseTeam'
 import { LiveLesson } from './LiveLesson'
 
@@ -26,6 +28,7 @@ const btn =
 const primary = 'rounded-lg bg-primary px-3 py-2 text-primary-foreground disabled:opacity-50'
 type CourseKey = Pick<Course, 'course' | 'term'>
 type Props = {
+  extras?: { review: ReactNode; notes: ReactNode }
   selection?: CourseKey | null
   select?: (course: CourseKey | null) => void
   workspace: string
@@ -37,6 +40,7 @@ export function CourseLibrary(props: Props) {
   const { t } = useTranslation()
   const desk = useCourseDraft(props.workspace)
   const [open, setOpen] = useState(!!desk)
+  if (props.extras) return <CatalogPanel {...props} />
   return (
     <div className="mt-4 rounded-xl bg-muted/30">
       <button
@@ -54,8 +58,10 @@ export function CourseLibrary(props: Props) {
   )
 }
 
-function CatalogPanel({ workspace, doubts, refresh, selection, select }: Props) {
+function CatalogPanel({ extras, workspace, doubts, refresh, selection, select }: Props) {
   const { t } = useTranslation()
+  const [panel, setPanel] = useState<Panel | null>(null)
+  const [blocked, setBlocked] = useState(false)
   const [catalog, setCatalog] = useState<Catalog>()
   const [selected, setSelected] = useState('')
   const [busy, setBusy] = useState(false)
@@ -170,32 +176,38 @@ function CatalogPanel({ workspace, doubts, refresh, selection, select }: Props) 
       setBusy(false)
     }
   }
-  return (
-    <div className="space-y-3 px-3 pb-4">
+  const picker = (
+    <>
+      {!!courses.length && (
+        <select
+          className={field + ' flex-1'}
+          aria-label={t('study.select')}
+          disabled={busy}
+          value={current?.id}
+          onChange={e => {
+            setBlocked(false)
+            const picked = courses.find(c => c.id === e.target.value)
+            if (picked) select?.({ course: picked.course, term: picked.term })
+            setSelected(e.target.value)
+            setError('')
+            setForm('')
+          }}
+        >
+          {courses.map(c => (
+            <option key={c.id} value={c.id}>
+              {[c.course, c.term, c.archived ? t('study.archived') : '']
+                .filter(Boolean)
+                .join(' · ')}
+            </option>
+          ))}
+        </select>
+      )}
+    </>
+  )
+  const manage = (
+    <>
       <div className="flex flex-wrap gap-2">
-        {!!courses.length && (
-          <select
-            className={field + ' flex-1'}
-            aria-label={t('study.select')}
-            disabled={busy}
-            value={current?.id}
-            onChange={e => {
-              const picked = courses.find(c => c.id === e.target.value)
-              if (picked) select?.({ course: picked.course, term: picked.term })
-              setSelected(e.target.value)
-              setError('')
-              setForm('')
-            }}
-          >
-            {courses.map(c => (
-              <option key={c.id} value={c.id}>
-                {[c.course, c.term, c.archived ? t('study.archived') : '']
-                  .filter(Boolean)
-                  .join(' · ')}
-              </option>
-            ))}
-          </select>
-        )}
+        {!extras && picker}
         <button className={btn} disabled={busy} onClick={() => setForm('new')}>
           {t('study.new')}
         </button>
@@ -259,133 +271,231 @@ function CatalogPanel({ workspace, doubts, refresh, selection, select }: Props) 
         </form>
       )}
       {error && <p role="alert">{t(error)}</p>}
-      {current && catalog && (
-        <>
-          {currentId &&
-            fresh &&
-            (progress ? (
-              <div
-                className="flex flex-wrap gap-x-4 gap-y-1 text-xs leading-5 text-muted-foreground"
-                aria-label={t('study.progress')}
-              >
-                <span>
-                  {t('cnStudy.open')} · {progress.open_questions}
-                </span>
-                <span>
-                  {t('study.validRefs')} · {progress.references}
-                </span>
-                {!!progress.invalid && (
-                  <span>
-                    {t('study.unavailable')} · {progress.invalid}
-                  </span>
-                )}
-                <span>
-                  {t('c2.done')} · {progress.answered}
-                </span>
-                <span>
-                  {t('c1.proven')} · {progress.verified}
-                </span>
-                {!!progress.pending && (
-                  <span>
-                    {t('study.pendingCount')} · {progress.pending}
-                  </span>
-                )}
-                {!!progress.needs_retest && (
-                  <span>
-                    {t('study.needs_retest')} · {progress.needs_retest}
-                  </span>
-                )}
-                {!!progress.needs_review && (
-                  <span>
-                    {t('study.needs_review')} · {progress.needs_review}
-                  </span>
-                )}
-                {progress.queue && (
-                  <span>
-                    {t('c2.title')} · {t('c2.' + progress.queue.state)} · {t('study.left')}{' '}
-                    {progress.queue.remaining}
-                  </span>
-                )}
-              </div>
-            ) : (
-              <p role="alert">{t('cnStudy.error')}</p>
-            ))}
-          {timed && (
-            <p id={archiveNote} className="text-xs text-muted-foreground">
-              {t('study.activeFirst')}
-            </p>
-          )}
-          {!current.archived && (
-            <LiveLesson
-              key={'lesson/' + workspace + '/' + current.id}
+    </>
+  )
+  const progressView = current && catalog && (
+    <>
+      {currentId &&
+        fresh &&
+        (progress ? (
+          <div
+            className="flex flex-wrap gap-x-4 gap-y-1 text-xs leading-5 text-muted-foreground"
+            aria-label={t('study.progress')}
+          >
+            <span>
+              {t('cnStudy.open')} · {progress.open_questions}
+            </span>
+            <span>
+              {t('study.validRefs')} · {progress.references}
+            </span>
+            {!!progress.invalid && (
+              <span>
+                {t('study.unavailable')} · {progress.invalid}
+              </span>
+            )}
+            <span>
+              {t('c2.done')} · {progress.answered}
+            </span>
+            <span>
+              {t('c1.proven')} · {progress.verified}
+            </span>
+            {!!progress.pending && (
+              <span>
+                {t('study.pendingCount')} · {progress.pending}
+              </span>
+            )}
+            {!!progress.needs_retest && (
+              <span>
+                {t('study.needs_retest')} · {progress.needs_retest}
+              </span>
+            )}
+            {!!progress.needs_review && (
+              <span>
+                {t('study.needs_review')} · {progress.needs_review}
+              </span>
+            )}
+            {progress.queue && (
+              <span>
+                {t('c2.title')} · {t('c2.' + progress.queue.state)} · {t('study.left')}{' '}
+                {progress.queue.remaining}
+              </span>
+            )}
+          </div>
+        ) : (
+          <p role="alert">{t('cnStudy.error')}</p>
+        ))}
+      {timed && (
+        <p id={archiveNote} className="text-xs text-muted-foreground">
+          {t('study.activeFirst')}
+        </p>
+      )}
+    </>
+  )
+  const lesson = current && catalog && (
+    <>
+      {!current.archived && (
+        <LiveLesson
+          key={'lesson/' + workspace + '/' + current.id}
+          workspace={workspace}
+          course={current}
+          active={!!(latest?.active || timed)}
+          refresh={refresh}
+          onBlock={extras ? setBlocked : undefined}
+          team={
+            <CourseTeam
+              key={courses.map(c => c.id + '-' + c.revision).join('/')}
               workspace={workspace}
               course={current}
+              courses={courses}
               active={!!(latest?.active || timed)}
-              refresh={refresh}
-              team={
-                <CourseTeam
-                  key={courses.map(c => c.id + '-' + c.revision).join('/')}
-                  workspace={workspace}
-                  course={current}
-                  courses={courses}
-                  active={!!(latest?.active || timed)}
-                  transfer={(ref, lesson, id) => {
-                    if (!id || current.id === id) {
-                      training.current?.chooseReference(ref, lesson)
-                      return
-                    }
-                    const picked = courses.find(c => c.id === id && !c.archived && !c.timed_attempt)
-                    if (!picked) return
-                    planned.current = { id, ref, lesson, revision: picked.revision }
-                    select?.({ course: picked.course, term: picked.term })
-                    setSelected(id)
-                    setForm('')
-                  }}
-                />
-              }
-              preview={link => <SourceLink link={link} workspace={workspace} />}
-              transfer={(ref, lesson) => training.current?.chooseReference(ref, lesson)}
+              transfer={(ref, lesson, id) => {
+                if (extras) setPanel('training')
+                if (!id || current.id === id) {
+                  training.current?.chooseReference(ref, lesson)
+                  return
+                }
+                const picked = courses.find(c => c.id === id && !c.archived && !c.timed_attempt)
+                if (!picked) return
+                planned.current = { id, ref, lesson, revision: picked.revision }
+                select?.({ course: picked.course, term: picked.term })
+                setSelected(id)
+                setForm('')
+              }}
             />
-          )}
-          <Materials
-            key={JSON.stringify([current.id, current.revision, Object.keys(catalog.libraries)])}
-            course={current}
-            workspace={workspace}
-            libraries={catalog.libraries}
-            doubts={doubts.filter(r => r.course === current.course && r.term === current.term)}
-            choose={
-              latest?.active || timed ? undefined : id => training.current?.chooseReference(id)
-            }
-            change={change}
-            busy={busy}
-          />
-          {!current.archived && (
-            <CourseTraining
-              key={workspace + '/' + current.id}
-              courseRevision={current.revision}
-              restoreTimer={timed || current.timed_attempt}
-              actions={training}
-              onProgress={record}
-              id={current.id}
-              workspace={workspace}
-              sources={current.links
-                .filter(link => !link.unavailable)
-                .map(link => ({
-                  id: link.id,
-                  label: [
-                    catalog.libraries[link.kb],
-                    link.filename,
-                    t(unitKey(link.filename)) + ' ' + link.page,
-                    doubts.find(d => d.id === link.doubt_id)?.question?.slice(0, 70),
-                  ]
-                    .filter(Boolean)
-                    .join(' · '),
-                  preview: <SourceLink key={link.id} link={link} workspace={workspace} />,
-                }))}
-            />
-          )}
-        </>
+          }
+          preview={link => <SourceLink link={link} workspace={workspace} />}
+          transfer={(ref, lesson) => {
+            training.current?.chooseReference(ref, lesson)
+            if (extras) setPanel('training')
+          }}
+        />
       )}
+    </>
+  )
+  // Keep the original library keys and names for lookups, only shorten labels.
+  function libraryTitle(name: string) {
+    const match = /^CN-Study-([a-f0-9]{32})$/i.exec(name)
+    if (!match) return name
+    const source = courses.find(c => c.id === match[1])
+    return source ? [source.course, source.term].filter(Boolean).join(' · ') : '课程资料'
+  }
+  const materials = current && catalog && (
+    <>
+      <Materials
+        key={JSON.stringify([current.id, current.revision, Object.keys(catalog.libraries)])}
+        course={current}
+        workspace={workspace}
+        libraries={catalog.libraries}
+        libraryTitle={libraryTitle}
+        doubts={doubts.filter(r => r.course === current.course && r.term === current.term)}
+        choose={
+          latest?.active || timed
+            ? undefined
+            : id => {
+                training.current?.chooseReference(id)
+                if (extras) setPanel('training')
+              }
+        }
+        change={change}
+        busy={busy}
+      />
+    </>
+  )
+  const exercises = current && catalog && (
+    <>
+      {!current.archived && (
+        <CourseTraining
+          key={workspace + '/' + current.id}
+          courseRevision={current.revision}
+          restoreTimer={timed || current.timed_attempt}
+          actions={training}
+          onProgress={record}
+          id={current.id}
+          workspace={workspace}
+          sources={current.links
+            .filter(link => !link.unavailable)
+            .map(link => ({
+              id: link.id,
+              label: [
+                displayName(link.filename),
+                libraryTitle(catalog.libraries[link.kb]),
+                t(unitKey(link.filename)) + ' ' + link.page,
+                doubts.find(d => d.id === link.doubt_id)?.question?.slice(0, 70),
+              ]
+                .filter(Boolean)
+                .join(' · '),
+              preview: <SourceLink key={link.id} link={link} workspace={workspace} />,
+            }))}
+        />
+      )}
+    </>
+  )
+  if (extras) {
+    const locked = !!(latest?.active || timed)
+    return (
+      <StudyFrame
+        panel={panel}
+        setPanel={setPanel}
+        selector={picker}
+        locked={locked}
+        blocked={blocked}
+        tools={{
+          ...extras,
+          manage,
+          progress: progressView || '请选择一门课程',
+          materials: materials || '请先新建课程',
+          training: exercises,
+        }}
+        empty={
+          !current || current.archived ? (
+            <div className="my-auto p-6">
+              <Welcome
+                title={
+                  error
+                    ? '课程暂时无法加载'
+                    : !catalog
+                      ? '正在读取课程…'
+                      : current
+                        ? '这门课已归档'
+                        : '从一门课程开始'
+                }
+                subtitle={
+                  error
+                    ? t(error)
+                    : !catalog
+                      ? ''
+                      : current
+                        ? '恢复课程或切换到其他课程后再提问。'
+                        : '创建课程后，可以上传讲义、提问和自测。'
+                }
+              >
+                {error ? (
+                  <button className={chip} onClick={() => void refresh()}>
+                    重试
+                  </button>
+                ) : (
+                  catalog && (
+                    <button className={chip} onClick={() => setPanel('manage')}>
+                      课程管理
+                    </button>
+                  )
+                )}
+              </Welcome>
+            </div>
+          ) : null
+        }
+      >
+        {lesson}
+      </StudyFrame>
+    )
+  }
+  return (
+    <div className="space-y-3 px-3 pb-4">
+      {manage}
+      {progressView}
+      {lesson}
+      {materials}
+      {exercises}
     </div>
   )
 }
@@ -400,7 +510,7 @@ function SourceContent({ data, filename }: { data: Preview; filename: string }) 
           width={800}
           height={800}
           src={data.image}
-          alt={filename}
+          alt={displayName(filename)}
           className="h-auto w-full"
         />
       ) : (
@@ -443,7 +553,8 @@ export function SourceLink({ link, workspace }: { link: Citation; workspace: str
         aria-expanded={!!data}
         onClick={() => void toggle()}
       >
-        {t(data ? 'study.close' : 'study.openSource')} · {filename} · {t(unitKey(filename))} {page}
+        {t(data ? 'study.close' : 'study.openSource')} · {displayName(filename)} ·{' '}
+        {t(unitKey(filename))} {page}
       </button>
       {failed && <p role="alert">{t('study.invalid')}</p>}
       {data && <SourceContent data={data} filename={filename} />}
@@ -455,6 +566,7 @@ function Materials({
   workspace,
   course,
   libraries,
+  libraryTitle,
   doubts,
   change,
   choose,
@@ -463,6 +575,7 @@ function Materials({
   workspace: string
   course: Course
   libraries: Catalog['libraries']
+  libraryTitle: (name: string) => string
   doubts: Doubt[]
   change: (a: string, v: object) => Promise<void>
   choose?: (id: string) => void
@@ -548,9 +661,11 @@ function Materials({
           >
             {link.unavailable
               ? t('study.unavailable')
-              : [libraries[link.kb], link.filename, unit(link.filename) + ' ' + link.page].join(
-                  ' · '
-                )}
+              : [
+                  displayName(link.filename),
+                  libraryTitle(libraries[link.kb]),
+                  unit(link.filename) + ' ' + link.page,
+                ].join(' · ')}
             {link.doubt_id && (
               <span className="block text-xs text-muted-foreground">
                 {doubts.find(d => d.id === link.doubt_id)?.question}
@@ -582,7 +697,7 @@ function Materials({
             <option value="">{t('study.kb')}</option>
             {Object.entries(libraries).map(([id, title]) => (
               <option value={id} key={id}>
-                {title}
+                {libraryTitle(title)}
               </option>
             ))}
           </select>
@@ -599,7 +714,9 @@ function Materials({
                 }}
               >
                 {files.map(f => (
-                  <option key={f}>{f}</option>
+                  <option key={f} value={f}>
+                    {displayName(f)}
+                  </option>
                 ))}
               </select>
               <label className="flex items-center gap-1">
@@ -635,7 +752,8 @@ function Materials({
       {view && (
         <div className="space-y-3 rounded-xl border border-border bg-card p-3">
           <p className="break-words font-medium">
-            {view.selection.filename} · {unit(view.selection.filename)} {view.selection.page}
+            {displayName(view.selection.filename)} · {unit(view.selection.filename)}{' '}
+            {view.selection.page}
             {view.data.count ? ' / ' + view.data.count : ''}
           </p>
           <SourceContent data={view.data} filename={view.selection.filename} />

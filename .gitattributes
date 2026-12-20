@@ -21,3 +21,6 @@ docker-compose.*.yml text eol=lf
 *.sha256 -text
 *.log -text
 tests/fixtures/lightrag_bridge/original.pdf -text
+
+# The frontend contract check compares generated TypeScript byte for byte.
+web/contracts/generated/*.ts text eol=lf

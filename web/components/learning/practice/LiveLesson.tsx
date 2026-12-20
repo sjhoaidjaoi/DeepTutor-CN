@@ -4,7 +4,18 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { BookOpen, Check, FileUp, LoaderCircle } from 'lucide-react'
 import { study, streamLesson, uploadLesson, type Course, type Citation } from '@/lib/course-library'
 
-import { useCourseDraft } from './CourseDesk'
+import {
+  ChatPane,
+  StudyComposer,
+  Student,
+  Tutor,
+  Welcome,
+  useStudyChat,
+  chip,
+  displayName,
+} from './StudyChat'
+import { Plus, SlidersHorizontal, BookOpenCheck, ArrowUpRight } from 'lucide-react'
+import { useCourseDraft } from './courseBridge'
 
 const copy = {
   recheck: (n: number) => `有 ${n} 个已订正的知识点，建议稍后无提示复练。`,
@@ -93,7 +104,6 @@ const copy = {
   loading: '正在处理',
   retry: '同步后可从已完成的步骤继续。',
 }
-const displayName = (name: string) => name.replace(/^[a-f0-9]{12}-/, '')
 const names = ['知识检索', '课程教学', '生成练习', '结果核验', '学习规划']
 const btn =
   'rounded-lg border border-border bg-background px-3 py-2 text-sm hover:bg-muted disabled:opacity-50'
@@ -172,6 +182,7 @@ type Task = {
 }
 type Props = {
   team?: ReactNode
+  onBlock?: (value: boolean) => void
   workspace: string
   course: Course
   active: boolean
@@ -187,7 +198,16 @@ function message(e: unknown) {
   if (status === '404') return '当前课程或个人知识库不可用，请检查访问范围。'
   return '连接中断。' + copy.retry
 }
-export function LiveLesson({ team, workspace, course, active, refresh, transfer, preview }: Props) {
+export function LiveLesson({
+  onBlock,
+  team,
+  workspace,
+  course,
+  active,
+  refresh,
+  transfer,
+  preview,
+}: Props) {
   const path = 'courses/' + course.id + '/lesson'
   const [task, setTask] = useState<Task | null>()
   const desk = useCourseDraft(workspace)
@@ -198,6 +218,10 @@ export function LiveLesson({ team, workspace, course, active, refresh, transfer,
   const [selected, setSelected] = useState('')
   const [cloud, setCloud] = useState(false)
   const [follow, setFollow] = useState(false)
+  const chat = useStudyChat()
+  const [settings, setSettings] = useState(false)
+  const [quizMenu, setQuizMenu] = useState(false)
+  const [sent, setSent] = useState<{ id: string; revision: number; text: string }>()
   const [answer, setAnswer] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -281,6 +305,12 @@ export function LiveLesson({ team, workspace, course, active, refresh, transfer,
     setBusy(true)
     setError('')
     setNotice('')
+    setQuizMenu(false)
+    if (action !== 'ask') {
+      setCloud(false)
+      setSettings(false)
+      if (action !== 'hint') setFollow(false)
+    }
     let row = task
     setConsent('')
     setPieces([])
@@ -327,6 +357,10 @@ export function LiveLesson({ team, workspace, course, active, refresh, transfer,
           )
         } else next = await study<Task>(workspace, path, body)
         if (seq !== generation.current) return
+        if (action === 'submit' && next.state === 'done')
+          setSent({ id: next.id, revision: next.revision, text: answer })
+        if (action === 'ask' || action === 'cancel' || action === 'revise') setSent(undefined)
+        if (action === 'ask') setSettings(false)
         row = next
         setTask(next)
         if (action === 'ask') {
@@ -352,6 +386,10 @@ export function LiveLesson({ team, workspace, course, active, refresh, transfer,
       setBusy(false)
     }
   }
+  const readyId = chat && task?.state === 'ready' ? task.id : undefined
+  useEffect(() => {
+    if (readyId) setFollow(true)
+  }, [readyId])
   const composing = reply && task?.state === 'ready'
   const open =
     composing || !task || ['cancelled', 'done', 'missing', 'clarify'].includes(task.state)
@@ -360,131 +398,261 @@ export function LiveLesson({ team, workspace, course, active, refresh, transfer,
     !task.sources?.some(s => !links.some(l => l.id === s.ref)) &&
     ['ready', 'done'].includes(task.state) &&
     link
-  if (active) return <p className="text-xs text-muted-foreground">{copy.hidden}</p>
-  return (
+  const canTeam =
+    !busy &&
+    task !== undefined &&
+    (!task || ['ready', 'done', 'missing', 'clarify', 'cancelled'].includes(task.state))
+  useEffect(() => {
+    onBlock?.(!canTeam)
+  }, [canTeam, onBlock])
+  const preferences = (
     <>
-    {!active && !busy && task !== undefined && (!task || ['ready','done','missing','clarify','cancelled'].includes(task.state)) && team}
-    <section
-      aria-label={copy.title}
-      className="min-w-0 space-y-3 rounded-xl border border-border bg-card p-4 text-sm"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <strong className="flex items-center gap-2">
-          <BookOpen className="size-4 text-primary" />
-          {copy.title}
-        </strong>
-        {open && !composing && (
-          <>
-            <input
-              type="file"
-              ref={file}
-              hidden
-              accept=".md,.txt,.pptx,.docx,.pdf"
-              onChange={e => {
-                const f = e.target.files?.[0]
-                e.target.value = ''
-                if (f) void upload(f)
-              }}
-            />
-            <button
-              type="button"
-              className={btn + ' inline-flex items-center gap-2'}
-              disabled={busy}
-              onClick={() => file.current?.click()}
-            >
-              <FileUp className="size-4" />
-              {copy.upload}
-            </button>
-          </>
-        )}
-      </div>
-      {open && (
-        <form
-          className="space-y-2"
-          onSubmit={e => {
-            e.preventDefault()
-            void run('ask')
-          }}
-        >
-          <p className="text-xs leading-5 text-muted-foreground">{copy.description}</p>
-          {desk?.question === question && question && (
-            <p className="text-xs text-primary">{copy.from}</p>
-          )}
-          <textarea
-            ref={fieldRef}
-            aria-label={copy.label}
-            placeholder={copy.placeholder}
-            value={question}
-            onChange={e => setQuestion(e.target.value)}
-            className={input + ' block w-full resize-y'}
-            rows={2}
-            maxLength={500}
-            required
+      <select
+        aria-label={copy.scope}
+        className={input + ' w-full sm:w-auto sm:flex-1'}
+        disabled={busy}
+        value={current}
+        onChange={e => setSelected(e.target.value)}
+      >
+        <option value="">{copy.all}</option>
+        {links.map(s => (
+          <option key={s.id} value={s.id}>
+            {displayName(s.filename)} · {s.page}
+          </option>
+        ))}
+      </select>
+      <label>
+        {copy.minutes}{' '}
+        <input
+          className={input + ' w-20'}
+          type="number"
+          title={copy.short}
+          required
+          min={3}
+          max={180}
+          value={minutes || ''}
+          onChange={e => setMinutes(Number(e.target.value))}
+          disabled={busy}
+        />
+      </label>
+    </>
+  )
+  const uploadField = (
+    <>
+      <input
+        type="file"
+        ref={file}
+        hidden
+        accept=".md,.txt,.pptx,.docx,.pdf"
+        onChange={e => {
+          const f = e.target.files?.[0]
+          e.target.value = ''
+          if (f) void upload(f)
+        }}
+      />
+    </>
+  )
+  const consentBox = (
+    <>
+      {course.cloud_available && (
+        <label className="flex items-start gap-2 text-xs leading-5">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={cloud}
             disabled={busy}
+            onChange={e => setCloud(e.target.checked)}
           />
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              aria-label={copy.scope}
-              className={input + ' w-full sm:w-auto sm:flex-1'}
-              disabled={busy}
-              value={current}
-              onChange={e => setSelected(e.target.value)}
-            >
-              <option value="">{copy.all}</option>
-              {links.map(s => (
-                <option key={s.id} value={s.id}>
-                  {s.filename} · {s.page}
-                </option>
-              ))}
-            </select>
-            <label>
-              {copy.minutes}{' '}
-              <input
-                className={input + ' w-20'}
-                type="number"
-                title={copy.short}
-                required
-                min={3}
-                max={180}
-                value={minutes || ''}
-                onChange={e => setMinutes(Number(e.target.value))}
-                disabled={busy}
-              />
-            </label>
-            <button
-              type="submit"
-              className={primary}
-              disabled={busy || !question.trim() || task === undefined}
-            >
-              {copy.ask}
-            </button>
-          </div>
-          {(task?.state === 'done' || composing) && (
-            <label className="flex items-start gap-2 text-xs">
-              <input
-                type="checkbox"
-                checked={follow}
-                disabled={busy}
-                onChange={e => setFollow(e.target.checked)}
-              />
-              {copy.follow}
-            </label>
-          )}
-          {course.cloud_available && (
-            <label className="flex items-start gap-2 text-xs leading-5">
-              <input
-                type="checkbox"
-                className="mt-1"
-                checked={cloud}
-                disabled={busy}
-                onChange={e => setCloud(e.target.checked)}
-              />
-              {copy.consent}
-            </label>
-          )}
-          {!cloud && <p className="text-xs text-muted-foreground">{copy.local}</p>}
-        </form>
+          {copy.consent}
+        </label>
       )}
+    </>
+  )
+  const analysis = task && (
+    <>
+      {task.profile && task.profile.attempts > 0 && (
+        <div className="space-y-1 rounded-lg bg-muted/50 p-3 text-xs">
+          <strong>{copy.recent}</strong> ·{' '}
+          {copy.summary(task.profile.attempts, task.profile.fixed, task.profile.assisted)}
+          {!!task.profile.recheck && task.state !== 'answer' && (
+            <p>{copy.recheck(task.profile.recheck)}</p>
+          )}
+          {task.profile.weak.length > 0 && task.state !== 'answer' && !task.mission?.first && (
+            <p>
+              {copy.weak} ·{' '}
+              {task.profile.weak
+                .map(
+                  w =>
+                    w.label +
+                    (w.missing?.length
+                      ? '（' + copy.deficient + ' ' + w.missing.join('、') + '）'
+                      : '')
+                )
+                .join('、')}
+            </p>
+          )}
+        </div>
+      )}
+      {task.mission && (
+        <div className="space-y-1 text-xs text-muted-foreground">
+          {task.mission.pace} ·{' '}
+          {task.mission.parallel
+            ? copy.parallel
+            : task.mission.roles.map(r => roleNames[r]).join(' → ')}
+          {task.mission.overflow && <p>{copy.overflow}</p>}
+          {!!task.mission.missing?.length && task.state === 'missing' && (
+            <p>{copy.gaps(task.mission.missing)}</p>
+          )}
+          {task.mission.parts.map((p, i) => (
+            <p key={i}>
+              {i + 1}. {p.mode ? p.mode + ' · ' : ''}
+              {p.text} ·{' '}
+              {p.ref ? '依据 ' + p.ref : task.state === 'missing' ? '缺少依据' : '正在查找'}
+            </p>
+          ))}
+        </div>
+      )}
+    </>
+  )
+  const submission =
+    sent && task?.state === 'done' && sent.id === task.id && sent.revision === task.revision
+      ? sent.text
+      : null
+  const feedback = task && (
+    <>
+      {task.state === 'done' && task.feedback && (
+        <div role="status" className="space-y-2 rounded-2xl border border-border bg-card p-4">
+          <p className="font-medium">
+            {copy.outcomes[task.feedback.level]} · {copy.round} {task.feedback.round} {copy.times}
+          </p>
+          {(!chat || !submission) && <p>{task.prompt}</p>}
+          {task.feedback.method === 'ai' && <p>{copy.score(task.feedback.score ?? 0)}</p>}
+          {task.helped && <p>{copy.usedHint}</p>}
+          {task.feedback.items.map((point, i) => (
+            <p key={i} className={point.met ? 'text-primary' : 'text-muted-foreground'}>
+              {point.met ? copy.met : point.state === 'wrong' ? '存在矛盾' : copy.missingPoint} ·{' '}
+              {point.label}
+              {point.source && <span>{copy.sourceSpan(point.source)}</span>}
+            </p>
+          ))}
+          <p className="font-medium">{task.feedback.next}</p>
+          <details>
+            <summary className="cursor-pointer">{copy.reference}</summary>
+            <p>{task.feedback.reference}</p>
+          </details>
+          {task.feedback.level !== 'pass' && task.feedback.round < 2 && (
+            <button
+              className={btn}
+              type="button"
+              disabled={busy}
+              onClick={() => void run('revise')}
+            >
+              {copy.revise}
+            </button>
+          )}
+        </div>
+      )}
+      {task.state === 'done' && !task.feedback && (
+        <p className="font-medium">
+          {task.correct ? copy.correct : copy.incorrect} · {task.answer}
+        </p>
+      )}
+    </>
+  )
+  const plan = task && (
+    <>
+      <div className="rounded-lg bg-muted/50 p-3">
+        <strong>
+          {copy.plan} · {task.minutes}
+          {' 分钟'}
+        </strong>
+        <ol>
+          {task.plan?.map(x => (
+            <li key={x.title} className="mt-1 flex justify-between gap-2">
+              <span>{x.title}</span>
+              <span className="shrink-0">
+                {x.minutes}
+                {' 分钟'}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </>
+  )
+  const hints = task && (
+    <>
+      {task.subjective &&
+        (task.hint ? (
+          <p>{copy.hint(task.hint)}</p>
+        ) : (
+          <button
+            type="button"
+            className={btn}
+            disabled={busy || task.busy}
+            onClick={() => void run('hint')}
+          >
+            {copy.showHint}
+          </button>
+        ))}
+      {task.subjective && course.grading_available && (
+        <label className="flex items-start gap-2 text-xs leading-5">
+          <input
+            type="checkbox"
+            checked={consent === ticket}
+            disabled={busy || task.busy}
+            onChange={e => setConsent(e.target.checked ? ticket : '')}
+          />
+          {copy.gradeNote}
+        </label>
+      )}
+      {consent !== ticket && <p className="text-xs text-muted-foreground">{copy.localGrade}</p>}
+    </>
+  )
+  const sources = visible && link && (
+    <div className="space-y-3 py-2">
+      {' '}
+      <div className="space-y-1 border-l-2 border-primary pl-3">
+        <p className="text-xs text-muted-foreground">
+          {copy.source} 1 · {displayName(link.filename)} · {link.page} {task.sources?.[0]?.section}
+        </p>
+        <blockquote>{task.quote}</blockquote>
+        {preview(link)}
+      </div>
+      {task.sources?.slice(1).map((s, i) => {
+        const source = links.find(l => l.id === s.ref)
+        return (
+          source && (
+            <div key={i} className="space-y-1 border-l-2 border-primary pl-3">
+              <p className="text-xs text-muted-foreground">
+                {copy.source} {i + 2} · {displayName(source.filename)} · {source.page} {s.section}
+              </p>
+              <blockquote>{s.quote}</blockquote>
+              {preview(source)}
+            </div>
+          )
+        )
+      })}
+    </div>
+  )
+  const log = task && (
+    <details className="text-xs text-muted-foreground" open={task.state === 'running'}>
+      <summary className="cursor-pointer">
+        {copy.progress} · {task.log.length}/5
+      </summary>
+      {task.log.map((item, i) => (
+        <p key={item.role} className="mt-1 flex gap-1">
+          <Check className="size-4 shrink-0 text-primary" />
+          {roleNames[item.role] ?? names[i]} · {item.message}
+          {item.elapsed_ms != null && (
+            <span className="ml-auto tabular-nums">{(item.elapsed_ms / 1000).toFixed(2)} s</span>
+          )}
+        </p>
+      ))}
+    </details>
+  )
+  const content = (
+    <>
       {busy && (
         <p role="status" className="flex items-center gap-2 text-primary">
           <LoaderCircle className="size-4 animate-spin" />
@@ -496,48 +664,7 @@ export function LiveLesson({ team, workspace, course, active, refresh, transfer,
       {notice && <p role="status">{notice}</p>}
       {task && task.state !== 'cancelled' && (
         <div className="min-w-0 space-y-3 break-words">
-          {task.profile && task.profile.attempts > 0 && (
-            <div className="space-y-1 rounded-lg bg-muted/50 p-3 text-xs">
-              <strong>{copy.recent}</strong> ·{' '}
-              {copy.summary(task.profile.attempts, task.profile.fixed, task.profile.assisted)}
-              {!!task.profile.recheck && task.state !== 'answer' && (
-                <p>{copy.recheck(task.profile.recheck)}</p>
-              )}
-              {task.profile.weak.length > 0 && task.state !== 'answer' && !task.mission?.first && (
-                <p>
-                  {copy.weak} ·{' '}
-                  {task.profile.weak
-                    .map(
-                      w =>
-                        w.label +
-                        (w.missing?.length
-                          ? '（' + copy.deficient + ' ' + w.missing.join('、') + '）'
-                          : '')
-                    )
-                    .join('、')}
-                </p>
-              )}
-            </div>
-          )}
-          {task.mission && (
-            <div className="space-y-1 text-xs text-muted-foreground">
-              {task.mission.pace} ·{' '}
-              {task.mission.parallel
-                ? copy.parallel
-                : task.mission.roles.map(r => roleNames[r]).join(' → ')}
-              {task.mission.overflow && <p>{copy.overflow}</p>}
-              {!!task.mission.missing?.length && task.state === 'missing' && (
-                <p>{copy.gaps(task.mission.missing)}</p>
-              )}
-              {task.mission.parts.map((p, i) => (
-                <p key={i}>
-                  {i + 1}. {p.mode ? p.mode + ' · ' : ''}
-                  {p.text} ·{' '}
-                  {p.ref ? '依据 ' + p.ref : task.state === 'missing' ? '缺少依据' : '正在查找'}
-                </p>
-              ))}
-            </div>
-          )}
+          {!chat && analysis}
           {busy && task.state === 'running' && pieces.length > 0 && (
             <div className="rounded-lg border border-border p-3" aria-busy="true">
               {task.mission?.progressive && (
@@ -552,25 +679,23 @@ export function LiveLesson({ team, workspace, course, active, refresh, transfer,
               </p>
             </div>
           )}
-          {task.question && <p className="font-medium">{task.question}</p>}
-          <details className="text-xs text-muted-foreground" open={task.state === 'running'}>
-            <summary className="cursor-pointer">
-              {copy.progress} · {task.log.length}/5
-            </summary>
-            {task.log.map((item, i) => (
-              <p key={item.role} className="mt-1 flex gap-1">
-                <Check className="size-4 shrink-0 text-primary" />
-                {roleNames[item.role] ?? names[i]} · {item.message}
-                {item.elapsed_ms != null && (
-                  <span className="ml-auto tabular-nums">
-                    {(item.elapsed_ms / 1000).toFixed(2)} s
-                  </span>
-                )}
-              </p>
-            ))}
-          </details>
+          {!chat && task.question && <p className="font-medium">{task.question}</p>}
+          {chat && task.state !== 'running'
+            ? task.state !== 'answer' && (
+                <details className="text-xs text-muted-foreground">
+                  <summary className="cursor-pointer">协作过程 · {task.log.length} 步</summary>
+                  {analysis}
+                  {log}
+                  {task.route && (
+                    <p>
+                      {copy.route} · {task.route}
+                    </p>
+                  )}
+                </details>
+              )
+            : log}
           {task.state === 'clarify' && (
-            <div className="space-y-2 rounded-lg border border-border p-3" role="status">
+            <div className="space-y-2 rounded-2xl border border-border bg-card p-4" role="status">
               <p className="font-medium">{copy.issue}</p>
               {task.conflicts?.map((s, i) => (
                 <blockquote key={i} className="border-l-2 border-primary pl-3">
@@ -602,7 +727,7 @@ export function LiveLesson({ team, workspace, course, active, refresh, transfer,
                     : copy.offline}{' '}
                 · {task.intent}
               </p>
-              {task.turns?.length ? (
+              {!chat && task.turns?.length ? (
                 <details className="rounded-lg bg-muted/50 p-3">
                   <summary className="cursor-pointer font-medium">
                     {copy.earlier} · {task.turns.length}
@@ -619,18 +744,22 @@ export function LiveLesson({ team, workspace, course, active, refresh, transfer,
                   ))}
                 </details>
               ) : null}
-              {task.route && (
+              {!chat && task.route && (
                 <p className="text-xs text-muted-foreground">
                   {copy.route} · {task.route}
                 </p>
               )}
-              {task.mode && <p className="text-xs font-medium text-primary">{task.mode}</p>}
-              {task.previous_question && (
+              {!chat && task.mode && (
+                <p className="text-xs font-medium text-primary">{task.mode}</p>
+              )}
+              {!chat && task.previous_question && (
                 <p className="text-xs text-muted-foreground">
                   {copy.previous} · {task.previous_question}
                 </p>
               )}
-              {task.lesson && <p className="leading-6">{task.lesson}</p>}
+              {task.lesson && (!chat || !task.steps?.some(s => s.text === task.lesson)) && (
+                <p className="leading-7">{task.lesson}</p>
+              )}
               {!!task.steps?.length && (
                 <ol className="list-decimal space-y-1 pl-5 leading-6">
                   {task.steps.map((step, i) => (
@@ -646,88 +775,28 @@ export function LiveLesson({ team, workspace, course, active, refresh, transfer,
                   {copy.pitfall} · {task.pitfall}
                 </p>
               )}
-              <div className="space-y-1 border-l-2 border-primary pl-3">
-                <p className="text-xs text-muted-foreground">
-                  {copy.source} 1 · {displayName(link.filename)} · {link.page}{' '}
-                  {task.sources?.[0]?.section}
-                </p>
-                <blockquote>{task.quote}</blockquote>
-                {preview(link)}
-              </div>
-              {task.sources?.slice(1).map((s, i) => {
-                const source = links.find(l => l.id === s.ref)
-                return (
-                  source && (
-                    <div key={i} className="space-y-1 border-l-2 border-primary pl-3">
-                      <p className="text-xs text-muted-foreground">
-                        {copy.source} {i + 2} · {displayName(source.filename)} · {source.page}{' '}
-                        {s.section}
-                      </p>
-                      <blockquote>{s.quote}</blockquote>
-                      {preview(source)}
-                    </div>
-                  )
-                )
-              })}
-              {task.state === 'done' && task.feedback && (
-                <div role="status" className="space-y-2 rounded-lg border border-border p-3">
-                  <p className="font-medium">
-                    {copy.outcomes[task.feedback.level]} · {copy.round} {task.feedback.round}{' '}
-                    {copy.times}
-                  </p>
-                  <p>{task.prompt}</p>
-                  {task.feedback.method === 'ai' && <p>{copy.score(task.feedback.score ?? 0)}</p>}
-                  {task.helped && <p>{copy.usedHint}</p>}
-                  {task.feedback.items.map((point, i) => (
-                    <p key={i} className={point.met ? 'text-primary' : 'text-muted-foreground'}>
-                      {point.met
-                        ? copy.met
-                        : point.state === 'wrong'
-                          ? '存在矛盾'
-                          : copy.missingPoint}{' '}
-                      · {point.label}
-                      {point.source && <span>{copy.sourceSpan(point.source)}</span>}
-                    </p>
-                  ))}
-                  <p className="font-medium">{task.feedback.next}</p>
-                  <details>
-                    <summary className="cursor-pointer">{copy.reference}</summary>
-                    <p>{task.feedback.reference}</p>
-                  </details>
-                  {task.feedback.level !== 'pass' && task.feedback.round < 2 && (
-                    <button
-                      className={btn}
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void run('revise')}
-                    >
-                      {copy.revise}
-                    </button>
-                  )}
-                </div>
+              {chat ? (
+                <details className="rounded-xl border border-border px-4 py-2 text-sm">
+                  <summary className="cursor-pointer font-medium">
+                    {copy.source} · {displayName(link.filename)}
+                    {(task.sources?.length ?? 0) > 1 ? ' 等 ' + task.sources!.length + ' 处' : ''}
+                  </summary>
+                  {sources}
+                </details>
+              ) : (
+                sources
               )}
-              {task.state === 'done' && !task.feedback && (
-                <p className="font-medium">
-                  {task.correct ? copy.correct : copy.incorrect} · {task.answer}
-                </p>
+              {!chat && feedback}
+              {chat ? (
+                <details>
+                  <summary className="cursor-pointer text-sm text-muted-foreground">
+                    复习建议 · {task.minutes} 分钟
+                  </summary>
+                  {plan}
+                </details>
+              ) : (
+                plan
               )}
-              <div className="rounded-lg bg-muted/50 p-3">
-                <strong>
-                  {copy.plan} · {task.minutes}
-                  {' 分钟'}
-                </strong>
-                <ol>
-                  {task.plan?.map(x => (
-                    <li key={x.title} className="mt-1 flex justify-between gap-2">
-                      <span>{x.title}</span>
-                      <span className="shrink-0">
-                        {x.minutes}
-                        {' 分钟'}
-                      </span>
-                    </li>
-                  ))}
-                </ol>
-              </div>
               {task.goal && (
                 <button
                   className={btn}
@@ -747,7 +816,7 @@ export function LiveLesson({ team, workspace, course, active, refresh, transfer,
               )}
             </>
           )}
-          {task.state === 'answer' && (
+          {!chat && task.state === 'answer' && (
             <form
               className="space-y-2"
               onSubmit={e => {
@@ -770,33 +839,7 @@ export function LiveLesson({ team, workspace, course, active, refresh, transfer,
                     maxLength={1200}
                     required
                   />
-                  {task.subjective &&
-                    (task.hint ? (
-                      <p>{copy.hint(task.hint)}</p>
-                    ) : (
-                      <button
-                        type="button"
-                        className={btn}
-                        disabled={busy || task.busy}
-                        onClick={() => void run('hint')}
-                      >
-                        {copy.showHint}
-                      </button>
-                    ))}
-                  {task.subjective && course.grading_available && (
-                    <label className="flex items-start gap-2 text-xs leading-5">
-                      <input
-                        type="checkbox"
-                        checked={consent === ticket}
-                        disabled={busy || task.busy}
-                        onChange={e => setConsent(e.target.checked ? ticket : '')}
-                      />
-                      {copy.gradeNote}
-                    </label>
-                  )}
-                  {consent !== ticket && (
-                    <p className="text-xs text-muted-foreground">{copy.localGrade}</p>
-                  )}
+                  {hints}
                   <button
                     className={primary}
                     type="submit"
@@ -834,7 +877,7 @@ export function LiveLesson({ team, workspace, course, active, refresh, transfer,
             </form>
           )}
           <div className="flex flex-wrap gap-2">
-            {visible && task.state === 'ready' && !composing && (
+            {visible && task.state === 'ready' && !quizMenu && (!composing || chat) && (
               <button
                 type="button"
                 className={btn}
@@ -844,7 +887,7 @@ export function LiveLesson({ team, workspace, course, active, refresh, transfer,
                 {copy.openPractice}
               </button>
             )}
-            {visible && task.state === 'ready' && !composing && (
+            {visible && task.state === 'ready' && !quizMenu && (!composing || chat) && (
               <button
                 type="button"
                 className={btn}
@@ -854,7 +897,7 @@ export function LiveLesson({ team, workspace, course, active, refresh, transfer,
                 {copy.subjective}
               </button>
             )}
-            {visible && task.state === 'ready' && !composing && (
+            {visible && task.state === 'ready' && !composing && !chat && (
               <button
                 type="button"
                 className={btn}
@@ -869,7 +912,7 @@ export function LiveLesson({ team, workspace, course, active, refresh, transfer,
                 {copy.next}
               </button>
             )}
-            {visible && task.state === 'ready' && (
+            {visible && task.state === 'ready' && !quizMenu && (
               <button
                 type="button"
                 className={primary}
@@ -919,7 +962,301 @@ export function LiveLesson({ team, workspace, course, active, refresh, transfer,
           {copy.reload}
         </button>
       )}
-    </section>
+    </>
+  )
+  if (chat && !active) {
+    if (chat.team && canTeam && team) return <>{team}</>
+    const blank = !task || task.state === 'cancelled'
+    const answering = task?.state === 'answer'
+    const ready = task?.state === 'ready'
+    const label = task?.prompt ? copy.write : copy.answer
+    const invalidTime = !Number.isInteger(minutes) || minutes < 3 || minutes > 180
+    const upload = () => file.current?.click()
+    const askBox = (
+      <StudyComposer
+        label={copy.label}
+        fieldRef={fieldRef}
+        value={question}
+        change={setQuestion}
+        placeholder={ready || follow ? '继续追问，或选择一道练习…' : '输入想弄懂的问题…'}
+        disabled={busy || task === undefined}
+        locked={invalidTime}
+        limit={500}
+        action={copy.ask}
+        send={() => void run('ask')}
+        tools={
+          <>
+            {!ready && !composing && (
+              <button
+                type="button"
+                disabled={busy}
+                aria-label={copy.upload}
+                title={copy.upload}
+                className="rounded-full p-2 hover:bg-muted"
+                onClick={upload}
+              >
+                <Plus size={18} />
+              </button>
+            )}
+            {ready && visible && (
+              <button
+                type="button"
+                disabled={busy}
+                className={chip}
+                aria-expanded={quizMenu}
+                onClick={() => {
+                  setQuizMenu(!quizMenu)
+                  setSettings(false)
+                }}
+              >
+                自测
+              </button>
+            )}
+            <button
+              type="button"
+              aria-expanded={settings}
+              aria-label="检索范围与时间"
+              className="rounded-full p-2 hover:bg-muted"
+              onClick={() => {
+                setSettings(!settings)
+                setQuizMenu(false)
+              }}
+            >
+              <SlidersHorizontal size={16} />
+            </button>
+          </>
+        }
+        caption={
+          cloud
+            ? '本次已选择北京百炼，发送前请核对范围'
+            : current
+              ? '仅检索 ' +
+                displayName(links.find(s => s.id === current)!.filename) +
+                ' · ' +
+                links.find(s => s.id === current)!.page
+              : undefined
+        }
+        extra={
+          <>
+            {quizMenu && ready && visible && (
+              <div className="flex flex-wrap gap-2 p-1">
+                <button className={chip} disabled={busy} onClick={() => void run('practice')}>
+                  原文填空
+                </button>
+                <button className={chip} disabled={busy} onClick={() => void run('open_practice')}>
+                  开放式练习
+                </button>
+                <button className={chip} disabled={busy} onClick={() => void run('subjective')}>
+                  主观题练习
+                </button>
+              </div>
+            )}
+            {settings && (
+              <div className="space-y-2 rounded-2xl border border-border bg-card p-3 text-sm">
+                <div className="flex flex-wrap gap-2">{preferences}</div>
+                <p className="text-xs text-muted-foreground">{copy.description}</p>
+                {consentBox}
+              </div>
+            )}
+            {invalidTime && <p role="alert">{copy.short}</p>}
+            {(ready || task?.state === 'done') && (
+              <label className="flex items-center gap-2 px-2 text-xs text-muted-foreground">
+                <input
+                  type="checkbox"
+                  checked={follow}
+                  onChange={e => setFollow(e.target.checked)}
+                  disabled={busy}
+                />
+                {copy.follow}
+              </label>
+            )}
+          </>
+        }
+      />
+    )
+    const answerBox = (
+      <StudyComposer
+        key={task?.id}
+        label={label}
+        placeholder={label}
+        value={answer}
+        change={setAnswer}
+        send={() => void run('submit')}
+        disabled={busy || task?.busy}
+        action={task?.prompt ? copy.grade : copy.submit}
+        answer
+        limit={task?.prompt ? 1200 : 120}
+      />
+    )
+    return (
+      <ChatPane
+        label={copy.title}
+        step={String(task?.id) + task?.state + task?.revision}
+        center={blank && !error}
+        footer={answering ? answerBox : open || ready ? askBox : null}
+      >
+        {uploadField}
+        {blank && !error && (
+          <Welcome
+            title="今天想学点什么？"
+            subtitle={
+              links.length
+                ? '结合「' + course.course + '」的教材提问，讲解后可以直接自测。'
+                : '上传课堂讲义，再围绕教材提问、练习和复习。'
+            }
+          >
+            <div className="flex flex-wrap justify-center gap-2">
+              <button className={chip} disabled={busy} onClick={upload}>
+                <FileUp size={15} />
+                上传讲义
+              </button>
+              <button className={chip} disabled={busy} onClick={() => chat.show('training')}>
+                <BookOpenCheck size={15} />
+                独立复测
+              </button>
+              <button className={chip} disabled={busy} onClick={() => chat.show('notes')}>
+                记录疑问
+                <ArrowUpRight size={14} />
+              </button>
+            </div>
+            {links.length > 0 && (
+              <button
+                className="max-w-full truncate text-xs text-muted-foreground hover:text-foreground"
+                onClick={() => chat.show('materials')}
+              >
+                {displayName(links[0].filename)} · 已关联 {links.length} 处教材
+              </button>
+            )}
+          </Welcome>
+        )}
+        {visible &&
+          task.turns?.map((turn, i) => (
+            <article key={i} className="space-y-3 pb-5">
+              <Student>{turn.question}</Student>
+              <Tutor />
+              <p>{turn.lesson}</p>
+              <p className="text-xs text-muted-foreground">
+                {displayName(turn.filename)} · 第 {turn.page} 页{' '}
+                {turn.correct === false && copy.left}
+              </p>
+            </article>
+          ))}
+        {task?.question && (
+          <div data-current-turn>
+            <Student>{task.question}</Student>
+          </div>
+        )}
+        {!blank && <Tutor />}
+        {answering && (
+          <article className="space-y-3 rounded-2xl border border-border bg-card p-5">
+            <h2 className="text-sm font-semibold text-primary">
+              {task.subjective ? copy.subjective : task.prompt ? copy.openPractice : copy.blank}
+            </h2>
+            <p className="whitespace-pre-wrap text-base">{task.prompt || task.blank}</p>
+            {task.prompt && hints}
+            <p className="text-xs text-muted-foreground">{copy.testNote}</p>
+          </article>
+        )}
+        {task?.state === 'done' && (
+          <div className="space-y-3">
+            {submission && (
+              <>
+                <p>{task.prompt || task.blank}</p>
+                <Student>{submission}</Student>
+                <Tutor />
+              </>
+            )}
+            {feedback}
+          </div>
+        )}
+        {desk?.question === question && question && <p>{copy.from}</p>}
+        {content}
+      </ChatPane>
+    )
+  }
+  if (active) return <p className="text-xs text-muted-foreground">{copy.hidden}</p>
+  return (
+    <>
+      {!active &&
+        !busy &&
+        task !== undefined &&
+        (!task || ['ready', 'done', 'missing', 'clarify', 'cancelled'].includes(task.state)) &&
+        team}
+      <section
+        aria-label={copy.title}
+        className="min-w-0 space-y-3 rounded-xl border border-border bg-card p-4 text-sm"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <strong className="flex items-center gap-2">
+            <BookOpen className="size-4 text-primary" />
+            {copy.title}
+          </strong>
+          {open && !composing && (
+            <>
+              {uploadField}
+              <button
+                type="button"
+                className={btn + ' inline-flex items-center gap-2'}
+                disabled={busy}
+                onClick={() => file.current?.click()}
+              >
+                <FileUp className="size-4" />
+                {copy.upload}
+              </button>
+            </>
+          )}
+        </div>
+        {open && (
+          <form
+            className="space-y-2"
+            onSubmit={e => {
+              e.preventDefault()
+              void run('ask')
+            }}
+          >
+            <p className="text-xs leading-5 text-muted-foreground">{copy.description}</p>
+            {desk?.question === question && question && (
+              <p className="text-xs text-primary">{copy.from}</p>
+            )}
+            <textarea
+              ref={fieldRef}
+              aria-label={copy.label}
+              placeholder={copy.placeholder}
+              value={question}
+              onChange={e => setQuestion(e.target.value)}
+              className={input + ' block w-full resize-y'}
+              rows={2}
+              maxLength={500}
+              required
+              disabled={busy}
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              {preferences}
+              <button
+                type="submit"
+                className={primary}
+                disabled={busy || !question.trim() || task === undefined}
+              >
+                {copy.ask}
+              </button>
+            </div>
+            {(task?.state === 'done' || composing) && (
+              <label className="flex items-start gap-2 text-xs">
+                <input
+                  type="checkbox"
+                  checked={follow}
+                  disabled={busy}
+                  onChange={e => setFollow(e.target.checked)}
+                />
+                {copy.follow}
+              </label>
+            )}
+            {consentBox}
+            {!cloud && <p className="text-xs text-muted-foreground">{copy.local}</p>}
+          </form>
+        )}
+        {content}
+      </section>
     </>
   )
 }

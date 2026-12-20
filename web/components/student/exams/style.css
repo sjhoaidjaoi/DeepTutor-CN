@@ -1,0 +1,280 @@
+.sv .ex-wrap {
+  --ex-accent: #2563b5;
+  --ex-line: rgba(125, 138, 157, 0.22);
+  --ex-soft: rgba(60, 131, 217, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.dark .sv .ex-wrap {
+  --ex-accent: #89baff;
+}
+.sv .ex-wrap h2 {
+  font-size: 22px;
+  line-height: 1.4;
+  font-weight: 650;
+}
+.sv .ex-wrap h3 {
+  font-size: 16px;
+  line-height: 1.5;
+  font-weight: 600;
+}
+.sv .ex-wrap .sv-card {
+  min-width: 0;
+}
+.sv .ex-wrap .ex-between {
+  justify-content: space-between;
+}
+.sv .ex-wrap label,
+.sv .ex-wrap strong {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+}
+.sv .ex-wrap input[type='number'] {
+  width: 77px;
+}
+.sv .ex-wrap :is(input[type='radio'], input[type='checkbox']) {
+  width: 16px;
+  min-width: 16px;
+  height: 16px;
+  accent-color: var(--ex-accent);
+}
+.sv .ex-wrap :is(input:not([type='checkbox']), select) {
+  max-width: 100%;
+  min-width: 0;
+}
+.sv .ex-wrap select {
+  max-width: min(230px, 100%);
+}
+.sv .ex-wrap .ex-settings input[type='search'] {
+  max-width: 180px;
+}
+.sv .ex-wrap textarea {
+  width: 100%;
+  min-width: 0;
+}
+.sv .ex-wrap button[aria-pressed='true'] {
+  background: var(--ex-soft);
+  color: var(--ex-accent);
+  border-color: var(--ex-accent);
+}
+.sv .ex-settings,
+.sv .ex-paper,
+.sv .ex-import,
+.sv .ex-question,
+.sv .ex-map,
+.sv .ex-analysis,
+.sv .ex-grid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.sv .ex-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 14px;
+  border-top: 1px solid var(--ex-line);
+}
+.sv .ex-modes button {
+  border: 1px solid transparent;
+  font-weight: 500;
+  padding: 6px 11px;
+}
+.sv .ex-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-height: 490px;
+  overflow: auto;
+  margin-top: 12px;
+}
+.sv .ex-item,
+.sv .ex-history {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 2px;
+  border-top: 1px solid var(--ex-line);
+  min-width: 0;
+}
+.sv .ex-preview {
+  flex: 1;
+  min-width: 0;
+}
+.sv .ex-preview > div {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-bottom: 4px;
+}
+.sv .ex-history,
+.sv .ex-summary {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.sv .ex-summary {
+  background: var(--ex-soft);
+}
+.sv .ex-summary h3 {
+  font-size: 20px;
+  margin-block: 4px;
+}
+.sv .ex-summary span {
+  font-size: 13px;
+  color: var(--ex-accent);
+}
+.sv .ex-wrap .ex-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(160px, 24%);
+  gap: 16px;
+  align-items: start;
+}
+.sv .ex-stem {
+  font-size: 17px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+}
+.sv .ex-answers {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.sv .ex-answers button {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  white-space: pre-wrap;
+  line-height: 1.6;
+  height: auto;
+  padding: 12px 15px;
+  gap: 14px;
+}
+.sv .ex-answers button:disabled {
+  opacity: 1;
+}
+.sv .ex-answers button span {
+  flex: 1;
+  min-width: 0;
+}
+.sv .ex-answers b {
+  font-weight: 600;
+}
+.sv .ex-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.sv .ex-grid button {
+  min-width: 34px;
+  padding: 5px 7px;
+}
+.sv .ex-grid button[aria-current='step'] {
+  outline: 2px solid var(--ex-accent);
+  outline-offset: 1px;
+}
+.sv .ex-grid button[data-result='已答'] {
+  background: var(--ex-soft);
+  color: var(--ex-accent);
+}
+.sv .ex-wrap button[data-result='正确'],
+.sv .ex-wrap button[data-result='right'] {
+  background: #dcfce7;
+  border-color: #84cca3;
+  color: #14532d;
+}
+.sv .ex-wrap button[data-result='错误'],
+.sv .ex-wrap button[data-result='wrong'] {
+  background: #fee2e2;
+  border-color: #f09c9c;
+  color: #991b1b;
+}
+.sv .ex-analysis {
+  padding: 17px;
+  background: var(--ex-soft);
+  border-radius: 12px;
+}
+.sv .ex-analysis p {
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+.sv .ex-wrap .ex-warning {
+  color: #bf532c;
+}
+.sv .ex-import :is(summary, details),
+.sv .ex-photo summary {
+  cursor: pointer;
+}
+.sv .ex-import pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+  padding: 10px;
+}
+.sv .ex-drafts {
+  max-height: 58vh;
+  overflow: auto;
+}
+.sv .ex-drafts details {
+  border-top: 1px solid var(--ex-line);
+  padding: 12px 0;
+}
+.sv .ex-drafts details > * {
+  margin-bottom: 10px;
+}
+.sv .ex-drafts details > label {
+  display: block;
+}
+.sv .ex-photo summary svg {
+  display: inline;
+  vertical-align: middle;
+}
+.sv .ex-photo > * {
+  margin-bottom: 6px;
+}
+@media (max-width: 880px) {
+  .sv .ex-wrap .ex-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 560px) {
+  .sv .ex-wrap {
+    gap: 12px;
+  }
+  .sv .ex-wrap .sv-card {
+    padding: 12px;
+  }
+  .sv .ex-modes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .sv .ex-modes button {
+    font-size: 12px;
+    white-space: normal;
+    padding: 5px 0;
+  }
+  .sv .ex-item {
+    gap: 8px;
+  }
+  .sv .ex-stem {
+    font-size: 16px;
+  }
+  .sv .ex-wrap .ex-settings input[type='search'] {
+    max-width: 150px;
+  }
+  .sv .ex-wrap .ex-settings select {
+    max-width: 170px;
+  }
+  .sv .ex-item button {
+    padding: 6px;
+  }
+}

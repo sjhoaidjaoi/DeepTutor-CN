@@ -1,5 +1,6 @@
 "use client";
-import { CourseButton } from "@/components/learning/practice/CourseDesk";
+import { StudentShortcuts } from "@/components/learning/practice/StudentShortcuts";
+import { CourseButton, StudentButton } from "@/components/learning/practice/CourseDesk";
 
 
 import { navigateTask } from "@/lib/workspace-scope";
@@ -125,6 +126,8 @@ export function SidebarShell({
   footerSlot,
 }: SidebarShellProps) {
   const categoryNav = useCategoryNavigation();
+  const chatHome = process.env.NEXT_PUBLIC_CN_CHAT_HOME === "1";
+  const studentHome = process.env.NEXT_PUBLIC_CN_HOME === "1";
   const router = useRouter();
   const { t } = useTranslation();
   const { sidebarCollapsed, setSidebarCollapsed: setCollapsed } = useAppShell();
@@ -337,11 +340,12 @@ export function SidebarShell({
           </Tooltip>
         )}
 
-        {homeSlot ? homeSlot(true) : <CategoryTabs nav={categoryNav} collapsed />}
+        {chatHome && !homeSlot ? <StudentShortcuts compact close={() => drawer?.close()} /> : homeSlot ? homeSlot(true) : studentHome ? <StudentButton compact onOpen={() => drawer?.close()} /> : <CategoryTabs nav={categoryNav} collapsed />}
         <div className="min-h-0 w-full flex-1 overflow-y-auto overscroll-contain">
           {bodySlot ? bodySlot(true) : <CategoryBody nav={categoryNav} collapsed sessions={null} />}
         </div>
 
+        {(!studentHome || homeSlot) && <StudentButton compact onOpen={() => drawer?.close()} />}
         <CourseButton compact onOpen={() => drawer?.close()} />
         {footerOverride ? footerOverride(true) : (
           <div className="dt-rail-foot">
@@ -426,7 +430,7 @@ export function SidebarShell({
         </div>
       )}
 
-      {homeSlot ? homeSlot(false) : <CategoryTabs nav={categoryNav} collapsed={false} />}
+      {chatHome && !homeSlot ? <StudentShortcuts close={() => drawer?.close()} /> : homeSlot ? homeSlot(false) : studentHome ? <StudentButton onOpen={() => drawer?.close()} /> : <CategoryTabs nav={categoryNav} collapsed={false} />}
 
       {/* Partner previews stay visible while their conversation list scrolls. */}
       <div
@@ -438,6 +442,7 @@ export function SidebarShell({
         </Suspense>
       </div>
 
+      {(!studentHome || homeSlot) && <StudentButton onOpen={() => drawer?.close()} />}
       <CourseButton onOpen={() => drawer?.close()} />
       {/* Secondary nav + footer */}
       {footerOverride ? footerOverride(false) : (
