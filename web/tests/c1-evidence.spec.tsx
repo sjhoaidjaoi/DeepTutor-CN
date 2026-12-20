@@ -1,8 +1,9 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
+import { C1Evidence } from '@/components/learning/practice/C1Evidence'
 import { CourseTraining } from '@/components/learning/practice/CourseTraining'
 import { initI18n } from '@/i18n/init'
-import { study } from '@/lib/course-library'
+import { study, type Drill, type Session } from '@/lib/course-library'
 
 vi.mock('@/lib/course-library', () => ({ study: vi.fn() }))
 initI18n('en')
@@ -129,4 +130,31 @@ it('submits a revision bound appeal and offers cancellation', async () => {
     )
   )
   expect(await screen.findByRole('button', { name: 'Cancel appeal' })).toBeVisible()
+})
+
+const attempt: Drill = {
+  id: 'synthetic', condition: 'full', role: 'transfer', status: 'closed',
+  opened: 1, revision: 1, reason: 'independent', reviewed: true,
+  grade: 'correct', appealed: false, withdrawn: false, eligible: true,
+  pending_review: false, helped: false, timeline: [], item: { ops: 'push(7)' },
+}
+
+it.each([
+  ['independent', /first unassisted response counts/i, /try another unseen condition/i],
+  ['assisted', /assisted practice/i, /practice first/i],
+  ['too_soon', /24-hour interval/i, /next retest time/i],
+  ['source_invalid', /reference unavailable/i, /link a valid reference/i],
+  ['review_revoked', /approval was revoked/i, /under review/i],
+  ['reviewed_later', /does not award retroactive credit/i, /practice first/i],
+])('explains %s and shows only totals in the course summary', (reason, explanation, next) => {
+  const pending = reason.startsWith('review')
+  const row = { ...attempt, reason, eligible: reason === 'independent', pending_review: pending }
+  const session = {
+    history: [row],
+    evidence_counts: { passed: Number(row.eligible), pending: Number(pending), practice: 0, unavailable: 0 },
+  } as Session
+  render(<C1Evidence session={session} preview={() => null} update={vi.fn()} />)
+  expect(screen.getByText(explanation)).toBeVisible()
+  expect(screen.getByText(next)).toBeVisible()
+  expect(screen.getByText(/course attempts/i)).not.toHaveTextContent('push(7)')
 })

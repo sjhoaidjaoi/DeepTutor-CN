@@ -81,6 +81,7 @@ export type CourseProgress = {
   queue: { state: Execution['state']; remaining: number; completed: number; skipped: number } | null
 }
 export type Session = {
+  evidence_counts?: Record<'passed' | 'pending' | 'practice' | 'unavailable', number>
   execution?: Execution | null
   diff?: { added: string[]; removed: string[]; reordered: boolean }
   personal?: string[]

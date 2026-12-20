@@ -159,16 +159,41 @@ def project(records, tasks, approved, available):
                 # A late help report converts an earlier independent answer into
                 # training, which may invalidate a subsequent attempt's interval.
                 reason = "too_soon"
-            elif not reviewed or not row.get("approved_at_open"):
-                reason = "unreviewed"
+            elif row.get("approved_at_open") and row["item_version"] != bank.version(key):
+                reason = "version"
+            elif row.get("approved_at_open") and not reviewed:
+                reason = "review_revoked"
+            elif not row.get("approved_at_open"):
+                reason = "reviewed_later" if reviewed else "unreviewed"
+            elif row["status"] == "closed" and not row["correct"]:
+                reason = "incorrect"
         row["reason"] = reason
-        row["pending_review"] = reason in {"appealed", "partial", "unknown", "unreviewed", "version"}
-        row["eligible"] = reason == "independent" and role == "transfer"
+        row["pending_review"] = reason in {
+            "appealed", "partial", "unknown", "unreviewed", "version", "review_revoked", "reviewed_later",
+        }
+        row["eligible"] = reason in {"independent", "incorrect"} and role == "transfer"
         if row["status"] == "closed" and not (row["eligible"] and row["correct"]):
             last_training[row["goal"]] = row["closed"]
         seen.add(key)
         fingerprints.add(row.get("fingerprint"))
         by_id[row["id"]] = row
+
+
+def counts(records):
+    """Count course-local outcomes without returning attempt IDs or item contents."""
+    totals = {"passed": 0, "pending": 0, "practice": 0, "unavailable": 0}
+    for row in records:
+        if row["status"] != "closed":
+            continue
+        if row["pending_review"]:
+            totals["pending"] += 1
+        elif row["excluded"]:
+            totals["unavailable"] += 1
+        elif row["eligible"] and row["correct"]:
+            totals["passed"] += 1
+        else:
+            totals["practice"] += 1
+    return totals
 
 
 def summarize(records, tasks):

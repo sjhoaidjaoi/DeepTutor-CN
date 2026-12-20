@@ -9,6 +9,16 @@ const subdued = 'text-xs leading-5 text-muted-foreground'
 const date = (ms: number, locale: string) =>
   new Date(ms).toLocaleString(locale, { timeZone: 'Asia/Shanghai', hour12: false })
 
+function nextStep(row: Drill) {
+  if (row.reason === 'source_invalid') return 'source'
+  if (row.reason === 'too_soon') return 'wait'
+  if (row.reason === 'reviewed_later') return 'retry'
+  if (row.pending_review) return 'review'
+  if (row.eligible && row.grade === 'correct') return 'passed'
+  if (row.grade === 'incorrect') return 'correct'
+  return 'retry'
+}
+
 export function C1Progress({ session, goal }: { session: Session; goal: string }) {
   const { t, i18n } = useTranslation()
   return (
@@ -117,6 +127,11 @@ export function C1Evidence({ session, preview, update }: Props) {
           </select>
         )}
       </div>
+      {session.evidence_counts && (
+        <p className={subdued}>
+          {t('c1.counts', session.evidence_counts)}
+        </p>
+      )}
       <Attempt
         key={current.id + ':' + current.revision}
         row={current}
@@ -157,9 +172,10 @@ function Attempt({ row, session, preview, update }: Props & { row: Drill }) {
           {t('study.answer')} <code>{row.answer}</code>
         </p>
       )}
-      <p className="border-l-2 border-primary pl-3 text-sm">
-        {t(row.reason === 'assisted' ? 'study.assisted' : 'c1.reason.' + row.reason)}
-      </p>
+      <div className="border-l-2 border-primary pl-3 text-sm">
+        <p>{t(row.reason === 'assisted' ? 'study.assisted' : 'c1.reason.' + row.reason)}</p>
+        <p className={subdued}>{t('c1.next.' + nextStep(row))}</p>
+      </div>
       {row.appealed && row.appeal_reason && (
         <p className={subdued}>
           {t('c1.appealReason')} · {t('c1.category.' + row.appeal_reason)}
