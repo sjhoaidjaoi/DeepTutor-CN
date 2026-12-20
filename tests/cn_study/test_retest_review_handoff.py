@@ -117,6 +117,39 @@ def test_retest_variant_already_seen_in_another_course(flow, monkeypatch, isolat
     assert call(flow.store, flow.cid, "resume", 3 * training.DAY + 3)["evidence_counts"]["passed"] == 1
 
 
+@pytest.mark.parametrize("same_course,timed", [(True, True), (False, True), (False, False)])
+def test_expired_attempt_does_not_block_a_new_lesson(flow, monkeypatch, same_course, timed):
+    target = flow.cid if same_course else flow.store.course_change(
+        "", 0, "create", {"course": "程序设计", "term": "冬季"},
+    )
+    note = "栈满时入栈操作无法再添加元素，保持原栈顶不变。"
+    course_files.upload(flow.store, target, 1, "课堂.md", note.encode())
+    now = 1000
+    monkeypatch.setattr(team, "time_ns", lambda: now * 1_000_000)
+    monkeypatch.setattr(live_study, "time_ns", lambda: now * 1_000_000)
+
+    def train(action, **kwargs):
+        cmd = dict(action=action, request_id=uuid4().hex, goal="stack", minutes=3,
+                   focus=[], exclude=[], locked=["pop"])
+        return training.run(flow.store, flow.cid, cmd | kwargs, now=now)
+
+    if timed:
+        preview = train("plan")
+        saved = train("save", preview_id=preview["preview_id"])
+        train("begin", condition="pop", plan_revision=saved["execution"]["revision"])
+    else:
+        train("start", condition="pop")
+
+    question = "栈满时可以继续入栈吗？"
+    now += (180_000 if timed else evidence.WINDOW) - 1
+    with pytest.raises(RevisionConflict):
+        team.run(flow.store, target, question, [], 12, "")
+    now += 1
+    assert team.run(flow.store, target, question, [], 12, "")["sources"]
+    restored = train("resume")
+    assert restored["active"] is None and restored["history"][0]["status"] == "expired"
+
+
 def test_team_handoff_keeps_review_and_exam_records_in_their_own_scope(flow, tmp_path):
     flow.upload("链式法则要求复合函数求导时将外层导数乘以内层导数。")
     other = flow.store.course_change("", 0, "create", {"course": "程序设计", "term": "冬季"})

@@ -23,6 +23,32 @@ def allowance(prefs, now, spent):
     return max(0, remaining)
 
 
+def has_active_attempt(db, owner, now, course_id=None):
+    """Read attempt timing only. A later training request records the expiry."""
+    tables = {row[0] for row in db.execute(
+        "SELECT name FROM sqlite_master WHERE name IN ('review_plans','c1_events')",
+    )}
+    query = ("SELECT d.course_id,d.id,json_extract(d.payload,'$.opened') FROM drills d "
+             "WHERE d.owner=? AND json_extract(d.payload,'$.status')='open'")
+    params = (owner,)
+    if course_id is not None:
+        query += " AND d.course_id=?"
+        params += (course_id,)
+    if "c1_events" in tables:
+        query += (" AND NOT EXISTS (SELECT 1 FROM c1_events e WHERE e.owner=d.owner "
+                  "AND e.course_id=d.course_id AND e.attempt_id=d.id "
+                  "AND e.kind IN ('submit','skip','expired'))")
+    for cid, attempt_id, opened in db.execute(query, params):
+        if opened is not None and now >= opened + WINDOW:
+            continue
+        if "review_plans" in tables:
+            run = Execution(db, (owner, cid), now)
+            if run.current and run.current["id"] == attempt_id and now >= run.stop_at():
+                continue
+        return True
+    return False
+
+
 class Execution:
     def __init__(self, db, scope, now):
         self.db, self.scope, self.now = db, scope, now
