@@ -156,3 +156,23 @@ def test_fallback_cannot_erase_conflict_evidence(monkeypatch):
     assert cached["conflicts"] == [1]
     assert [q["answer"] for q in cached["questions"]] == ["", "B"]
     assert "原卷与配套答案汇总" in cached["questions"][0]["explanation"]
+
+
+def test_review_register_has_resolvable_evidence_for_every_sample():
+    import csv
+    from pathlib import Path
+
+    docs = Path(__file__).resolve().parents[1] / "docs"
+    with (docs / "cet-review.csv").open(encoding="utf-8-sig") as f:
+        register = list(csv.DictReader(f))
+    with (docs / "cet-round2.csv").open(encoding="utf-8-sig") as f:
+        sample = list(csv.DictReader(f))
+    for row in register:
+        key, n = row["套次"], int(row["题号"])
+        assert row["证据"] == f"cet_disputes.json#{key}/{n}"
+        assert row["状态"] == "待复核" and row["原因"]
+        assert n in live.DISPUTES[key]
+    assert len(sample) == 10
+    assert {r["证据定位"] for r in sample} == {
+        r["证据"] for r in register if r["合成抽检"] == "1"
+    }
