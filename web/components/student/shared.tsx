@@ -110,7 +110,7 @@ export type PublicPaper = {
   combined?: string
 }
 type Feed<T> = {
-  contestSync?: { checked: string; state: string; ok: number; total: number }
+  contestSync?: { checked: string; state: string; ok: number; total: number; refreshed?: string[] }
   items: T[]
   updated: string
   error: string

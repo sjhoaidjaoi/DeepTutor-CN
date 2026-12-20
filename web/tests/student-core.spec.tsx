@@ -1,5 +1,12 @@
 import { expect, test } from 'vitest'
-import { parseSchedule, propose, occurrences, type EventRow } from '@/components/student/agenda'
+import {
+  agendaTime,
+  deadlineConflicts,
+  parseSchedule,
+  propose,
+  occurrences,
+  type EventRow,
+} from '@/components/student/agenda'
 import { citation, gpa, grade, tex, type Entry } from '@/components/student/growth-data'
 
 const exam: EventRow = {
@@ -32,6 +39,21 @@ test('block off class, include breaks, stop at exam', () => {
   expect(propose([], exam, 46, 9, 11, Date.parse('2027-01-02T09:00')).map(x => x.minutes)).toEqual([
     45, 1,
   ])
+})
+test('date-only registration deadlines stay date-only and do not reserve study time', () => {
+  const deadline: EventRow = {
+    ...exam,
+    id: 'contest-deadline:track-a',
+    kind: '报名截止',
+    at: '2027-01-02',
+    minutes: 0,
+    contest: { id: 'track-a', deadline: '2027-01-02' },
+  }
+  expect(occurrences([deadline])[0].at).toBe('2027-01-02')
+  expect(agendaTime(deadline.at)).toBe('2027-01-02（仅日期）')
+  expect(deadlineConflicts([exam], deadline.at).map(row => row.id)).toEqual([exam.id])
+  expect(deadlineConflicts([exam], '2027-01-02T12:30')).toEqual([])
+  expect(propose([deadline], exam, 45, 9, 11, Date.parse('2027-01-02T09:00'))).toHaveLength(1)
 })
 test('target GPA includes failed courses with zero quality points', () => {
   expect([59, 60, 85, 100].map(grade)).toEqual([0, 1, 3.5, 4])

@@ -1,4 +1,5 @@
-export type EventKind = '课程' | '作业' | '考试' | '复习'
+export type EventKind = '课程' | '作业' | '考试' | '复习' | '报名截止'
+export const MAX_AGENDA_ROWS = 500
 export type EventRow = {
   id: string
   name: string
@@ -8,28 +9,58 @@ export type EventRow = {
   weeks: number
   place: string
   done?: boolean
+  contest?: {
+    id: string
+    deadline: string
+    scope?: 'national' | 'campus'
+    dismissed?: string
+  }
 }
 export type Agenda = { rows: EventRow[]; seen: string[]; alerts: boolean }
 export const emptyAgenda: Agenda = { rows: [], seen: [], alerts: false }
 export function local(date: Date) {
   return new Date(+date - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
 }
+export const isAgendaDate = (at: string) => /^\d{4}-\d\d-\d\d$/.test(at)
+
+export function agendaTime(at: string) {
+  return isAgendaDate(at) ? at + '（仅日期）' : local(new Date(at)).replace('T', ' ')
+}
+
+export function agendaDay(at: string) {
+  return isAgendaDate(at) ? at : local(new Date(at)).slice(0, 10)
+}
+
 export function occurrences(rows: EventRow[]) {
   return rows
     .flatMap(row =>
       Array.from({ length: row.weeks }, (_, i) => {
-        const date = new Date(row.at)
+        const onlyDate = isAgendaDate(row.at)
+        const date = new Date(onlyDate ? row.at + 'T00:00' : row.at)
         date.setDate(date.getDate() + 7 * i)
+        const nextDay = new Date(date)
+        nextDay.setDate(date.getDate() + 1)
         return {
           ...row,
-          at: local(date),
+          at: onlyDate ? local(date).slice(0, 10) : local(date),
           key: row.id + '-' + i,
           start: +date,
-          end: +date + row.minutes * 60000,
+          end: onlyDate ? +nextDay - 1 : +date + row.minutes * 60000,
         }
       })
     )
     .sort((a, b) => a.start - b.start)
+}
+
+export function deadlineConflicts(rows: EventRow[], deadline: string, excluding?: string) {
+  const dateOnly = isAgendaDate(deadline)
+  const start = Date.parse(dateOnly ? deadline + 'T00:00' : deadline)
+  const nextDay = new Date(start)
+  if (dateOnly) nextDay.setDate(nextDay.getDate() + 1)
+  return occurrences(rows.filter(row => row.id !== excluding && !row.done)).filter(row => {
+    if (dateOnly) return row.start < +nextDay && (row.end > start || row.start === start)
+    return row.start === start || (row.start < start && row.end > start)
+  })
 }
 export function parseSchedule(text: string): EventRow[] {
   const lines = text
@@ -67,7 +98,7 @@ export function propose(
   to: number,
   now: number
 ) {
-  const busy = occurrences(rows.filter(x => !x.done)),
+  const busy = occurrences(rows.filter(x => !x.done && x.kind !== '报名截止')),
     limit = Date.parse(exam.at)
   const result: EventRow[] = []
   const day = new Date(now)

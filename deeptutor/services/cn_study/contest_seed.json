@@ -30,6 +30,7 @@
       "requirements": "各校开通时间不同，校内审核和选拔安排请向本校确认。",
       "open": "2026-11-01",
       "deadline": "2027-01-20",
+      "deadlineScope": "national",
       "location": "所在学校组织校赛",
       "url": "https://jmxy.shou.edu.cn/2026/1124/c17373a357781/page.htm",
       "register": "https://www.3chuang.net/"
@@ -56,6 +57,7 @@
       "summary": "全国性大学生英语综合能力竞赛。先确认学校是否参加以及自己所属组别，再从指定平台报名。",
       "open": "2026-12-15T00:00:00+08:00",
       "deadline": "2027-03-15T23:59:00+08:00",
+      "deadlineScope": "national",
       "date": "2027-04-18T09:00:00+08:00",
       "location": "各参赛高校考点",
       "requirements": "此处为全国网报时段与初赛时间。报名及退费以所在院校具体时限为准，可能提前截止。",

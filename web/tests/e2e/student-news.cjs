@@ -51,7 +51,7 @@ module.exports = async function news(page, shot) {
     await button('清空搜索').click()
     await button('赛事发现').click()
     const open = Date.now() <= Date.parse('2027-01-15T18:00:00+08:00')
-    await visual.getByText(open ? /报名中|今日截止/ : /报名已截止|已结束/).waitFor()
+    await visual.getByText(open ? /天后截止|今日截止/ : /报名已截止|已结束/).waitFor()
     await visual.getByText('线上报名与作品提交').waitFor()
     await hub.getByText('共 10 项赛事').waitFor()
     const ended = article('2027 机甲大师超级对抗赛 RoboMaster')

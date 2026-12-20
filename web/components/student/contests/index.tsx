@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import {
   ArrowUpRight,
   Bell,
@@ -21,6 +21,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react'
 import { useSection, Assistant, download, useFeed } from '../shared'
+import { emptyAgenda } from '../agenda'
 import {
   advance,
   calendar,
@@ -39,11 +40,17 @@ import {
 import { Personal, Settings, type Save } from './Settings'
 import { TeamBoard } from './TeamBoard'
 import { Cover } from './Cover'
+import { AddDeadline, deadlineName } from './Deadline'
 import styles from './contests.module.css'
 
 function useContestWatch() {
   const [state, set] = useSection<Preferences>('contests', INITIAL)
+  const [agenda] = useSection('schedule', emptyAgenda)
   const { items, updated, error, contestSync } = useFeed<Contest>('contests')
+  const scheduled = useMemo(
+    () => new Set(agenda.rows.flatMap(row => (row.contest ? [row.contest.id] : []))),
+    [agenda.rows]
+  )
   const [now, tick] = useState(() => Date.now())
   useEffect(() => {
     const refresh = () => tick(Date.now())
@@ -56,9 +63,11 @@ function useContestWatch() {
   }, [])
   const sent = useRef('')
   useEffect(() => {
-    const result = advance(state, [...items, ...state.personal], now, !!updated)
+    const result = advance(state, [...items, ...state.personal], now, !!updated, scheduled)
     if (result === state) return
-    set(p => (p === state ? result : advance(p, [...items, ...p.personal], now, !!updated)))
+    set(p =>
+      p === state ? result : advance(p, [...items, ...p.personal], now, !!updated, scheduled)
+    )
     if (
       !state.browser ||
       result.mail[0] === state.mail[0] ||
@@ -83,7 +92,7 @@ function useContestWatch() {
     } catch {
       // Mobile browsers without desktop Notifications still receive the inbox entry.
     }
-  }, [state, set, items, now, updated])
+  }, [state, set, items, now, updated, scheduled])
   return {
     state,
     set,
@@ -92,6 +101,7 @@ function useContestWatch() {
     updated,
     error,
     contestSync,
+    scheduled,
     unread: state.mail.filter(m => !m.read).length,
   }
 }
@@ -146,7 +156,7 @@ function filterList(
     Number(filter === '为我推荐' && !c.majors.length)
   return list
     .filter(c => {
-      if (current && end(c) < now) return false
+      if (current && (end(c) < now || c.registrationStatus === 'withdrawn')) return false
       if (
         query &&
         ![c.title, c.summary, c.organizer, c.location, c.format, ...c.tags, ...c.majors]
@@ -243,6 +253,8 @@ function Details({
   state,
   set,
   now,
+  stale,
+  scheduled,
   edit,
   erase,
 }: {
@@ -250,6 +262,8 @@ function Details({
   state: Preferences
   set: Save
   now: number
+  stale: boolean
+  scheduled: boolean
   edit: () => void
   erase: () => void
 }) {
@@ -257,7 +271,9 @@ function Details({
   const ics = calendar(c, state.reminders, now, state.muted)
   const muted = state.muted?.includes(c.id)
   const source = link(c.url)
-  const signup = link(c.register)
+  const signup = !c.registrationStatus && link(c.register)
+  const registration = deadlineLabel(c, now)
+  const withdrawn = c.registrationStatus === 'withdrawn'
   const fields = [
     ['主办方', c.organizer],
     ['地点', c.location],
@@ -284,11 +300,11 @@ function Details({
       <dl className={styles.dates}>
         <div>
           <dt>开放报名</dt>
-          <dd>{stamp(c.open)}</dd>
+          <dd>{withdrawn ? '已撤回' : stamp(c.open)}</dd>
         </div>
         <div>
-          <dt>报名截止</dt>
-          <dd>{stamp(c.deadline)}</dd>
+          <dt>{deadlineName(c.deadlineScope)}</dt>
+          <dd>{withdrawn ? '已撤回' : stamp(c.deadline)}</dd>
         </div>
         <div>
           <dt>比赛日期</dt>
@@ -306,6 +322,15 @@ function Details({
       <p className="sv-muted">
         时间为北京时间。报名条件、实际截止时刻和 AI 使用范围请核对当届官方通知。
       </p>
+      {!c.personal && (
+        <p className="sv-muted">
+          {c.registrationStatus || registration === '已截止' || registration === '尚未开放'
+            ? registration
+            : stale || !signup || timeAt(c.open) === null || timeAt(c.deadline) === null
+              ? '当前报名状态未核实，请查看当届公告。'
+              : '报名时段见公告，请在官方平台确认入口状态。'}
+        </p>
+      )}
       <div className="sv-row">
         {source && (
           <a className={styles.link} href={source} target="_blank" rel="noopener noreferrer">
@@ -331,7 +356,7 @@ function Details({
             导出日历
           </button>
         )}
-        {subscribed(c, state) && (
+        {(scheduled || subscribed(c, state)) && (
           <button
             type="button"
             onClick={() =>
@@ -367,6 +392,7 @@ function Details({
           </>
         )}
       </div>
+      <AddDeadline contest={c} />
       {ics && (
         <p className="sv-muted">
           导入日历文件后，报名截止提醒沿用导出时的设置。时间变更后需重新导入。
@@ -379,7 +405,8 @@ function Details({
 }
 
 export default function Contests() {
-  const { state, set, items, updated, error, contestSync, unread, now } = useContestWatch()
+  const { state, set, items, updated, error, contestSync, scheduled, unread, now } =
+    useContestWatch()
   const [panel, show] = useState<Panel>(null)
   const [selection, choose] = useState<Filter | undefined>(() =>
     linkedItem() ? '全部竞赛' : undefined
@@ -716,7 +743,10 @@ export default function Contests() {
                 (url && new URL(url).hostname) ||
                 (c.personal ? '个人记录' : '赛事公告')
               const phase = deadlineLabel(c, now)
-              const status = eventBadge(c, now)
+              const stale =
+                !c.personal &&
+                (!!error || (!!contestSync && !contestSync.refreshed?.includes(c.id)))
+              const status = eventBadge(c, now, stale || (!c.personal && !link(c.register)))
               const when = eventDate(c, news)
               return (
                 <article
@@ -782,14 +812,14 @@ export default function Contests() {
                           {news ? <CircleDot size={13} /> : <MapPin size={14} />}
                           <span>{news ? sourceName : c.location || c.format || '地点见公告'}</span>
                         </span>
-                        {link(c.register) && !opened && (
+                        {!c.registrationStatus && link(c.register) && !opened && (
                           <a
                             className={styles.link}
                             href={link(c.register)}
                             target="_blank"
                             rel="noopener noreferrer"
                           >
-                            {status === '已结束' || status === '报名已截止'
+                            {stale || status === '已结束' || status === '报名已截止'
                               ? '报名平台'
                               : '官方报名'}
                             <ArrowUpRight size={14} />
@@ -817,6 +847,8 @@ export default function Contests() {
                         state={state}
                         set={set}
                         now={now}
+                        stale={stale}
+                        scheduled={scheduled.has(c.id)}
                         edit={() => {
                           edit(c)
                           show('personal')

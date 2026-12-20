@@ -1,10 +1,16 @@
 'use client'
 import { useEffect, useState } from 'react'
-import { Assistant, download, useSection, useStudentTime } from './shared'
+import { Assistant, download, useFeed, useSection, useStudentTime } from './shared'
+import { DeadlineChange, deadlineChange, deadlineName } from './contests/Deadline'
+import { INITIAL, type Contest } from './contests/model'
 import {
+  agendaDay,
+  agendaTime,
+  isAgendaDate,
   local,
   occurrences,
   emptyAgenda,
+  MAX_AGENDA_ROWS,
   parseSchedule,
   propose,
   type EventKind,
@@ -63,30 +69,109 @@ export function Today({ compact = false }: { compact?: boolean }) {
       {list.map(x => (
         <div key={x.key} className="sv-row">
           <strong>
-            {x.kind} · {x.name}
+            {x.contest ? deadlineName(x.contest.scope) : x.kind} · {x.name}
           </strong>
-          <span>{x.at.replace('T', ' ')}</span>
-          {x.start > time
-            ? '还剩 ' +
-              (x.start - time < 3600000
-                ? Math.ceil((x.start - time) / 60000) + ' 分钟'
-                : Math.floor((x.start - time) / 3600000) + ' 小时')
-            : '进行中'}
+          <span>{agendaTime(x.at)}</span>
+          {isAgendaDate(x.at)
+            ? x.start > time
+              ? '即将截止'
+              : '今日截止'
+            : x.start > time
+              ? '还剩 ' +
+                (x.start - time < 3600000
+                  ? Math.ceil((x.start - time) / 60000) + ' 分钟'
+                  : Math.floor((x.start - time) / 3600000) + ' 小时')
+              : x.contest
+                ? '今日截止'
+                : '进行中'}
         </div>
       ))}
     </section>
   )
 }
 
+function initialWeek() {
+  const day =
+    typeof window !== 'undefined' && new URLSearchParams(location.hash.split('?')[1]).get('day')
+  return day && Number.isFinite(Date.parse(day)) ? agendaDay(day) : local(new Date()).slice(0, 10)
+}
+
+function EditDeadline({
+  row,
+  save,
+  close,
+}: {
+  row: EventRow
+  save: (at: string) => void
+  close: () => void
+}) {
+  const [onlyDate, toggle] = useState(isAgendaDate(row.at))
+  return (
+    <form
+      className="sv-row"
+      onSubmit={event => {
+        event.preventDefault()
+        const at = String(new FormData(event.currentTarget).get('at'))
+        save(onlyDate ? at : new Date(at).toISOString())
+      }}
+    >
+      <label>
+        时间精度
+        <select
+          value={onlyDate ? 'date' : 'time'}
+          onChange={event => toggle(event.target.value === 'date')}
+        >
+          <option value="date">仅日期</option>
+          <option value="time">本地时间</option>
+        </select>
+      </label>
+      <label>
+        课表截止时间
+        <input
+          key={String(onlyDate)}
+          name="at"
+          required
+          type={onlyDate ? 'date' : 'datetime-local'}
+          defaultValue={
+            onlyDate ? agendaDay(row.at) : isAgendaDate(row.at) ? '' : local(new Date(row.at))
+          }
+        />
+      </label>
+      <button>保存课表时间</button>
+      <button type="button" onClick={close}>
+        取消编辑
+      </button>
+    </form>
+  )
+}
+
 export default function Schedule() {
   const [agenda, set] = useSection('schedule', emptyAgenda)
+  const [preferences] = useSection('contests', INITIAL)
+  const { items, error, contestSync } = useFeed<Contest>('contests')
   const [kind, select] = useState<EventKind>('课程'),
     [msg, say] = useState('')
   const [plan, preview] = useState<EventRow[]>([])
-  const [week, pick] = useState(local(new Date()).slice(0, 10))
+  const [week, pick] = useState(initialWeek)
   const [all, toggle] = useState(false)
+  const [editing, edit] = useState('')
   const rows = agenda.rows,
     weekStart = new Date(week + 'T00:00')
+  const weekEnd = new Date(weekStart)
+  weekEnd.setDate(weekStart.getDate() + 7)
+  const contests = new Map([...items, ...preferences.personal].map(item => [item.id, item]))
+  const changes = rows.flatMap(row => {
+    const contest = row.contest && contests.get(row.contest.id)
+    return contest && deadlineChange(row, contest) ? [{ row, contest }] : []
+  })
+  const linked = rows.some(row => row.contest)
+  const partial =
+    contestSync?.state === 'partial' &&
+    rows.some(
+      row =>
+        row.contest &&
+        items.some(item => item.id === row.contest?.id && !contestSync.refreshed?.includes(item.id))
+    )
   function add(batch: EventRow[]) {
     const fresh = batch.filter(
       (r, i) =>
@@ -94,7 +179,7 @@ export default function Schedule() {
           x => x.name === r.name && x.at === r.at && x.kind === r.kind
         )
     )
-    if (rows.length + fresh.length > 500) {
+    if (rows.length + fresh.length > MAX_AGENDA_ROWS) {
       say('日程已满，请先清理旧记录')
       return
     }
@@ -102,14 +187,20 @@ export default function Schedule() {
     say('已加入 ' + fresh.length + ' 项，跳过 ' + (batch.length - fresh.length) + ' 个重复项')
     preview([])
   }
-  const visible = occurrences(rows).filter(
-    x => x.start >= +weekStart && x.start < +weekStart + 7 * 86400000
-  )
+  const visible = occurrences(rows).filter(x => x.start >= +weekStart && x.start < +weekEnd)
   const now = useStudentTime()
   const exams = rows.filter(x => x.kind === '考试' && !x.done && Date.parse(x.at) > now)
   return (
     <div className="sv-stack">
       <Today />
+      {linked && (error || partial || contestSync?.state === 'offline') && (
+        <p role="status" className="sv-muted">
+          竞赛来源暂无法刷新，课表沿用已保存的截止时间。
+        </p>
+      )}
+      {changes.map(({ row, contest }) => (
+        <DeadlineChange key={row.id} row={row} contest={contest} agenda={agenda} set={set} />
+      ))}
       <section className="sv-card">
         <div className="sv-row">
           <h2>课程与考试</h2>
@@ -163,7 +254,8 @@ export default function Schedule() {
           </button>
         </div>
         <p className="sv-muted">
-          按本地时间记录。学生中心打开时，课程与复习提前 15 分钟提醒，考试与作业提前一天提醒。
+          按本地时间显示。学生中心打开时，课程与复习提前 15
+          分钟提醒，考试、作业与报名截止提前一天提醒。
         </p>
         <form
           className="sv-row"
@@ -239,21 +331,49 @@ export default function Schedule() {
           <button onClick={() => toggle(!all)}>{all ? '七日课表' : '全部日程'}</button>
         </div>
         {(all ? rows : visible).map(x => (
-          <div className="sv-item" key={x.id + x.at}>
+          <div key={x.id + x.at} className="sv-item">
             <span className="sv-muted">
-              {x.at.replace('T', ' ')} · {x.minutes} 分钟
+              {agendaTime(x.at)}
+              {!x.contest && ' · ' + x.minutes + ' 分钟'}
             </span>
             <strong className={x.done ? 'line-through' : ''}>
-              {x.kind} · {x.name}
+              {x.contest ? deadlineName(x.contest.scope) : x.kind} · {x.name}
             </strong>
             {x.place}
+            {x.contest && (
+              <>
+                <a href={'#contests?item=' + encodeURIComponent(x.contest.id)}>查看赛事</a>
+                {x.contest.dismissed === 'withdrawn' && !contests.get(x.contest.id)?.deadline && (
+                  <span className="sv-muted">报名已撤回 · 已保留日程</span>
+                )}
+                {editing === x.id ? (
+                  <EditDeadline
+                    row={x}
+                    close={() => edit('')}
+                    save={at => {
+                      set(current => ({
+                        ...current,
+                        rows: current.rows.map(row => (row.id === x.id ? { ...row, at } : row)),
+                        seen: current.seen.filter(key => key !== x.id + '-0'),
+                      }))
+                      pick(agendaDay(at))
+                      edit('')
+                    }}
+                  />
+                ) : (
+                  <button type="button" onClick={() => edit(x.id)}>
+                    编辑课表时间
+                  </button>
+                )}
+              </>
+            )}
             {x.weeks === 1 && (
               <button
                 onClick={() =>
-                  set({
-                    ...agenda,
-                    rows: rows.map(r => (r.id === x.id ? { ...r, done: !r.done } : r)),
-                  })
+                  set(current => ({
+                    ...current,
+                    rows: current.rows.map(r => (r.id === x.id ? { ...r, done: !r.done } : r)),
+                  }))
                 }
               >
                 {x.done ? '撤销完成' : '完成'}
@@ -262,7 +382,11 @@ export default function Schedule() {
             <button
               onClick={() => {
                 if (confirm('删除这项日程及其所有重复安排？')) {
-                  set({ ...agenda, rows: rows.filter(r => r.id !== x.id) })
+                  set(current => ({
+                    ...current,
+                    rows: current.rows.filter(r => r.id !== x.id),
+                    seen: current.seen.filter(key => key !== x.id + '-0'),
+                  }))
                   preview([])
                 }
               }}

@@ -53,6 +53,36 @@ def test_stale_tab_identity_blocks_reads_writes_and_external_actions(client, mon
     assert client.get("desk").json()["identity"] != old
 
 
+def test_linked_deadline_stays_in_its_workspace(client, monkeypatch):
+    scope = "workspace-a"
+    monkeypatch.setattr(student, "current_workspace_id", lambda: scope)
+    del client.headers["X-Student-Identity"]
+    first = client.get("desk").json()["identity"]
+    client.headers["X-Student-Identity"] = first
+    deadline = {
+        "id": "contest-deadline:track-a",
+        "kind": "报名截止",
+        "name": "合成赛道甲",
+        "at": "2027-04-18",
+        "minutes": 0,
+        "weeks": 1,
+        "place": "",
+        "contest": {"id": "track-a", "deadline": "2027-04-18", "scope": "national"},
+    }
+    data = {"rows": [deadline], "seen": [], "alerts": False}
+    payload = {"area": "schedule", "data": data}
+    assert client.post("save", json=payload | {"revision": 0}).json() == {"revision": 1}
+
+    scope = "workspace-b"
+    assert client.post("save", json=payload | {"revision": 1}).status_code == 412
+    del client.headers["X-Student-Identity"]
+    assert client.get("desk").json()["sections"] == {}
+
+    scope = "workspace-a"
+    client.headers["X-Student-Identity"] = first
+    assert client.get("desk").json()["sections"]["schedule"]["data"] == data
+
+
 def test_team_consent(client):
     data = {"contest": "mock", "title": "水利建模", "contact": "模拟"}
     assert client.post("teams", json=data).status_code == 422
