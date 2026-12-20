@@ -85,12 +85,20 @@ class SourceUnavailable(Exception):
 
 def _exposures(db, scope):
     # Old lessons store only the primary goal. New lessons also record the topics
-    # from every visible passage. Use the same clock in preview and at drill open.
+    # from every visible passage. A goal's exposure follows the learner across
+    # courses in this workspace without exposing the source course or material.
     times = dict(db.execute(
-        "SELECT goal, MAX(exposed_at) FROM (SELECT goal,exposed_at FROM study_tasks WHERE owner=? AND course_id=? "
-        "UNION ALL SELECT goal,exposed_at FROM course_lessons WHERE owner=? AND course_id=? "
+        "SELECT goal, MAX(exposed_at) FROM (SELECT goal,exposed_at FROM study_tasks WHERE owner=? "
+        "UNION ALL SELECT goal,exposed_at FROM course_lessons WHERE owner=? "
         "UNION ALL SELECT j.value,c.exposed_at FROM course_lessons c,json_each(c.payload,'$.objectives') j "
-        "WHERE c.owner=? AND c.course_id=?) GROUP BY goal", scope * 3))
+        "WHERE c.owner=?) GROUP BY goal", (scope[0],) * 3))
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='c1_events'").fetchone():
+        for goal, at in db.execute(
+            "SELECT json_extract(d.payload,'$.goal'),MAX(e.at_ms) FROM c1_events e JOIN drills d "
+            "ON d.owner=e.owner AND d.course_id=e.course_id AND d.id=e.attempt_id "
+            "WHERE e.owner=? AND e.kind IN ('hint','explain') GROUP BY 1", (scope[0],),
+        ):
+            times[goal] = max(at, times.get(goal) or 0)
     # Cross-course explanations affect the same learner/objective, even when the
     # next transfer opens from another course. Never expose a source course ID.
     if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='team_exposures'").fetchone():
@@ -425,6 +433,11 @@ def run(store: DoubtStore, course_id: str, command: dict, *, now=None, transacti
                         action == "cancel_appeal" and not r["appealed"]
                     ):
                         raise RevisionConflict("APPEAL_STATE")
+                if action == "submit" and r["role"] == "transfer" and not r["helped"]:
+                    exposure = _exposures(db, scope).get(r["goal"])
+                    if exposure is not None and r["opened"] - DAY < exposure <= now:
+                        journal.append(r, "related_solution", "lesson-exposure/" + request,
+                                       max(r["opened"], exposure), {})
                 journal.append(r, action, request, now, data)
                 if action in {"submit", "skip"}:
                     if execution.current:

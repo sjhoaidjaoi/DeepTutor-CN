@@ -4,9 +4,84 @@ from uuid import uuid4
 
 import pytest
 
-from deeptutor.services.cn_study import bank, course_files, team, training
+from deeptutor.services.cn_study import bank, course_files, live_study, team, training
 from deeptutor.services.cn_study.store import DoubtStore, RevisionConflict
 from deeptutor.services.cn_study.student import StudentStore
+
+
+@pytest.mark.parametrize("opening,lesson_goal,reason", [
+    ("before", "stack", "too_soon"),
+    ("during", "stack", "assisted"),
+    ("during", "binary", "independent"),
+    ("after", "stack", "independent"),
+    ("isolated", "stack", "independent"),
+])
+def test_cross_course_lesson_respects_independent_attempt_window(flow, monkeypatch, opening, lesson_goal, reason):
+    teaching_store = (DoubtStore(flow.store.path.parent, "student", "v1", "other-workspace")
+                      if opening == "isolated" else flow.store)
+    other = teaching_store.course_change("", 0, "create", {"course": "程序设计", "term": "冬季"})
+    if lesson_goal == "stack":
+        note = "栈满时入栈操作无法再添加元素，保持原栈顶不变。"
+        question = "栈满时可以继续入栈吗？"
+    else:
+        note = "二分查找要求数组有序，使用左闭右开区间，每次缩小区间。"
+        question = "为什么二分查找要求数组有序？"
+    course_files.upload(teaching_store, other, 1, "编程.md", note.encode())
+    monkeypatch.setattr(training, "REVIEWED_ITEMS", {("full", bank.version("full"))})
+
+    def teach(now):
+        monkeypatch.setattr(live_study, "time_ns", lambda: now * 1_000_000)
+        view = live_study.command(teaching_store, other, dict(
+            action="ask", request_id=uuid4().hex, question=question, minutes=12,
+        ))
+        for _ in range(6):
+            if view["state"] != "running":
+                break
+            view = live_study.command(teaching_store, other, dict(
+                action="advance", id=view["id"], revision=view["revision"], request_id=uuid4().hex,
+            ))
+        assert view["state"] == "ready" and view["goal"] == lesson_goal
+
+    def call(action, now, **options):
+        cmd = dict(action=action, request_id=uuid4().hex, goal="stack", minutes=15, focus=[], exclude=[])
+        return training.run(flow.store, flow.cid, cmd | options, now=now)
+
+    intro = call("start", 0, condition="pop")["active"]
+    call("submit", 1, attempt_id=intro["id"], answer=bank.solve(intro["item"])[0])
+    now = training.DAY + 1000
+    if opening in {"before", "isolated"}:
+        teach(now - 1)
+    item = call("start", now, condition="full")["active"]
+    if opening == "during":
+        teach(now + 1)
+    call("submit", now + 2, attempt_id=item["id"], answer=bank.solve(item["item"])[0])
+    if opening == "after":
+        teach(now + 3)
+    restored = call("resume", now + 4)
+    assert restored["last"]["reason"] == reason
+    assert restored["evidence_counts"]["passed"] == (reason == "independent")
+
+
+def test_solution_shown_in_another_course_cannot_count_as_independent_recall(flow, monkeypatch):
+    other = flow.store.course_change("", 0, "create", {"course": "程序设计", "term": "冬季"})
+    monkeypatch.setattr(training, "REVIEWED_ITEMS", {("full", bank.version("full"))})
+
+    def call(course, action, now, **options):
+        cmd = dict(action=action, request_id=uuid4().hex, goal="stack", minutes=15, focus=[], exclude=[])
+        return training.run(flow.store, course, cmd | options, now=now)
+
+    for course in (flow.cid, other):
+        intro = call(course, "start", 0, condition="pop")["active"]
+        call(course, "submit", 1, attempt_id=intro["id"], answer=bank.solve(intro["item"])[0])
+
+    now = training.DAY + 1000
+    transfer = call(flow.cid, "start", now, condition="full")["active"]
+    assert transfer["eligible"]
+    explanation = call(other, "explain", now + 1, attempt_id=intro["id"])["explanation"]
+    assert explanation["solution"] == "8,EMPTY"
+    result = call(flow.cid, "submit", now + 2, attempt_id=transfer["id"], answer=bank.solve(transfer["item"])[0])
+    assert result["last"]["reason"] == "assisted"
+    assert result["evidence_counts"]["passed"] == 0
 
 
 def test_team_handoff_keeps_review_and_exam_records_in_their_own_scope(flow, tmp_path):
