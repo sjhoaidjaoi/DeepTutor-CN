@@ -32,7 +32,7 @@
 3. 续做后累计 2 秒提交。重发同一请求只保留一次答卷和一项完成记录。复用请求号提交不同答案会发生冲突。
 4. 写入合成四六级待核结果后再次读取课程。复测汇总保持原值，独立掌握证据未增加。真实 A、C 联调材料和 C 的同伴复验意见待回收。
 
-## 复验结果
+## 06-X 初版复验结果
 
 | 检查 | 结果 |
 | --- | --- |
@@ -42,8 +42,81 @@
 | 前端类型检查、06-X 网页构建 | 通过 |
 | Python 架构边界、前端接口契约检查 | 通过 |
 | Chrome 浏览器，390 像素宽度，真实本机前后端 | 验证 20 → 10 分钟对照，保存后刷新恢复，查看提示后答对仍为独立通过 0 |
-| 前端中英文词条一致性 | 仍有共同起点已有的 14 个差异，本次新增词条成对 |
+| 前端中英文词条一致性 | 初版发现 14 个共同起点已有的差异，见下方本轮复查结果 |
 
 同伴可按 [B 任务卡](B-独立复测与动态复习.md) 的离线环境执行上述回归。演示时先查看提示后答对，再缩短预算并保存，最后刷新并用「读取上次安排」确认进度与对照。
 
 题库人工回收以任务卡记录为准，已签收 0，仍待 24。两位独立审题人的专业意见待负责人回收，本次软件验证未产生人工签收。
+
+## 本轮复查发现与回归结果
+
+复查起点为 `0d8f434`，汇总复验代码为 `dbf6904`。下表按推送顺序记录六项独立修复。表中的数量为各次推送前对应回归范围的通过数。
+
+| 问题 | 修复后的表现 | 提交 | 单项回归 |
+| --- | --- | --- | --- |
+| B1 同一学习空间里，在另一门课查看同知识点的讲解或解析，仍可能记为独立通过 | 开题前的讲解影响 24 小时间隔，作答中看讲解或解析记为使用辅助。其他知识点、其他学习空间和交卷后的讲解各有对照用例 | `3b9c9d5` | 后端 130 项通过 |
+| B2 切换训练目标时，旧的锁定题或重点题可能让新计划生成失败 | 只保留适用于新目标的设置，从栈切到全部算法时仍保留有效的栈题偏好 | `1d26adb` | 前端 14 项通过，类型检查通过 |
+| B1 同一道复测变式换课后可再次记为独立通过 | 按同一学习空间的实际见题顺序判定，新开题和历史作答投影均识别重复见题 | `12cdc2f` | 后端 72 项通过 |
+| B3 提交遇到断线，刷新计时会丢失原请求编号 | 同一答卷重试沿用原编号，修改答案后生成新编号 | `8955881` | 后端 39 项、前端 20 项通过 |
+| B3 已到期作答仍阻塞协作讲解，直到用户回原课刷新 | 到期后可在原课或另一门课开始协作讲解。随后读取原复习安排时记录超时 | `ed5ca28` | 后端 103 项通过 |
+| B 复测和规划词条在 12 种语言中缺失，部分课程目标显示内部词条键 | 补齐复测和规划词条，课程目标与知识条件使用所选语言，并补齐 14 个学科词条 | `dbf6904` | 前端 97 项通过，词条一致性检查通过 |
+
+最终合并回归在 `dbf6904` 上通过后端 389 项和前端 97 项，均为 0 失败、0 跳过。06-X 网页构建、架构边界、前后端接口契约和中英文词条一致性检查均通过。
+
+## 同伴复现步骤
+
+1. 在独立副本获取 `codex/retest-review`，核对复验代码提交 `dbf6904`。依照 [06-X 安装指南](../../../TEAM-START.md) 装好依赖，从仓库根目录打开新的 PowerShell。下列配置使用独立临时数据目录和离线模型模式，24 小时边界与到期测试均使用测试时钟。
+
+   ~~~powershell
+   git fetch origin codex/retest-review
+   git switch --detach dbf6904
+   git rev-parse HEAD
+   $env:PYTHONUTF8='1'
+   $env:DEEPTUTOR_MODEL_RUNTIME_MODE='offline_test'
+   $env:CAMPUS_MODEL_STOP='1'
+   $env:DEEPTUTOR_MODEL_LIVE_TEST_AUTHORIZED='0'
+   $env:DEEPTUTOR_HOME=(New-Item -ItemType Directory -Force ('.pytest_tmp/team-b-peer-' + [guid]::NewGuid())).FullName
+   $env:TEMP=$env:DEEPTUTOR_HOME
+   $env:TMP=$env:DEEPTUTOR_HOME
+   $py = '.\.venv\Scripts\python.exe'
+   ~~~
+
+2. 逐项运行后端用例，核对不同课程、工作空间与到期前后的结果。
+
+   ~~~powershell
+   & $py -m pytest tests/cn_study/test_retest_review_handoff.py -k 'cross_course_lesson or solution_shown' -q
+   & $py -m pytest tests/cn_study/test_retest_review_handoff.py -k 'variant_already_seen' -q
+   & $py -m pytest tests/cn_study/test_retest_review_handoff.py -k 'expired_attempt' -q
+   ~~~
+
+   第一条预期 6 项通过。开题前看同知识点讲解应显示间隔不足，作答中看讲解或解析应计为使用辅助。第二条预期 3 项通过。同一变式跨课重遇时，首次有效证据仍可查询，后一次没有新增独立通过。不同学习空间各自计算。第三条预期 3 项通过。到期前 1 毫秒协作仍受限，达到到期点后可讲解，回原课恢复时原题显示超时。
+
+3. 逐项运行前端用例，核对目标切换、断线重试和翻译。
+
+   ~~~powershell
+   Push-Location web
+   npm.cmd run test:unit -- tests/c2-execution.spec.tsx -t 'switches from|clears a handoff focus' --maxWorkers=2
+   npm.cmd run test:unit -- tests/c2-execution.spec.tsx -t 'after refreshing the same timed attempt' --maxWorkers=2
+   npm.cmd run test:unit -- tests/course-locales.spec.ts tests/c1-evidence.spec.tsx --maxWorkers=2
+   npm.cmd run i18n:parity
+   Pop-Location
+   ~~~
+
+   第一条预期 3 项通过。先在微积分锁定复合函数求导，再切到「数据结构与算法（全部）」，新请求应清掉这项锁定。从栈切到全部算法仍保留有效锁定。第二条预期 2 项通过。模拟提交断线，读取上次安排后重试，原答案沿用原请求编号，修改答案后使用新编号。第三条预期 26 项通过，含各语言插值占位符和英文微积分目标与条件名称。最后一条预期显示 `OK`。
+
+4. 运行合并回归。同伴在 [贡献与复验记录](个人贡献与交叉验收.md) 登记实际提交号、Python 与 Node.js 版本、通过、失败和跳过数，以及差异或失败复现步骤。
+
+   ~~~powershell
+   & $py -m pytest tests/cn_study -q
+   Push-Location web
+   npm.cmd run test:unit -- tests/c1-evidence tests/c2-comparison tests/c2-execution tests/practice tests/course- tests/study-chat tests/live-lesson tests/review-home --maxWorkers=4
+   Pop-Location
+   ~~~
+
+## 真实联调与人工签收仍待回收
+
+| 待办 | 缺少的材料 | 验收证据 |
+| --- | --- | --- |
+| A → B 课程建议接入，由 B 复验 A | A 的实际提交号和从其页面生成的一份脱敏双课建议，含两门课的标识、各自知识目标、来源标识和分钟分配 | 从 A 的建议进入 B，完成一项后把 20 分钟缩到 10 分钟。保存调整前后任务、分钟数和去留原因，确认已完成项保留、来源与目标没有串课，并记录复验人和结果 |
+| C → B 考试结果隔离，由 C 独立复验 B | C 的实际提交号、三种脱敏或自编样例所生成的软件结果，分别为可判、答案待核、主观自评，以及 C 的复验记录 | 按实际流程逐一提交并刷新，对比提交前后的 C1 支持记录和独立通过数，确认三种考试结果均未写入独立掌握证据。记录用例、实际结果、差异与 C 的反馈 |
+| 24 个题位的专业盲审 | 按现有记录已签收 **0/24**。负责人尚需确认两名具备资格且未参与命题的真人审题人，发放对应题位与题版的盲审材料，回收两份独立意见 | 按题位和题版登记两份判断、实收日期、分歧及处理结论，未收到的保持待核。软件回归与 C 的同伴复验各自登记，签收原件与封存题留在小组约定的受控位置 |
