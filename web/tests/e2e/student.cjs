@@ -124,6 +124,32 @@ async function main() {
         2
       )
       await shot('schedule')
+      if (chat) {
+        const api = new URL('/api/question-notebook/practice/cn/v1/student', url).href
+        const desk = await (await page.request.get(api + '/desk')).json()
+        const { revision, data } = desk.sections.schedule
+        const deadline = {
+          id: 'campus-deadline', name: '校园算法赛', kind: '报名截止', at: date,
+          weeks: 1, minutes: 1, place: '', contest: { id: 'campus', deadline: date, scope: 'campus' },
+        }
+        const saved = await page.request.post(api + '/save', {
+          headers: { 'X-Student-Identity': desk.identity },
+          data: { area: 'schedule', revision, data: { ...data, rows: [...data.rows, deadline] } },
+        })
+        assert.equal(saved.status(), 200)
+        await page.goto(process.argv[2])
+        await page.getByText('今天想学点什么？').first().waitFor()
+        const jump = page.getByRole('navigation', { name: '继续学习' }).getByRole('link', { name: /校园算法赛/ })
+        await jump.waitFor()
+        assert.ok((await jump.innerText()).includes(date + '（仅日期）'))
+        await shot('next-deadline')
+        await jump.click()
+        const start = page.getByLabel('课表起始日')
+        await start.waitFor()
+        assert.equal(await start.inputValue(), date)
+        await page.locator('.sv-item').getByText(/校园算法赛/).first().waitFor()
+        console.log('CHECK course homepage to date-only registration deadline in timetable')
+      }
     })
     await run('growth', async () => {
       await go('growth')

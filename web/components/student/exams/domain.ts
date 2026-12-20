@@ -193,7 +193,19 @@ export type Summary = {
   seconds: number
 }
 export type Stats = { attempts: number; misses: number; wrong: boolean }
+export type Revision = {
+  id: string
+  title: string
+  kind: '写作' | '翻译'
+  stem: string
+  original: string
+  draft: string
+  at: number
+  done: boolean
+}
+
 export type Bank = {
+  revisions?: Revision[]
   archived?: Question[]
   privateQuestions: Question[]
   favorites: string[]

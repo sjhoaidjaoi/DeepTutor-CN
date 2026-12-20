@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   BookOpenCheck,
   ChevronRight,
@@ -14,6 +14,7 @@ import {
 import { Assistant, download, useFeed, useSection } from '../shared'
 import { bank } from './bank'
 import { Gallery } from './Gallery'
+import { RevisionBook } from './RevisionBook'
 import { cetLevels } from './catalog'
 import './cet.css'
 import {
@@ -53,7 +54,18 @@ function distinct<T>(values: T[]) {
 const groups = { 大学英语: cetLevels }
 const allSubjects = Object.values(groups).flat()
 
+function opensBook() {
+  return typeof window !== 'undefined' && location.hash.startsWith('#exams?') &&
+    new URLSearchParams(location.hash.split('?')[1]).get('tab') === 'revise'
+}
+
 export default function ExamCenter() {
+  const [book, openBook] = useState(opensBook)
+  useEffect(() => {
+    const follow = () => openBook(opensBook())
+    window.addEventListener('hashchange', follow)
+    return () => window.removeEventListener('hashchange', follow)
+  }, [])
   const [data, set] = useSection<Bank>('exams', initial)
   const feed = useFeed<Question>('exams')
   const [classic, legacy] = useState(() => Boolean(data.run && !data.run.folio))
@@ -212,6 +224,20 @@ export default function ExamCenter() {
     set(prev => ({ ...prev, run }))
     show('practice')
   }
+  if (book)
+    return (
+      <div className="ex-wrap cet-gallery">
+        <div className="sv-row ex-between">
+          <h2>我的订正本</h2>
+          <a href="#exams">{data.run ? '返回当前试卷' : '返回四六级真题'}</a>
+        </div>
+        {data.revisions?.length ? (
+          <RevisionBook bank={data} setBank={set} expanded />
+        ) : (
+          <p>暂无订正记录，交卷后可以从写作或翻译题开始订正。</p>
+        )}
+      </div>
+    )
   if (!classic || data.run?.folio)
     return (
       <Gallery

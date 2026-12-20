@@ -37,6 +37,10 @@ def create_router(gate):
             "used": db.count(), "daily": cfg["daily"], "tier": cfg["tier"],
             "tasks": list(cfg["models"]), "enabled": cfg["enabled"]}}
 
+    @router.get("/next")
+    def next_steps(db=store):
+        return db.next_steps()
+
     @router.post("/save")
     async def save(request: Request, db=store):
         data = bytearray()

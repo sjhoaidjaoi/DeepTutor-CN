@@ -19,6 +19,7 @@ import {
 import type { Doubt } from '@/lib/cn-study-api'
 import { CourseTraining, type TrainingActions } from './CourseTraining'
 import { useCourseDraft } from './courseBridge'
+import { StudyNext } from './StudyNext'
 import { CourseTeam } from './CourseTeam'
 import { LiveLesson } from './LiveLesson'
 
@@ -336,6 +337,7 @@ function CatalogPanel({ extras, workspace, doubts, refresh, selection, select }:
       {!current.archived && (
         <LiveLesson
           key={'lesson/' + workspace + '/' + current.id}
+          progress={progress}
           workspace={workspace}
           course={current}
           active={!!(latest?.active || timed)}
@@ -442,7 +444,18 @@ function CatalogPanel({ extras, workspace, doubts, refresh, selection, select }:
         tools={{
           ...extras,
           manage,
-          progress: progressView || '请选择一门课程',
+          progress: (
+            <>
+              {progressView || '请选择一门课程'}
+              {process.env.NEXT_PUBLIC_CN_CHAT_HOME === '1' && (
+                <StudyNext
+                  workspace={workspace}
+                  progress={current && !current.archived ? progress : undefined}
+                  training={blocked ? undefined : () => setPanel('training')}
+                />
+              )}
+            </>
+          ),
           materials: materials || '请先新建课程',
           training: exercises,
         }}
@@ -479,6 +492,9 @@ function CatalogPanel({ extras, workspace, doubts, refresh, selection, select }:
                       课程管理
                     </button>
                   )
+                )}
+                {process.env.NEXT_PUBLIC_CN_CHAT_HOME === '1' && (catalog || error) && (
+                  <StudyNext workspace={workspace} />
                 )}
               </Welcome>
             </div>

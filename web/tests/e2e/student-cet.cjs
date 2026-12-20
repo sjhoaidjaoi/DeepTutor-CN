@@ -42,11 +42,25 @@ module.exports = async function cet(page, shot) {
   assert.equal(await button(answer).getAttribute('aria-pressed'), 'true')
   assert.equal(await button('标记第 1 题').getAttribute('aria-pressed'), 'true')
   assert.equal(await root.locator('.ex-analysis').count(), 0)
+  const chat = new URL(page.url()).port === '19040'
+  const firstDraft = 'as digital resources grow grow, students must check if information is reliable'
+  const secondDraft = 'As digital resources grow, university students need to judge whether information is reliable.'
+  const writing = root.locator('textarea[aria-label$="题作答"]').first()
+  if (chat) await writing.fill(firstDraft)
   await click('提交试卷')
   await click('确认交卷')
   await root.getByText('客观题答对 1 / 6', { exact: true }).waitFor()
   assert.equal(await root.locator('.ex-analysis').count(), 8)
-  if (new URL(page.url()).port === '19040') {
+  if (chat) {
+    await click('开始订正')
+    await root.getByLabel('订正稿').fill(secondDraft)
+    await click('AI 批改预览')
+    const prompt = await root.getByLabel('发送内容预览').inputValue()
+    assert.ok(prompt.includes(secondDraft) && !prompt.includes(firstDraft))
+    assert.equal(await button('确认发送 · 1 次').isDisabled(), true)
+    assert.equal(await writing.inputValue(), firstDraft)
+    await click('收起批改')
+    await synced()
     await click('重练本卷客观错题（5）')
     assert.equal(await root.getByRole('group', { name: '第 1 题选项' }).count(), 0)
     for (const [i, letter] of ['C', 'B', 'B', 'C', 'A'].entries()) {
@@ -64,5 +78,40 @@ module.exports = async function cet(page, shot) {
   await click('完成回顾')
   await synced()
   await root.getByRole('heading', { name: '四六级真题' }).waitFor()
+  if (chat) {
+    await page.goto(new URL('/', page.url()).href, { waitUntil: 'domcontentloaded' })
+    await page.getByText('今天想学点什么？').first().waitFor()
+    const next = page.getByRole('navigation', { name: '继续学习' })
+    const link = next.getByRole('link', { name: /1 篇待订正/ })
+    await link.waitFor()
+    await shot('study-next')
+    await page.getByRole('button', { name: '学习进度', exact: true }).click()
+    await page.getByRole('dialog').getByRole('link', { name: /1 篇待订正/ }).waitFor()
+    await page.getByRole('button', { name: '关闭面板' }).click()
+    await link.click()
+    await root.getByRole('heading', { name: '我的订正本' }).waitFor()
+    assert.equal(await root.getByLabel('订正稿').inputValue(), secondDraft)
+    await root.getByText('查看原题与初稿').click()
+    assert.equal(await root.locator('blockquote').innerText(), firstDraft)
+    await shot('revision')
+    const size = page.viewportSize()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await root.getByLabel('订正稿').scrollIntoViewIfNeeded()
+    assert.ok(await root.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+    const stacked = await root.getByLabel('订正稿').evaluate(el =>
+      el.getBoundingClientRect().top >= el.previousElementSibling.getBoundingClientRect().bottom
+    )
+    assert.ok(stacked, 'draft label stays above the editor on narrow screens')
+    await shot('revision-mobile')
+    await page.setViewportSize(size)
+    await click('完成订正')
+    await synced()
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await button('继续修改').waitFor()
+    assert.equal(await root.getByLabel('订正稿').isEditable(), false)
+    await root.getByText('返回四六级真题').click()
+    await root.getByRole('heading', { name: '四六级真题' }).waitFor()
+    console.log('CHECK CET revision, disabled AI, homepage shortcut and reloaded completion')
+  }
   console.log('CHECK CET gallery, continuous paper, save, restore, mark and scoring')
 }

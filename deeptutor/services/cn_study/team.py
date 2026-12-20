@@ -43,6 +43,9 @@ def roles(question, code):
         chosen.append("teacher")
     if re.search(r"练习|出题|自测|出一道题", question):
         chosen.append("practice")
+    if ("teacher" not in chosen and
+            re.search(r"Dijkstra|迪杰斯特拉|原子更新|超额选课", question, re.I)):
+        chosen.append("teacher")
     return chosen or ["teacher"]
 
 
@@ -356,6 +359,10 @@ def specialize(role, question, code, sources):
                         steps=[f"作答后展开教材依据 {i} 核对。仅供自测，不计入独立复测。"])
         return dict(text="材料不足以生成填空题，请补充定义或例子。", status="missing", steps=[])
     from .precision import inference
+    from .worked_cases import explain
+    worked = explain(question, sources)
+    if worked is not None:
+        return worked
     proof=inference(question,sources,condition_pair)
     if proof is not None:
         return proof
@@ -391,11 +398,22 @@ def _conflicts(sources):
 
 
 def _verify(branches, question, sources):
+    from .worked_cases import explain
     conflict = _conflicts(sources)
+    worked = explain(question, sources) if sources and not conflict and any(
+        branch["role"] == "teacher" for branch in branches
+    ) else None
     for branch in branches:
         if conflict and branch["role"] != "code":
             refs = [str(sources.index(s)+1) for s in conflict]
-            branch.update(status="missing", text=f"材料 {refs[0]} 和 {refs[1]} 的说法冲突，已暂停结论。请核对前提并选择合适的教材。",steps=[])
+            branch.update(status="missing", verified=False, text=f"材料 {refs[0]} 和 {refs[1]} 的说法冲突，已暂停结论。请核对前提并选择合适的教材。",steps=[])
+        elif branch["role"] == "teacher" and worked is not None:
+            repaired = any(branch.get(field) != worked[field] for field in ("text", "steps"))
+            for field in ("answer", "evidence", "verified"):
+                branch.pop(field, None)
+            branch.update(worked)
+            if repaired and worked["status"] == "done":
+                branch["status"] = "recovered"
         elif branch["role"] == "teacher" and "evidence" in branch:
             from .precision import inference
             verified=inference(question,sources,condition_pair)

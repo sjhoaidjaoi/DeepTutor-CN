@@ -616,3 +616,41 @@
 .sv .cet-audio button:disabled {
   opacity: 0.45;
 }
+
+.sv .cet-revision, .sv .cet-book, .sv .cet-checks {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.sv .cet-revision { margin-block: 12px; }
+.sv .ex-wrap .cet-revision > label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+.sv .cet-book > * + * { margin-top: 0; }
+.sv .cet-book details > p { margin-top: 10px; white-space: pre-wrap; }
+.sv .cet-revision textarea, .sv .ex-wrap .cet-book select {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+.sv .cet-revision textarea { margin-top: 6px; line-height: 1.7; }
+.sv .cet-checks {
+  padding: 14px;
+  background: var(--cet-wash);
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.sv .cet-checks > div { border-left: 2px solid #d9953a; padding-left: 10px; }
+.sv .cet-checks > div p, .sv .cet-book summary { color: var(--sv-faint); }
+.sv .cet-book summary { cursor: pointer; }
+.sv .cet-book blockquote {
+  white-space: pre-wrap;
+  padding: 10px;
+  margin-top: 6px;
+  border-left: 2px solid var(--sv-faint);
+}
+.sv .cet-book > button { justify-self: start; }

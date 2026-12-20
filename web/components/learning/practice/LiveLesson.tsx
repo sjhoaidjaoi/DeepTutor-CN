@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { BookOpen, Check, FileUp, LoaderCircle } from 'lucide-react'
-import { study, streamLesson, uploadLesson, type Course, type Citation } from '@/lib/course-library'
+import { study, streamLesson, uploadLesson, type Course, type Citation, type CourseProgress } from '@/lib/course-library'
 
 import {
   ChatPane,
@@ -16,6 +16,7 @@ import {
 } from './StudyChat'
 import { Plus, SlidersHorizontal, BookOpenCheck, ArrowUpRight } from 'lucide-react'
 import { useCourseDraft } from './courseBridge'
+import { StudyNext } from './StudyNext'
 
 const copy = {
   recheck: (n: number) => `有 ${n} 个已订正的知识点，建议稍后无提示复练。`,
@@ -182,6 +183,7 @@ type Task = {
 }
 type Props = {
   team?: ReactNode
+  progress?: CourseProgress
   onBlock?: (value: boolean) => void
   workspace: string
   course: Course
@@ -201,6 +203,7 @@ function message(e: unknown) {
 export function LiveLesson({
   onBlock,
   team,
+  progress,
   workspace,
   course,
   active,
@@ -1126,6 +1129,9 @@ export function LiveLesson({
               >
                 {displayName(links[0].filename)} · 已关联 {links.length} 处教材
               </button>
+            )}
+            {process.env.NEXT_PUBLIC_CN_CHAT_HOME === '1' && (
+              <StudyNext workspace={workspace} progress={progress} training={busy ? undefined : () => chat.show('training')} />
             )}
           </Welcome>
         )}

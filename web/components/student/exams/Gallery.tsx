@@ -48,6 +48,7 @@ import { PrivateImport } from './import'
 import PublicSheet, { type Draft } from './PublicSheet'
 import { OpenExam } from './OpenExam'
 import { Sheet } from './Sheet'
+import { RevisionBook } from './RevisionBook'
 
 const covers = [
   [Leaf, '#a5dfd7', '#37968e'],
@@ -351,6 +352,7 @@ export function Gallery({
     return (
       <Sheet
         run={data.run}
+        revisions={data.revisions}
         favorites={data.favorites}
         setBank={setBank}
         star={star}
@@ -407,6 +409,7 @@ export function Gallery({
           错题整理{wrong > 0 && <span>{wrong}</span>}
         </button>
       </div>
+      <RevisionBook bank={data} setBank={setBank} />
       {message && <div role="status">{message}</div>}
       {tool === 'import' && (
         <PrivateImport

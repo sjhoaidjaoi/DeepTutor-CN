@@ -232,6 +232,30 @@ async function main() {
       )
       assert.match(await page.getByRole('dialog').innerText(), /算法\.md/)
       console.log('PASS course evidence, cancel and explicit transfer', minutes)
+
+      await page.setViewportSize({ width: 1366, height: 900 })
+      await fresh()
+      const file = page.waitForEvent('filechooser')
+      await click('上传课程资料')
+      await (await file).setFiles({
+        name: '路径课堂案例.md',
+        mimeType: 'text/markdown',
+        buffer: Buffer.from('Dijkstra 适用于非负权有向图，每次确定当前距离最小的未确定节点并松弛出边，当目标节点被确定时可以停止。'),
+      })
+      await text('已解析').waitFor()
+      await click('协作学习')
+      await input('学习目标').fill('有向图 S→A=2、S→B=5、A→B=1、A→T=7、B→T=2。用 Dijkstra 从 S 到 T 求最短路，说明何时停止。')
+      await click('生成学习方案')
+      const pathResult = text(/S → A → B → T，距离为 5/)
+      await pathResult.waitFor()
+      await text(/确定 A .*T=9/).waitFor()
+      await text(/确定 B .*T=5/).waitFor()
+      await pathResult.scrollIntoViewIfNeeded()
+      await shot('graph-proof')
+      await input('学习目标').fill('有向图 S→A=1、A→T=-1。用 Dijkstra 从 S 到 T 求最短路。')
+      await click('生成学习方案')
+      await text('存在负权边').waitFor()
+      console.log('PASS worked graph with independent distance check and negative-edge refusal')
     }
     assert.deepEqual(errors, [])
   } catch (err) {

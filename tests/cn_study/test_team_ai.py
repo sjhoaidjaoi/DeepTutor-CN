@@ -86,16 +86,26 @@ def test_wrong_consensus_uses_local_fact_and_no_false_mastery(flow, model):
             assert not db.execute("SELECT 1 FROM " + table).fetchone()
 
 
-def test_native_binding_idempotent_and_scoped(flow, model):
+def test_native_binding_idempotent_and_scoped(flow, model, monkeypatch):
+    # A valid receipt may contain the same digits as the rejected answer.
+    from uuid import UUID
+    receipts = iter([UUID("99900000-0000-4000-8000-000000000001"),
+                     UUID("99900000-0000-4000-8000-000000000002")])
+    monkeypatch.setattr(team_memory, "uuid4", lambda: next(receipts))
     result = run(flow)
     key = result["receipt"] + ".solve"
     save = team_memory.complete
     assert not save(flow.store, key, "chat", "结果为20")
     assert not save(flow.store, "a"*32 + ".solve", "deep_solve", "结果为20")
     assert save(flow.store, key, "deep_solve", "结果为20")
+    original = team_memory.history(flow.store, flow.cid)
     assert not save(flow.store, key, "deep_solve", "结果为999")
     row = team_memory.history(flow.store, flow.cid)[0]
-    assert "20" in row["native"]["solve"] and "999" not in str(row)
+    assert [row] == original
+    assert row["receipt"] == result["receipt"]
+    assert row["native"] == {"solve": "数值与本地复算一致 20"}
+    assert row["summary"]["solve"] == "复算结果 20"
+    assert "结果为999" not in str(row)
     assert run(flow)["memory"][0]["sessions"] == 1
 
 
@@ -148,7 +158,12 @@ def test_unverified_native_return_adds_revisit_not_a_grade(flow, model):
     after = run(flow)
     assert after["memory"][0]["revisit"] == "链式法则"
     assert after["memory"][0]["weak"] == []
-    assert "999" not in str(team_memory.history(flow.store, flow.cid))
+    history = team_memory.history(flow.store, flow.cid)
+    returned = next(row for row in history if row["receipt"] == result["receipt"])
+    assert returned["native"] == {"solve": "已返回，待核对"}
+    assert "结果为999" not in str(history)
+    for row in history:
+        assert "999" not in str((row["summary"], row["native"], row["title"]))
     with flow.store.write() as db:
         db.execute("UPDATE courses SET revision=revision+1")
     assert not team_memory.history(flow.store, flow.cid)

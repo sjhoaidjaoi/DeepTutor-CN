@@ -111,27 +111,47 @@ _GRAPH = re.compile(r"Dijkstra|迪杰斯特拉|最短路", re.I)
 _TRANSACTION = re.compile(r"原子更新|并发(?:事务|更新)|事务.{0,18}(?:读|写|扣减)|超额选课")
 
 
-def _guided_reading(question, rows):
+def guided_reading(question, rows):
     if _GRAPH.search(question):
         topic = "最短路"
         patterns = (r"(?i:Dijkstra)|迪杰斯特拉", r"非负(?:边)?权|权重非负|正权|权重均为正",
                     r"(?:距离|代价)最小|最小(?:的)?(?:距离|代价)", r"松弛|更新距离",
                     r"(?:目标|终点).{0,10}(?:确定|出队|取出).{0,10}(?:结束|停止|终止)")
+        contrary = re.compile(
+            r"(?:Dijkstra|迪杰斯特拉).{0,18}(?:不适用于非负权|(?<!不)(?:允许负权边|适用于负权图)|"
+            r"(?:第一次|首次)发现目标(?:节点)?(?:就|即)?(?:可以|可|能)?(?:停止|结束))", re.I
+        )
         action = "逐轮记录确定的节点和松弛后的距离，对照教材说明何时能停止"
         missing = "核对边权限制、选点和松弛规则，补充到达目标的停止条件"
     elif _TRANSACTION.search(question):
         topic = "并发更新"
         patterns = (_TRANSACTION, r"并发|事务", r"原子更新|条件更新",
                     r"大于(?:零|0)|> *0|余量充足", r"(?:影响|更新).{0,5}行数.{0,5}(?:一|1)")
+        contrary = re.compile(
+            r"(?:选课|扣减|原子更新).{0,20}(?:影响|更新)(?:行数)?\s*(?:为|是|=)?\s*(?:0|零)"
+            r"(?:行)?\s*(?:也|仍)?(?:算|表示|代表|说明|即为)成功"
+        )
         action = "画出两个事务的读写顺序，再写带余量条件的更新，对照受影响行数判断成功与否"
         missing = "补充并发读写、更新条件和成功判据，再推演两次操作"
     else:
         return None
+    # Check all matching passages before accepting the first complete explanation.
+    supported = disputed = None
     for n, quote in rows:
-        if _UNSAFE.search(quote) or re.search(r"不能停止|不能结束|不代表成功|不能判断成功", quote):
+        if contrary.search(quote):
+            disputed = n
             continue
-        if all(re.search(pattern, quote) for pattern in patterns):
-            return Advice(topic, action, (n,))
+        if _UNSAFE.search(quote) or re.search(
+            r"不能停止|不能结束|不代表成功|不能判断成功|不适用于非负权|不应松弛|禁止松弛|不能松弛|不应更新", quote
+        ):
+            continue
+        if supported is None and all(re.search(pattern, quote) for pattern in patterns):
+            supported = n
+    if disputed is not None:
+        where = f"材料 {supported} 和 {disputed}" if supported else f"材料 {disputed} 与该方法的条件"
+        return Advice(topic, f"{where}存在矛盾，请先核对原文", gap="教材说法冲突")
+    if supported is not None:
+        return Advice(topic, action, (supported,))
     return Advice(topic, missing, gap="未找到能核实上述步骤的本课依据")
 
 
@@ -149,7 +169,7 @@ def advise(question, indexed, focus, conflict):
             return _binary([(n, q) for n, q in rows if _BINARY.search(q)])
         if _STACK.search(question) and _STACK.search(quote):
             return _stack([(n, q) for n, q in rows if _STACK.search(q)])
-    guided = _guided_reading(question, rows)
+    guided = guided_reading(question, rows)
     if guided:
         return guided
     if focus:
