@@ -46,6 +46,21 @@ module.exports = async function cet(page, shot) {
   await click('确认交卷')
   await root.getByText('客观题答对 1 / 6', { exact: true }).waitFor()
   assert.equal(await root.locator('.ex-analysis').count(), 8)
+  if (new URL(page.url()).port === '19040') {
+    await click('重练本卷客观错题（5）')
+    assert.equal(await root.getByRole('group', { name: '第 1 题选项' }).count(), 0)
+    for (const [i, letter] of ['C', 'B', 'B', 'C', 'A'].entries()) {
+      const group = root.getByRole('group', { name: '第 ' + (i + 2) + ' 题选项' })
+      await group.getByRole('button', { name: new RegExp('^' + letter + ' ') }).click()
+    }
+    await click('提交试卷')
+    await click('确认交卷')
+    await root.getByText('客观题答对 5 / 5', { exact: true }).waitFor()
+    assert.equal(await root.getByText(/重练本卷客观错题/).count(), 0)
+    await synced()
+    await shot('cet-retry')
+    console.log('CHECK CET retry preserves original numbers 2–6 and scores 5/5')
+  }
   await click('完成回顾')
   await synced()
   await root.getByRole('heading', { name: '四六级真题' }).waitFor()

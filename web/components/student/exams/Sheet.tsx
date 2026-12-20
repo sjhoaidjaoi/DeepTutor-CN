@@ -61,8 +61,7 @@ export function Sheet({ run: r, setBank, star, back, favorites }: Props) {
       target?.scrollIntoView?.({ block: 'start' })
     })
   }
-  function retry() {
-    const now = Date.now()
+  function retry(now: number) {
     const questions = mistakes.map(i => r.questions[i])
     const title = r.originalNumbers ? r.title : r.title + ' · 错题重练'
     const next = newRun(questions, title, now)
@@ -240,7 +239,7 @@ export function Sheet({ run: r, setBank, star, back, favorites }: Props) {
                     {number(i)}
                   </button>
                 ))}
-                <button className="sv-primary" onClick={retry}>
+                <button className="sv-primary" onClick={() => retry(Date.now())}>
                   重练本卷客观错题（{mistakes.length}）
                 </button>
                 <small>

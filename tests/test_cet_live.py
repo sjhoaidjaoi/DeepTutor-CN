@@ -188,3 +188,21 @@ def test_cached_disputes_retain_static_and_live_evidence():
         assert result["graded"] == 0 and not row["answer"]
         for marker in ("4-2024-12-2", "第8题", "cet_disputes.json", "公开自测交叉比对", "待复核"):
             assert marker in row["explanation"]
+
+
+def test_new_download_cannot_reenable_a_disputed_answer(tmp_path, monkeypatch):
+    key = live.edition(PAPER)
+    first = live._assemble(PAPER, [dict(Q, answer="", conflict_source="原卷与配套答案汇总")])
+    fresh = live._assemble(PAPER, [Q, dict(Q, position=2)])
+    results = iter([first, fresh])
+    monkeypatch.setattr(live, "_extract", lambda *_: next(results))
+    assert live.practice(tmp_path, key)["graded"] == 0
+    cache = tmp_path / "cet-practice" / (key + ".json")
+    old = time.time() - 21610
+    os.utime(cache, (old, old))
+    for _ in range(2):
+        result = live.practice(tmp_path, key)
+        assert result["graded"] == 1
+        assert result["conflicts"] == [1]
+        assert [q["answer"] for q in result["questions"]] == ["", "B"]
+        assert "原卷与配套答案汇总" in result["questions"][0]["explanation"]

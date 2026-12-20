@@ -152,3 +152,51 @@ def test_long_document_keeps_evidence_on_the_correct_page():
     found = team._rank([dict(id="one", course="算法", rows=rows)], "二分查找的有序条件和区间")
     assert found[0]["ref"] == "101" and found[0]["page"] == 101
     assert found[0]["quote"] == BINARY
+
+
+def test_plan_alias_is_counted_as_exposure_in_other_courses(flow):
+    from deeptutor.services.cn_study import training
+    flow.upload("折半查找依赖有序序列，比较中点后缩小区间。")
+    other = flow.store.course_change("", 0, "create", dict(course="算法基础", term="秋"))
+    data = team.run(flow.store, flow.cid, "折半查找如何缩小区间？", [], 10, "")
+    assert data["plan"][0]["goal"] == "binary"
+    with flow.store.read() as db:
+        assert training._exposures(db, (flow.store.owner, other)).get("binary")
+    assert data["memory"][0]["retest_after"] is not None
+
+
+def test_do_not_read_an_unrelated_algorithm_as_the_requested_topic():
+    row = schedule("二分查找依赖有序序列。", question="Dijkstra 怎样确定最短路径？")
+    assert not row["goal"] and not row["evidence"]
+
+
+@pytest.mark.parametrize("index, full, incomplete", [
+    (0, "选课事务并发时先读后写可能导致超额选课，使用原子更新在剩余名额大于零时扣减，以受影响行数为一判断成功。",
+        "选课表记录学生的选课时间和剩余名额。"),
+    (1, "Dijkstra 适用于非负权有向图，每次确定当前距离最小的未确定节点并松弛出边，当目标节点被确定时可以停止。",
+        "Dijkstra 用于求有向图中的最短路径。"),
+])
+def test_teammate_questions_remain_grounded(flow, index, full, incomplete):
+    # Freeze D's two original prompts so edits to the handoff notes cannot change the cases.
+    question = (
+        "一张选课表的剩余名额为 1。两名学生各自在事务中先读取名额，再扣减并写入选课记录。"
+        "请画出一种超额选课的执行顺序，并给出一条原子更新语句和应用判断是否选课成功的条件。",
+        "在一个权重均为正的有向图中，已知 `S→A=2`、`S→B=5`、`A→B=1`、`A→T=7`、`B→T=2`。"
+        "请按 Dijkstra 算法逐步列出确定节点的顺序和当前距离，说明何时可以停止搜索到 `T` 的最短路。",
+    )[index]
+    flow.upload(full)
+    other = flow.store.course_change("", 0, "create", dict(course="导读", term="秋"))
+    course_files.upload(flow.store, other, 1, "讲义.md", incomplete.encode())
+    result = team.run(flow.store, flow.cid, question, [other], 20, "")
+    plans = {row["course_id"]: row for row in result["plan"]}
+    a, b = plans[flow.cid], plans[other]
+    assert not b["goal"] and b["gap"] and not b["evidence"]
+    assert not a["goal"] and a["evidence"] and not a["gap"]
+    assert ("受影响行数" if index == 0 else "松弛") in a["title"]
+    assert result["sources"][a["evidence"][0] - 1]["quote"] == full
+
+
+def test_graph_guidance_cannot_use_negated_stopping_rule():
+    row = schedule("Dijkstra 面向非负权图，选择距离最小节点做松弛，但目标节点确定后不能停止。",
+                   question="Dijkstra 怎样求最短距离？")
+    assert not row["goal"] and not row["evidence"] and row["gap"]

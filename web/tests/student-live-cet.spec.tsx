@@ -1,5 +1,5 @@
 import { it, expect, vi } from 'vitest'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { render, fireEvent, screen } from '@testing-library/react'
 import { Sheet, feedback } from '@/components/student/exams/Sheet'
 import {
@@ -142,7 +142,9 @@ it.each(['英语四级', '英语六级'])(
           },
         },
       })
-      snapshot = state
+      useEffect(() => {
+        snapshot = state
+      }, [state])
       if (!state.run)
         return <button onClick={() => setBank(openEdition(state, item, 2))}>恢复</button>
       return (
@@ -257,8 +259,10 @@ it('keeps original sample numbers across repeated retries and draft recovery', (
   )
   let current = finished
   function Exercise() {
-    const [state, setBank] = useState(current)
-    current = state
+    const [state, setBank] = useState(finished)
+    useEffect(() => {
+      current = state
+    }, [state])
     return (
       <Sheet run={state.run!} setBank={setBank} back={() => {}} star={() => {}} favorites={[]} />
     )
@@ -274,4 +278,38 @@ it('keeps original sample numbers across repeated retries and draft recovery', (
   fireEvent.click(screen.getByText('重练本卷客观错题（1）'))
   expect(screen.getByText('第 3 题')).toBeTruthy()
   expect(current.run?.title).toBe('综合练习 · 错题重练')
+})
+
+it('retires an obsolete mistake after correction through the other transcription', () => {
+  const old = { ...q, id: 'cet-4-2025-12-1-b-26' }
+  const fresh = { ...q, id: 'cet-4-2025-12-1-p-26' }
+  const other = { ...q, id: 'cet-4-2025-12-2-b-26' }
+  const state = finish(
+    {
+      ...initial,
+      archived: [old, other],
+      records: { [old.id]: { attempts: 1, misses: 1, wrong: true } },
+      run: { ...run, questions: [fresh], answers: ['B'] },
+    },
+    10
+  )
+  expect(state.archived).toEqual([other])
+  expect(state.records[fresh.id].wrong).toBe(false)
+  expect(state.records[old.id].attempts).toBe(1)
+})
+
+it('keeps a favorite linked to the active transcription after a source switch', () => {
+  const saved = { ...q, id: 'cet-4-2025-12-1-b-26' }
+  const latest = { ...q, id: 'cet-4-2025-12-1-p-26' }
+  const state = finish(
+    {
+      ...initial,
+      favorites: [saved.id, 'other'],
+      archived: [saved],
+      run: { ...run, questions: [latest], answers: ['B'] },
+    },
+    10
+  )
+  expect(state.favorites.sort()).toEqual([latest.id, 'other'])
+  expect(state.archived).toEqual([latest])
 })

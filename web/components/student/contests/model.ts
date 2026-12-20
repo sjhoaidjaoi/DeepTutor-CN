@@ -207,7 +207,7 @@ export function advance(
       level: prior && prior.deadline === c.deadline ? prior.level : 0,
     }
     if (!prior) {
-      if (current && !c.personal) alert(c, 'news', '发现相关竞赛')
+      if (current && !c.personal && !c.registrationStatus) alert(c, 'news', '发现相关竞赛')
     } else {
       if (row.facts !== prior.facts)
         alert(

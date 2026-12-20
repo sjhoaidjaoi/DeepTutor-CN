@@ -105,6 +105,36 @@ def _stack(rows):
     return Advice("出栈条件", "补充允许出栈的条件，再对比两个边界例子", gap="仅凭操作顺序无法确定出栈条件")
 
 
+# These topics support guided reading only. They have no reviewed C1 item
+# or planner goal, so never redirect the learner to an unrelated exercise.
+_GRAPH = re.compile(r"Dijkstra|迪杰斯特拉|最短路", re.I)
+_TRANSACTION = re.compile(r"原子更新|并发(?:事务|更新)|事务.{0,18}(?:读|写|扣减)|超额选课")
+
+
+def _guided_reading(question, rows):
+    if _GRAPH.search(question):
+        topic = "最短路"
+        patterns = (r"(?i:Dijkstra)|迪杰斯特拉", r"非负(?:边)?权|权重非负|正权|权重均为正",
+                    r"(?:距离|代价)最小|最小(?:的)?(?:距离|代价)", r"松弛|更新距离",
+                    r"(?:目标|终点).{0,10}(?:确定|出队|取出).{0,10}(?:结束|停止|终止)")
+        action = "逐轮记录确定的节点和松弛后的距离，对照教材说明何时能停止"
+        missing = "核对边权限制、选点和松弛规则，补充到达目标的停止条件"
+    elif _TRANSACTION.search(question):
+        topic = "并发更新"
+        patterns = (_TRANSACTION, r"并发|事务", r"原子更新|条件更新",
+                    r"大于(?:零|0)|> *0|余量充足", r"(?:影响|更新).{0,5}行数.{0,5}(?:一|1)")
+        action = "画出两个事务的读写顺序，再写带余量条件的更新，对照受影响行数判断成功与否"
+        missing = "补充并发读写、更新条件和成功判据，再推演两次操作"
+    else:
+        return None
+    for n, quote in rows:
+        if _UNSAFE.search(quote) or re.search(r"不能停止|不能结束|不代表成功|不能判断成功", quote):
+            continue
+        if all(re.search(pattern, quote) for pattern in patterns):
+            return Advice(topic, action, (n,))
+    return Advice(topic, missing, gap="未找到能核实上述步骤的本课依据")
+
+
 def advise(question, indexed, focus, conflict):
     """Never borrow another course's premise, even when filenames coincide."""
     if conflict:
@@ -119,6 +149,9 @@ def advise(question, indexed, focus, conflict):
             return _binary([(n, q) for n, q in rows if _BINARY.search(q)])
         if _STACK.search(question) and _STACK.search(quote):
             return _stack([(n, q) for n, q in rows if _STACK.search(q)])
+    guided = _guided_reading(question, rows)
+    if guided:
+        return guided
     if focus:
         for n, quote in rows:
             if disciplines.match(quote) == focus:

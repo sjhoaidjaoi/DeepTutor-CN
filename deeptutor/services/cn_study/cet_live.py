@@ -354,6 +354,15 @@ def practice(root, key):
             if stale:
                 return _quarantine({**stale, "stale": True}, p)
             raise
+        if stale and stale.get("conflicts"):
+            # A later download may have lost one of the two sources. Only an
+            # independent review can resolve a conflict in this edition.
+            result["conflicts"] = sorted(set(stale["conflicts"]) | set(result.get("conflicts", ())))
+            sources = result.setdefault("conflict_sources", {})
+            for position, prior in stale.get("conflict_sources", {}).items():
+                labels = [*prior.split("、"), *sources.get(position, "").split("、")]
+                sources[position] = "、".join(dict.fromkeys(filter(None, labels)))
+            _quarantine(result, p)
         cache.parent.mkdir(parents=True, exist_ok=True)
         tmp = cache.with_suffix("." + uuid4().hex + ".tmp")
         try:

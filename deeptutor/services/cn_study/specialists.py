@@ -9,7 +9,7 @@ from .store import RevisionConflict
 
 TOPICS = {
     "stack": r"栈|后进先出|\blifo\b|\bstack\b|push\(|pop\(",
-    "binary": r"二分(?:查找|搜索)?|下界|lower[_ ]bound|binary search",
+    "binary": r"二分(?:查找|搜索)?|下界|lower[_ ]bound|binary search|折半查找",
 }
 FOCUS = {
     "pop": r"空栈|空弹|下溢", "mixed": r"混合|交替|栈顶", "full": r"满栈|栈满|容量|上溢",

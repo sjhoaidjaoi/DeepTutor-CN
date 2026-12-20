@@ -101,3 +101,11 @@ it('can pause reminders for one saved contest and leave other calendar alarms in
   expect(data.match(/BEGIN:VEVENT/g)).toHaveLength(6)
   expect(data.match(/BEGIN:VALARM/g)).toHaveLength(3)
 })
+
+it('does not announce a withdrawn competition as new to a newly subscribed student', () => {
+  const item = { ...contest, registrationStatus: 'withdrawn' as const }
+  const state = advance(subscribed, [item], at('03'))
+  expect(state.mail).toHaveLength(0)
+  const restored = advance(state, [contest], at('04'))
+  expect(restored.mail.some(m => m.text.includes('变更'))).toBe(true)
+})

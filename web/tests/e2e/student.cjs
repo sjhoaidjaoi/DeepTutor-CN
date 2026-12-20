@@ -271,6 +271,17 @@ async function main() {
     { stdio: 'inherit' }
   )
   assert.equal(prev.status, 0)
+  if (chat) {
+    const calendar = spawnSync(process.execPath, [path.join(__dirname, 'student-contest-calendar.cjs')], {
+      stdio: 'inherit',
+      env: {
+        ...process.env,
+        WEB_BASE_URL: new URL(url).origin,
+        CONTEST_CALENDAR_EVIDENCE: process.env.DEEPTUTOR_HOME,
+      },
+    })
+    assert.equal(calendar.status, 0)
+  }
 }
 main().catch(e => {
   console.error(e)

@@ -217,3 +217,24 @@ def test_missing_number_cannot_shift_later_answers():
     assert list(keys._table("1 3 4 A B C")) == []
     assert list(keys._table("1. A\n3. C\n4. D")) == [(1, "A"), (3, "C"), (4, "D")]
     assert list(keys._table("12 1314 A B C")) == []
+
+
+@pytest.mark.parametrize("paired", [False, True])
+@pytest.mark.parametrize("marker, same", [
+    ("说明：请勿参照第三套", True),
+    ("第三套", False),
+    ("第?套", False),
+    ("第 ？ 套", False),
+    ("第�套", False),
+    ("第 2 套", True),
+])
+def test_continuation_requires_reliable_edition(monkeypatch, paired, marker, same):
+    text = TITLE + ("" if paired else "KEYS 第2套\n") + "25. B\n" + "header " * 32
+    text += f"\n{marker}\n26. A\n"
+    monkeypatch.setattr(keys, "_pdf", lambda data: text if data else "")
+    rows = keys.parse({PDF: b"mock"} if paired else {}, PAPER, [question(25), question(26)],
+                      b"" if paired else b"mock")
+    assert rows[25]["answer"] == "B"
+    assert (26 in rows) == same
+    if same:
+        assert rows[26]["answer"] == "A"

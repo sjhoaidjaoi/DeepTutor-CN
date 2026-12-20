@@ -218,7 +218,7 @@ export const newRun = (questions: Question[], title: string, start: number, minu
   answers: questions.map(() => ''),
 })
 // PDF and backup transcriptions use different IDs for the same edition position.
-function archiveKey(q: Question) {
+function archiveKey(q: Pick<Question, 'id'>) {
   return q.id.replace(/^(cet-[46]-20[0-9]{2}-[0-9]{1,2}-[123])-[bp]-([0-9]{1,2})$/, '$1-$2')
 }
 
@@ -227,7 +227,22 @@ export function finish(state: Bank, now: number): Bank {
   if (!r || r.finished !== undefined) return state
   const at = r.deadline ? Math.min(r.deadline, now) : now
   const records = { ...state.records }
-  const pending = new Set(r.questions.filter(q => objective(q) && !q.answer).map(archiveKey))
+  // Keep historical scores by source. In the practice bank only the latest
+  // transcription of each submitted position may be offered for another try.
+  const submitted = new Map<string, Question>()
+  const favorites = new Set(state.favorites)
+  if (r.extracted) {
+    for (const q of r.questions) {
+      if (objective(q)) submitted.set(archiveKey(q), q)
+    }
+    for (const id of state.favorites) {
+      const latest = submitted.get(archiveKey({ id }))
+      if (latest && latest.answer && latest.id !== id) {
+        favorites.delete(id)
+        favorites.add(latest.id)
+      }
+    }
+  }
   const result: Summary = {
     title: r.title,
     at,
@@ -245,12 +260,13 @@ export function finish(state: Bank, now: number): Bank {
   })
   return {
     ...state,
+    favorites: r.extracted ? Array.from(favorites) : state.favorites,
     archived: r.extracted
       ? unique([
           ...r.questions.filter(
-            q => Boolean(q.answer) && (records[q.id]?.wrong || state.favorites.includes(q.id))
+            q => Boolean(q.answer) && (records[q.id]?.wrong || favorites.has(q.id))
           ),
-          ...(state.archived || []).filter(q => !pending.has(archiveKey(q))),
+          ...(state.archived || []).filter(q => !submitted.has(archiveKey(q))),
         ])
       : state.archived,
     run: { ...r, finished: at, index: 0 },
