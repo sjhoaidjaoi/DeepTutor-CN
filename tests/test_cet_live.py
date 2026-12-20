@@ -90,3 +90,101 @@ def test_mislabelled_supplement_does_not_change_bank(monkeypatch):
     live._crosscheck(result,p,b"")
     assert result["questions"][0]["answer"] == "B"
     assert not result["conflicts"]
+
+def test_review_register_and_offline_quarantine():
+    import csv
+    from pathlib import Path
+
+    with Path("docs/cet-review.csv").open(encoding="utf-8-sig") as f:
+        rows = list(csv.DictReader(f))
+    assert len(rows) == 94
+    assert {(r["套次"], int(r["题号"])) for r in rows} == {
+        (k, n) for k, nums in live.DISPUTES.items() for n in nums
+    }
+    for key in ("4-2024-12-2", "6-2024-12-2"):
+        p = dict(PAPER, subject="英语四级" if key[0] == "4" else "英语六级", year=2024, paper=2)
+        sample = [dict(Q, position=int(r["题号"])) for r in rows
+                  if r["套次"] == key and r["合成抽检"] == "1"]
+        assert len(sample) == 5
+        result = live._quarantine(dict(questions=sample + [
+            dict(Q, position=55), dict(Q, position=54, answer=""),
+            dict(Q, position=56, kind="写作", answer="example"),
+        ]), p)
+        assert result["graded"] == 1
+        assert all(not q["answer"] and key in q["explanation"] for q in sample)
+
+
+def test_ambiguous_cache_and_option_spacing():
+    rows = [dict(Q), dict(Q), dict(Q, position=2, options=["a b", " a  b "]),
+            dict(Q, position=3, options=["US", "us"])]
+    result = live._quarantine(dict(questions=rows), PAPER)
+    assert result["graded"] == 1
+    assert [q["answer"] for q in rows] == ["", "", "", "B"]
+    with pytest.raises(ValueError, match="题号异常"):
+        live._assemble(PAPER, rows)
+
+
+def test_reordered_choices_and_cross_edition_cache(monkeypatch):
+    original = live._assemble(PAPER, [Q])
+    reordered = dict(Q, options=["two", "one", "three", "four"], answer="A")
+    monkeypatch.setattr(live.cet_nju, "parse", lambda *_: {1: reordered})
+    checked = live._crosscheck(original, PAPER, b"")
+    assert live._quarantine(checked, PAPER)["graded"] == 0
+    other = live._assemble(dict(PAPER, paper=2), [Q])
+    assert live._quarantine(other, PAPER)["graded"] == 0
+
+
+def test_fallback_cannot_erase_conflict_evidence(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from deeptutor.services.cn_study import cet_questions
+
+    path = "四级真题/2025.12/真题PDF/样例第一套.pdf"
+    paper = dict(PAPER, url=PAPER["url"].replace("example", path))
+    monkeypatch.setitem(live.MEDIA, live.edition(paper), {"bank": "mock"})
+    monkeypatch.setattr(live, "_fetch", lambda *_: b"mock")
+    monkeypatch.setattr(cet_questions, "parse", lambda *_: [Q])
+    monkeypatch.setattr(live.cet_answers, "parse", lambda *a, **kw: {
+        1: dict(answer="", conflict_source="原卷与配套答案汇总")
+    })
+    monkeypatch.setattr(live, "_bank", lambda *_: [Q, dict(Q, position=2)])
+    monkeypatch.setattr(live.cet_nju, "parse", lambda *_: {1: dict(answer="B")})
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        result = live._paper(paper, [path], pool)
+    assert result["alternate"] and result["graded"] == 1
+    live._crosscheck(result, paper, b"mock")
+    cached = live._quarantine(json.loads(json.dumps(result)), paper)
+    assert cached["conflicts"] == [1]
+    assert [q["answer"] for q in cached["questions"]] == ["", "B"]
+    assert "原卷与配套答案汇总" in cached["questions"][0]["explanation"]
+
+
+def test_review_register_has_resolvable_evidence_for_every_sample():
+    import csv
+    from pathlib import Path
+
+    docs = Path(__file__).resolve().parents[1] / "docs"
+    with (docs / "cet-review.csv").open(encoding="utf-8-sig") as f:
+        register = list(csv.DictReader(f))
+    with (docs / "cet-round2.csv").open(encoding="utf-8-sig") as f:
+        sample = list(csv.DictReader(f))
+    for row in register:
+        key, n = row["套次"], int(row["题号"])
+        assert row["证据"] == f"cet_disputes.json#{key}/{n}"
+        assert row["状态"] == "待复核" and row["原因"]
+        assert n in live.DISPUTES[key]
+    assert len(sample) == 10
+    assert {r["证据定位"] for r in sample} == {
+        r["证据"] for r in register if r["合成抽检"] == "1"
+    }
+
+
+def test_cached_disputes_retain_static_and_live_evidence():
+    paper = dict(PAPER, year=2024, paper=2)
+    result = dict(questions=[dict(Q, position=8)], conflicts=[8],
+                  conflict_sources={"8": "公开自测交叉比对"})
+    for _ in range(2):
+        result = live._quarantine(json.loads(json.dumps(result)), paper)
+        row = result["questions"][0]
+        assert result["graded"] == 0 and not row["answer"]
+        for marker in ("4-2024-12-2", "第8题", "cet_disputes.json", "公开自测交叉比对", "待复核"):
+            assert marker in row["explanation"]

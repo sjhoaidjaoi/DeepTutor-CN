@@ -63,7 +63,7 @@ export function Listening({ q }: { q: Question }) {
     warn('')
     if (url) {
       // Set the remote URL only after this specific listening track has been requested.
-      if (!a.hasAttribute('src')) a.src = url
+      if (error || !a.hasAttribute('src')) a.src = url
       a.playbackRate = speed
       void a.play().catch(() => {
         warn(
@@ -114,6 +114,11 @@ export function Listening({ q }: { q: Question }) {
         <audio
           ref={audio}
           preload="none"
+          onError={() => {
+            if (!url) return
+            play(false)
+            warn('录音播放中断，请重试或切换音频来源。')
+          }}
           onPlay={() => play(true)}
           onPause={() => play(false)}
           onEnded={() => play(false)}
@@ -133,6 +138,17 @@ export function Listening({ q }: { q: Question }) {
         </button>
         {url ? (
           <>
+            <button
+              aria-label="回听十秒"
+              disabled={!elapsed}
+              onClick={() => {
+                const a = audio.current!
+                a.currentTime = Math.max(0, a.currentTime - 10)
+                seek(a.currentTime)
+              }}
+            >
+              −10s
+            </button>
             <span>{clock(elapsed)}</span>
             <input
               type="range"
@@ -175,6 +191,7 @@ export function Listening({ q }: { q: Question }) {
       {error && (
         <div className="sv-muted" role="status">
           {error}
+          {url && <button onClick={toggle}>重试播放</button>}
           {url && text ? (
             <button
               onClick={() => {

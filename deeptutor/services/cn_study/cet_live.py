@@ -3,6 +3,7 @@
 Only catalogue keys travel to this API. Neither a browser URL nor a user document
 can select a remote host. Private drafts never leave the student store.
 """
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from http.client import HTTPException
@@ -145,7 +146,9 @@ def _assemble(p, rows, alternate=False):
         questions.append(q)
         seen.add(n)
     graded = sum(q["position"] <= 55 and bool(q["answer"]) for q in questions)
-    return dict(questions=questions, conflicts=[], missing=sorted(set(range(1, 58)) - seen),
+    evidence = {str(q["position"]): q["conflict_source"] for q in questions if q.get("conflict_source")}
+    return dict(questions=questions, conflicts=sorted(map(int, evidence)), conflict_sources=evidence,
+                missing=sorted(set(range(1, 58)) - seen),
                 graded=graded, tracks=audio, alternate=alternate, url=url)
 
 
@@ -157,20 +160,21 @@ def _crosscheck(result, p, doc):
     # to the second reading. It cannot corroborate the bank's answers.
     if edition(p) == "6-2025-6-2":
         verified = {n: ref for n, ref in verified.items() if n <= 25}
-    conflicts = []
+    conflicts = set(result.get("conflicts", ()))
     for q in questions:
         n = q["position"]
-        if n not in verified:
+        if n in conflicts or n not in verified:
             continue
         other = verified[n]
         if q["answer"] and q["answer"] != other["answer"]:
             q.update(answer="", explanation="公开资料的参考答案不一致，暂不计分。")
-            conflicts.append(n)
+            conflicts.add(n)
+            result.setdefault("conflict_sources", {})[str(n)] = "公开自测交叉比对"
         elif not q["answer"] and "冲突" not in q["explanation"]:
             q.update(other)
     result["graded"] = sum(bool(q["answer"]) and q["position"] <= 55 for q in questions)
     result["compared"] = len(verified)
-    result["conflicts"] = conflicts
+    result["conflicts"] = sorted(conflicts)
     return result
 
 
@@ -236,6 +240,7 @@ def _extract(p, paths):
                     continue
                 if q["answer"] != refs[n]["answer"]:
                     result.setdefault("conflicts", []).append(n)
+                    result.setdefault("conflict_sources", {})[str(n)] = "公开解析 PDF 比对"
                     result["graded"] -= 1
                     q.update(answer="", explanation="参考答案有冲突，本题不计分。")
                 else:
@@ -247,9 +252,31 @@ def _extract(p, paths):
 
 def _quarantine(result, p):
     blocked = set(DISPUTES.get(edition(p), ())) | set(result.get("conflicts", ()))
+    key = edition(p)
+    counts = Counter(q["position"] for q in result["questions"])
     for q in result["questions"]:
-        if q["position"] in blocked:
-            q.update(answer="", explanation="公开资料的参考答案不一致，暂不计分。")
+        n = q["position"]
+        if n > 55:
+            continue
+        options = [" ".join(value.split()) for value in q.get("options", [])]
+        if n in blocked:
+            reason = "公开资料的参考答案不一致"
+            sources = ["cet_disputes.json"] if n in DISPUTES.get(key, ()) else []
+            source = result.get("conflict_sources", {}).get(str(n))
+            if source:
+                sources.append(source)
+            evidence = "、".join(sources) or "本次交叉比对"
+        elif any(q.get(field, p[field]) != p[field] for field in ("subject", "year", "month", "paper")):
+            reason, evidence = "题目与套次不符", "套次校验"
+        elif counts[n] > 1:
+            reason, evidence = "题号重复", "题号校验"
+        elif len(set(options)) < len(options):
+            reason, evidence = "选项文本重复", "选项校验"
+        else:
+            continue
+        q.update(answer="", explanation=(
+            f"{p['subject']} · {key} 第{n}题 · {reason}，暂不计分。证据：{evidence}，待复核。"
+        ))
     result["conflicts"] = sorted(blocked)
     result["graded"] = sum(bool(q["answer"]) and q["position"] <= 55 for q in result["questions"])
     return result
@@ -290,7 +317,10 @@ def _paper(p, paths, pool):
                 subjective = [q for q in result["questions"] if q["position"] > 55]
                 backup["questions"].extend(subjective)
                 backup["missing"] = sorted(set(backup["missing"]) - {q["position"] for q in subjective})
-                result = backup
+                # A more complete fallback is not evidence resolving a disagreement.
+                backup["conflicts"] = sorted(set(backup["conflicts"]) | set(result["conflicts"]))
+                backup["conflict_sources"].update(result["conflict_sources"])
+                result = _quarantine(backup, p)
         except (OSError, ValueError, LookupError, AttributeError, TypeError):
             pass
     if not result["questions"]:

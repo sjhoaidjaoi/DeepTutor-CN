@@ -564,3 +564,55 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.sv .cet-review {
+  margin: 14px auto 0;
+  padding: 16px;
+  background: var(--cet-wash);
+  border-radius: 12px;
+  line-height: 1.7;
+}
+.sv .cet-review strong {
+  margin-inline-end: 12px;
+}
+.sv .cet-retry {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-top: 1px solid var(--sv-line);
+  padding-top: 12px;
+  margin-top: 12px;
+}
+.sv .cet-retry small {
+  flex-basis: 100%;
+}
+.sv .cet-retry button:not(.sv-primary) {
+  min-width: 36px;
+  border: 1px solid var(--sv-line);
+  border-radius: 8px;
+}
+.sv .cet-question:focus-visible {
+  outline: 2px solid var(--ex-accent);
+  outline-offset: 2px;
+}
+@media (max-width: 560px) {
+  .sv .cet-audio {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .sv .cet-audio input[type='range'] {
+    order: 1;
+    flex: 1 0 100%;
+  }
+}
+
+.sv .cet-audio button[aria-label='回听十秒'] {
+  min-width: 42px;
+  font-size: 12px;
+  border-radius: 10px;
+}
+.sv .cet-audio button:disabled {
+  opacity: 0.45;
+}
