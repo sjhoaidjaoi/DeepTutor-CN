@@ -136,3 +136,44 @@ def test_six_hour_poll_start_and_stop(monkeypatch, tmp_path):
     stop = live.start(tmp_path)
     stop()
     assert calls == [tmp_path, 6 * 3600]
+
+
+def test_replay_track_changes_withdrawal_and_recovery(tmp_path):
+    def replay(code, art="2027年4月26日", heading="时间"):
+        def loader(url):
+            if url != live.SOURCES["lanqiao"]:
+                raise OSError("offline")
+            return (
+                "第十八届蓝桥杯。校内专项赛（鸿蒙应用开发）报名时间：2026年10月8日至2026年12月16日。"
+                f"专项赛（鸿蒙应用开发）报名{heading}：{code}。"
+                f"数字科技创新赛报名及提交作品时间：2026年10月8日至{art}。"
+            ).encode()
+        return live.refresh(tmp_path, loader)
+
+    def rows():
+        return {row["id"]: row for row in catalog(tmp_path)["items"]}
+
+    code, art = "lanqiao-18-code", "lanqiao-18-design"
+    assert replay("2026年10月8日至2026年12月18日18:00")["refreshed"] == [art, code]
+    assert rows()[code]["deadline"] == "2026-12-18T18:00:00+08:00"
+    assert rows()[art]["deadline"] == "2027-04-26"
+    replay("2026年12月20日18:00", heading="截止时间")
+    changed = rows()
+    assert changed[code]["deadline"] == "2026-12-20T18:00:00+08:00"
+    assert changed[art]["deadline"] == "2027-04-26"
+
+    def unavailable(_):
+        raise OSError("synthetic source failure")
+
+    assert live.refresh(tmp_path, unavailable)["state"] == "offline"
+    assert rows() == changed
+    replay("报名入口已失效")
+    assert rows()[code]["registrationStatus"] == "unavailable"
+    assert rows()[code]["deadline"] == changed[code]["deadline"]
+    replay("已撤回")
+    assert rows()[code]["registrationStatus"] == "withdrawn"
+    assert "deadline" not in rows()[code] and "open" not in rows()[code]
+    assert rows()[art] == changed[art]
+    replay("2026年10月8日至2026年12月21日18:00")
+    assert "registrationStatus" not in rows()[code]
+    assert rows()[code]["deadline"] == "2026-12-21T18:00:00+08:00"

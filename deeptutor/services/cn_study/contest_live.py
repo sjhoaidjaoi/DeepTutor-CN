@@ -178,11 +178,38 @@ def _cn(groups):
     return dt.isoformat() if hour else dt.date().isoformat()
 
 
+def _windows(text, marker, suffix):
+    # A relay page can put campus selection next to the national registration window.
+    campus = r"(?:校内|学校|本校|高校|院校|校级)[^:。；;，,<>]{0,12}$"
+    return {m.groups() for m in re.finditer(marker + suffix, text)
+            if not re.search(campus, text[max(0, m.start() - 20):m.start()])}
+
+
 def _range(text, marker):
-    found = re.search(marker + r":?" + CN_DATE + r"(?:至|—|-|~)" + CN_DATE, text)
-    if not found:
+    matches = _windows(text, marker, r":?" + CN_DATE + r"(?:至|—|-|~)" + CN_DATE)
+    if len(matches) != 1:
         raise ValueError("无法可靠提取报名时段")
-    return {"open": _cn(found.groups()[:5]), "deadline": _cn(found.groups()[5:])}
+    (window,) = matches
+    return {"open": _cn(window[:5]), "deadline": _cn(window[5:])}
+
+
+def _registration(text, heading, row):
+    # Only explicit statements attached to the known registration heading apply to this track.
+    status = _windows(text, heading, r"(?:时间)?:?(已撤回|取消报名|暂停报名|(?:报名)?入口已失效)(?=$|[。；;，,<])")
+    if len(status) > 1:
+        raise ValueError("报名状态冲突")
+    if status:
+        ((value,),) = status
+        if value in ("已撤回", "取消报名"):
+            return dict(row, open=None, deadline=None, registrationStatus="withdrawn")
+        return dict(row, registrationStatus="unavailable")
+    amended = _windows(text, heading, r"截止(?:时间)?(?::?(?:调整至|延至|改为)|:)" + CN_DATE)
+    if amended:
+        if len(amended) != 1:
+            raise ValueError("报名截止公告冲突")
+        (deadline,) = amended
+        return dict(row, deadline=_cn(deadline), registrationStatus=None)
+    return dict(row, registrationStatus=None, **_range(text, heading + "时间"))
 
 
 def parse(key, raw, current):
@@ -194,11 +221,11 @@ def parse(key, raw, current):
     elif key in CHANNELS:
         rows = _channel(key, page, current[key].copy())
     elif key == "software" and "第二十届全国大学生软件创新大赛" in t:
-        rows = [dict(current["swcontest-20"], **_range(t, "报名时间"))]
+        rows = [_registration(t, "报名", current["swcontest-20"])]
     elif key == "lanqiao" and "第十八届蓝桥杯" in t:
         rows = [
-            dict(current["lanqiao-18-design"], **_range(t, "数字科技创新赛报名及提交作品时间")),
-            dict(current["lanqiao-18-code"], **_range(t, r"专项赛[（(]鸿蒙应用开发[）)]报名时间")),
+            _registration(t, "数字科技创新赛报名及提交作品", current["lanqiao-18-design"]),
+            _registration(t, r"专项赛[（(]鸿蒙应用开发[）)]报名", current["lanqiao-18-code"]),
         ]
     elif key == "ecommerce" and "第十七届" in t and "3chuang.net" in t:
         # This notice has a school-specific opening day. Only compare the overall deadline.
@@ -210,11 +237,12 @@ def parse(key, raw, current):
         times = {}
         for label, field in [("报名时间", "open"), ("比赛时间", "date")]:
             dt = r"(20\d\d\.\d\d\.\d\d\d\d:\d\d)"
-            found = re.search(label + ":" + dt + "-" + dt, t)
-            if not found:
+            matches = _windows(t, label, ":" + dt + "-" + dt)
+            if len(matches) != 1:
                 raise ValueError("缺少起止日期")
+            (window,) = matches
             start, end = [datetime.strptime(s, "%Y.%m.%d%H:%M").replace(tzinfo=CST)
-                          for s in found.groups()]
+                          for s in window]
             times[field] = start.isoformat()
             if field == "open":
                 times["deadline"] = end.isoformat()
@@ -256,7 +284,11 @@ def merge(root, data):
         rows.setdefault(row["id"], row)
     freshest = max(filter(None, (data["updated"], live["updated"])),
                    key=lambda s: datetime.fromisoformat(s).timestamp())
-    return dict(items=list(rows.values()), updated=freshest, contestSync=live["contestSync"])
+    sync = live["contestSync"]
+    if data["items"] and "refreshed" in sync:
+        approved = {row["id"] for row in data["items"]}
+        sync = dict(sync, refreshed=[key for key in sync["refreshed"] if key not in approved])
+    return dict(items=list(rows.values()), updated=freshest, contestSync=sync)
 
 
 def refresh(root, loader=fetch):
@@ -276,7 +308,8 @@ def refresh(root, loader=fetch):
     if results:
         data.update(items=list(current.values()), updated=checked)
     status = "ok" if len(results) == len(SOURCES) else ("partial" if results else "offline")
-    data["contestSync"] = dict(state=status, checked=checked, ok=len(results), total=len(SOURCES))
+    data["contestSync"] = dict(state=status, checked=checked, ok=len(results), total=len(SOURCES),
+                               refreshed=[row["id"] for rows in results.values() for row in rows])
     atomic(root / CACHE, encode(data))
     return data["contestSync"]
 

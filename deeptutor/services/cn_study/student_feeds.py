@@ -82,6 +82,8 @@ class Contest(Item):
     published: str | None = None
     open: str | None = None
     deadline: str | None = None
+    deadlineScope: Literal["national", "campus"] | None = None
+    registrationStatus: Literal["withdrawn", "unavailable"] | None = None
     date: str | None = None
     registration: str | None = Field(default=None, alias="register")
     requirements: str | None = None

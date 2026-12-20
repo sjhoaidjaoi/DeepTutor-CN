@@ -7,6 +7,8 @@ export type Contest = {
   summary: string
   open?: string
   deadline?: string
+  deadlineScope?: 'national' | 'campus'
+  registrationStatus?: 'withdrawn' | 'unavailable'
   date?: string
   register?: string
   requirements?: string
@@ -103,6 +105,8 @@ export function stamp(s?: string) {
   return dateOnly(s) ? s : new Date(ms + bj).toISOString().slice(0, 16).replace('T', ' ')
 }
 export function deadlineLabel(c: Contest, now: number) {
+  if (c.registrationStatus === 'withdrawn') return '报名已撤回'
+  if (c.registrationStatus === 'unavailable') return '报名入口已失效'
   const end = timeAt(c.deadline, true)
   const starts = timeAt(c.open)
   if (end !== null && now > end) return '已截止'
@@ -113,18 +117,20 @@ export function deadlineLabel(c: Contest, now: number) {
   return days + ' 天后截止'
 }
 /** A deadline alone cannot establish whether registration is already open. */
-export function eventBadge(c: Contest, now: number) {
+export function eventBadge(c: Contest, now: number, stale = false) {
+  if (c.registrationStatus) return deadlineLabel(c, now)
   const finish = timeAt(c.date, true)
   if (finish !== null && finish < now) return '已结束'
   const remaining = deadlineLabel(c, now)
   if (remaining === '已截止') return '报名已截止'
   if (remaining === '尚未开放') return '即将报名'
   if (remaining === '查看公告' || remaining === '今日截止') return remaining
-  return timeAt(c.open) !== null ? '报名中' : remaining
+  return !stale && timeAt(c.open) !== null ? '报名中' : remaining
 }
 
 export function eventDate(c: Contest, news: boolean) {
   if (news && timeAt(c.published) !== null) return stamp(c.published) + ' 发布'
+  if (c.registrationStatus === 'withdrawn') return '报名已撤回'
   if (timeAt(c.deadline) !== null) {
     const starts = !news && timeAt(c.open) !== null
     return (starts ? '报名 ' + stamp(c.open) + ' 至 ' : '报名截止 ') + stamp(c.deadline)
@@ -153,7 +159,8 @@ export function advance(
   p: Preferences,
   list: Contest[],
   now: number,
-  complete = false
+  complete = false,
+  scheduled: ReadonlySet<string> = new Set()
 ): Preferences {
   const tracked = { ...p.tracked }
   const latest: Letter[] = []
@@ -173,11 +180,11 @@ export function advance(
   }
   for (const c of list) {
     // A broad audience alone does not subscribe every new student to all notices.
-    if (!subscribed(c, p)) continue
+    if (!subscribed(c, p) && !scheduled.has(c.id)) continue
     const key = 'entry:' + c.id
     const prior = tracked[key]
-    const start = timeAt(c.open)
-    const end = timeAt(c.deadline, true)
+    const start = c.registrationStatus ? null : timeAt(c.open)
+    const end = c.registrationStatus ? null : timeAt(c.deadline, true)
     const current = end === null || end >= now
     const row: Status = {
       facts: JSON.stringify([
@@ -188,6 +195,7 @@ export function advance(
         c.rules,
         c.requirements,
         c.register,
+        ...(c.registrationStatus || c.deadlineScope ? [c.registrationStatus, c.deadlineScope] : []),
         c.format,
         c.url,
         ...(c.location || c.organizer ? [c.location, c.organizer] : []),
@@ -201,10 +209,17 @@ export function advance(
     if (!prior) {
       if (current && !c.personal) alert(c, 'news', '发现相关竞赛')
     } else {
-      if (row.facts !== prior.facts) alert(c, 'change', '报名时间、规则或公告有变更，请核对原文')
+      if (row.facts !== prior.facts)
+        alert(
+          c,
+          'change',
+          c.registrationStatus === 'withdrawn'
+            ? '报名已撤回，请查看关联课表'
+            : '报名时间、规则或公告有变更，请核对原文'
+        )
       if (row.result && prior.result !== row.result) alert(c, 'result', '竞赛结果有新公示')
       if (current && row.opened && (!prior.opened || row.open !== prior.open))
-        alert(c, 'open', '报名已开始')
+        alert(c, 'open', '公告所列报名时段已开始，请核对入口')
     }
     if (current && end !== null) {
       // A date-only notice expires at the end of the day, but reminders are due
@@ -272,10 +287,17 @@ export function calendar(
       ['deadline', '报名截止'],
       ['date', '比赛'],
     ] as const) {
+      if (field !== 'date' && c.registrationStatus === 'withdrawn') continue
       const s = c[field],
         ms = timeAt(s)
       if (!s || ms === null) continue
-      const title = clean(c.title + ' · ' + label)
+      const scope =
+        field === 'deadline' && c.deadlineScope
+          ? c.deadlineScope === 'national'
+            ? '全国'
+            : '校内'
+          : ''
+      const title = clean(c.title + ' · ' + scope + label)
       rows.push(
         'BEGIN:VEVENT',
         'UID:' + encodeURIComponent(c.id) + '-' + field + '@deeptutor.local',
