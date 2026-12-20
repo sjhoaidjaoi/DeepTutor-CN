@@ -176,3 +176,15 @@ def test_review_register_has_resolvable_evidence_for_every_sample():
     assert {r["证据定位"] for r in sample} == {
         r["证据"] for r in register if r["合成抽检"] == "1"
     }
+
+
+def test_cached_disputes_retain_static_and_live_evidence():
+    paper = dict(PAPER, year=2024, paper=2)
+    result = dict(questions=[dict(Q, position=8)], conflicts=[8],
+                  conflict_sources={"8": "公开自测交叉比对"})
+    for _ in range(2):
+        result = live._quarantine(json.loads(json.dumps(result)), paper)
+        row = result["questions"][0]
+        assert result["graded"] == 0 and not row["answer"]
+        for marker in ("4-2024-12-2", "第8题", "cet_disputes.json", "公开自测交叉比对", "待复核"):
+            assert marker in row["explanation"]
