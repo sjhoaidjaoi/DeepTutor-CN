@@ -212,6 +212,21 @@ def test_pending_answer_explains_why_dependent_tasks_remain_blocked(course, answ
     assert course("resume", 1000)["comparison"] == comparison
 
 
+@pytest.mark.parametrize("action", ["report", "withdraw"])
+def test_prerequisite_evidence_change_invalidates_the_stored_comparison(course, action):
+    execution = save(course, goal="stack", minutes=20)
+    started = course("begin", 0, condition="pop", plan_revision=execution["revision"])
+    submitted = course("submit", 1000, answer="8,EMPTY", attempt_id=started["active"]["id"],
+                       plan_revision=started["execution"]["revision"])
+    skipped = course("omit", 2000, condition="full", plan_revision=submitted["execution"]["revision"])
+    assert skipped["comparison"] and skipped["plan"] == ["mixed"]
+    old = submitted["last"]
+    revised = course(action, 3000, attempt_id=old["id"], base_revision=old["revision"])
+    assert revised["plan"] == [] and revised["execution"]["blocked"] == ["mixed"]
+    assert revised["comparison"] is None
+    assert course("resume", 4000)["comparison"] is None
+
+
 @pytest.mark.parametrize("deadline,limit", [(None, 181000), (180100, 180100)])
 def test_expiry_caps_clock_and_never_awards_credit(course, deadline, limit):
     plan = save(course, minutes=3, focus=["pop"], deadline_ms=deadline)

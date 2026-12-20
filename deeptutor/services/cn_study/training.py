@@ -481,6 +481,6 @@ def run(store: DoubtStore, course_id: str, command: dict, *, now=None, transacti
             "last": _public(completed[-1]) if completed and not active else None,
             "history": [_public(r) for r in reversed(records) if r["status"] != "open"] if not active else [],
             "evidence_counts": evidence.counts(records),
-            "comparison": comparison if action == "plan" else execution.row.get("comparison"),
+            "comparison": comparison if action == "plan" else execution.current_comparison(result),
             "explanation": explanation,
         }

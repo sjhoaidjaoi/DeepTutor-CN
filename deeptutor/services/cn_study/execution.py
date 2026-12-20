@@ -94,6 +94,18 @@ class Execution:
                     before_total=previous["minutes"], after_total=after_total, before_budget=before_budget,
                     budget=proposal["budget"], remaining=sum(costs[key] for key in after))
 
+    def current_comparison(self, proposal):
+        saved = self.row.get("comparison")
+        if not saved or not proposal["feasible"]:
+            return None
+        # The saved adjustment is historical. Show it only while its tasks and
+        # reasons still agree with the current proposal.
+        before = [row["condition"] for row in saved["tasks"] if row["before"] is not None]
+        current = self.comparison(before, proposal, saved["trigger"], saved["condition"])
+        if current["tasks"] == saved["tasks"]:
+            return saved
+        return None
+
     def confirm(self, cmd, preview):
         if self.current:
             raise RevisionConflict("ACTIVE_DRILL")
