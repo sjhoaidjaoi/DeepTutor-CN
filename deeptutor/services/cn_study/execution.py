@@ -96,7 +96,7 @@ class Execution:
 
     def current_comparison(self, proposal):
         saved = self.row.get("comparison")
-        if not saved or not proposal["feasible"]:
+        if not saved:
             return None
         # The saved adjustment is historical. Show it only while its tasks and
         # reasons still agree with the current proposal.

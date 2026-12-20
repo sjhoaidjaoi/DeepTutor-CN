@@ -243,6 +243,8 @@ def test_early_skip_does_not_forge_attempt(course):
     skipped = course("omit", condition="pop", plan_revision=saved["revision"])
     assert not skipped["history"] and not skipped["plan"]
     assert skipped["execution"]["blocked"] == ["mixed"]
+    assert not skipped["feasible"]
+    assert next(row for row in skipped["comparison"]["tasks"] if row["condition"] == "mixed")["reason"] == "dependency"
     with pytest.raises(RevisionConflict):
         course("begin", condition="mixed", plan_revision=skipped["execution"]["revision"])
     restarted = save(course, new_round=True)
