@@ -5,6 +5,7 @@ import { RecallPanel, type RecallCard, type Transfer } from './RecallPanel'
 import { useStudyChat, ChatPane, Student, Tutor, Welcome, StudyComposer, chip } from './StudyChat'
 import { Network, SlidersHorizontal, History } from 'lucide-react'
 import { streamLesson, study, type Course } from '@/lib/course-library'
+import { TeamPlan, PassageQuote, type PlanRow, type Passage } from './TeamPlan'
 import { useTeamHandoff } from './courseBridge'
 
 const titles: Record<string, string> = {
@@ -57,15 +58,7 @@ type Result = {
   coordination?: { mode: string; waves: string[][]; reviewed: boolean; retried?: string }
   parallel: boolean
   branches: Branch[]
-  sources: {
-    course: string
-    course_id: string
-    section?: string
-    filename: string
-    page: number
-    quote: string
-    ref: string
-  }[]
+  sources: Passage[]
   trace: { role: string; ms?: number; failed?: boolean }[]
   memory: {
     course_id: string
@@ -83,7 +76,7 @@ type Result = {
     goal: string
     focus?: string
   }[]
-  plan: { course_id: string; title: string; course: string; minutes: number }[]
+  plan: PlanRow[]
   deferred: string[]
 }
 type Props = {
@@ -151,9 +144,6 @@ function TeamPanel({ workspace, course, courses, transfer }: Omit<Props, 'active
   const names = Object.fromEntries(courses.map(c => [c.id, c.course]))
   const handoff = useTeamHandoff()
   const options = courses.filter(c => !c.archived && c.id !== course.id)
-  const current = result?.plan.find(p => p.course_id === course.id)
-  const memory = result?.memory.find(m => m.course_id === course.id)
-  const source = result?.sources.find(s => s.course_id === course.id)
   const running = useRef<AbortController | null>(null)
   const [preview, setPreview] = useState('')
   const [stages, setStages] = useState<Record<string, string>>({})
@@ -610,24 +600,19 @@ function TeamPanel({ workspace, course, courses, transfer }: Omit<Props, 'active
             <details>
               <summary className="cursor-pointer">查看教材依据（{result.sources.length}）</summary>
               {result.sources.map((s, i) => (
-                <blockquote className="my-2 border-l-2 border-primary pl-3" key={i}>
-                  <p className="text-xs text-muted-foreground">
-                    {i + 1}. {s.course} · {s.filename.replace(/^[a-f0-9]{12}-/, '')} · 第 {s.page}{' '}
-                    页{s.section && ' · ' + s.section}
-                  </p>
-                  {s.quote}
-                </blockquote>
+                <PassageQuote key={i} source={s} number={i + 1} />
               ))}
             </details>
           )}
-          <h4 className="pt-2 font-semibold">
-            复习分配 · 共 {result.plan.reduce((sum, row) => sum + row.minutes, 0)} 分钟
-          </h4>
-          {result.plan.map(p => (
-            <p key={p.course_id}>
-              {p.course} · {p.minutes} 分钟 · {p.title}
-            </p>
-          ))}
+          <TeamPlan
+            key={'plan/' + result.receipt}
+            plan={result.plan}
+            courses={courses}
+            current={course.id}
+            sources={result.sources}
+            transfer={transfer}
+            locked={!!answering}
+          />
           {result.receipt && result.cards && (
             <RecallPanel
               dock={chat ? dock : null}
@@ -690,21 +675,6 @@ function TeamPanel({ workspace, course, courses, transfer }: Omit<Props, 'active
               分钟，优先安排反复出错和有相关材料的课程，剩余时间按优先级分配。
             </p>
           </details>
-          {current && memory?.goal && (
-            <button
-              type="button"
-              className={btn}
-              onClick={() =>
-                transfer(source?.ref || '', {
-                  minutes: current.minutes,
-                  goal: memory.goal,
-                  focus: memory.focus || undefined,
-                })
-              }
-            >
-              带入本课限时规划
-            </button>
-          )}
         </>
       )}
     </>
