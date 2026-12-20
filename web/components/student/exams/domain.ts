@@ -216,11 +216,17 @@ export const newRun = (questions: Question[], title: string, start: number, minu
   index: 0,
   answers: questions.map(() => ''),
 })
+// PDF and backup transcriptions use different IDs for the same edition position.
+function archiveKey(q: Question) {
+  return q.id.replace(/^(cet-[46]-20[0-9]{2}-[0-9]{1,2}-[123])-[bp]-([0-9]{1,2})$/, '$1-$2')
+}
+
 export function finish(state: Bank, now: number): Bank {
   const r = state.run
   if (!r || r.finished !== undefined) return state
   const at = r.deadline ? Math.min(r.deadline, now) : now
   const records = { ...state.records }
+  const pending = new Set(r.questions.filter(q => objective(q) && !q.answer).map(archiveKey))
   const result: Summary = {
     title: r.title,
     at,
@@ -243,7 +249,7 @@ export function finish(state: Bank, now: number): Bank {
           ...r.questions.filter(
             q => Boolean(q.answer) && (records[q.id]?.wrong || state.favorites.includes(q.id))
           ),
-          ...(state.archived || []),
+          ...(state.archived || []).filter(q => !pending.has(archiveKey(q))),
         ])
       : state.archived,
     run: { ...r, finished: at, index: 0 },

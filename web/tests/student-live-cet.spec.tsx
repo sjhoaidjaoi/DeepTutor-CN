@@ -225,3 +225,23 @@ it('jumps to the first unanswered question without submitting', async () => {
   expect(screen.queryByText('确认交卷')).toBeNull()
   expect(screen.queryByText('参考解析')).toBeNull()
 })
+
+it('retires a stale archived answer when the same edition turns disputed', () => {
+  const meta = { year: 2024, month: 12, paper: 2, position: 8 }
+  const old = { ...q, ...meta, id: 'cet-4-2024-12-2-b-8' }
+  const other = { ...old, paper: 1, id: 'cet-4-2024-12-1-b-8' }
+  const blocked = { ...old, id: 'cet-4-2024-12-2-p-8', answer: '' }
+  const previous = { attempts: 1, misses: 1, wrong: true }
+  const state = finish(
+    {
+      ...initial,
+      records: { [old.id]: previous },
+      archived: [old, other],
+      run: { ...run, questions: [blocked], answers: ['A'] },
+    },
+    1000
+  )
+  expect(state.archived).toEqual([other])
+  expect(state.records[old.id]).toEqual(previous)
+  expect(state.recent[0].objective).toBe(0)
+})
