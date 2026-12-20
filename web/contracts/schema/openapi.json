@@ -15567,6 +15567,32 @@
         "title": "TourCompletePayload",
         "type": "object"
       },
+      "TrendSelection": {
+        "additionalProperties": false,
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          },
+          "minutes": {
+            "maximum": 180.0,
+            "minimum": 3.0,
+            "title": "Minutes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ids",
+          "minutes"
+        ],
+        "title": "TrendSelection",
+        "type": "object"
+      },
       "TriggeredCostAlert": {
         "properties": {
           "alert_limit": {
@@ -54937,6 +54963,79 @@
           }
         },
         "summary": "Change Team",
+        "tags": [
+          "practice"
+        ]
+      }
+    },
+    "/api/question-notebook/practice/cn/v1/study-trends": {
+      "post": {
+        "operationId": "study_trends_api_question_notebook_practice_cn_v1_study_trends_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrendSelection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Study Trends",
         "tags": [
           "practice"
         ]

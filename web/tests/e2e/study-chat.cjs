@@ -240,7 +240,11 @@ async function main() {
       await (await file).setFiles({
         name: '路径课堂案例.md',
         mimeType: 'text/markdown',
-        buffer: Buffer.from('Dijkstra 适用于非负权有向图，每次确定当前距离最小的未确定节点并松弛出边，当目标节点被确定时可以停止。'),
+        buffer: Buffer.from([
+          'Dijkstra 适用于非负权有向图，每次确定当前距离最小的未确定节点并松弛出边，当目标节点被确定时可以停止。',
+          '在温度不变的欧姆导体中，欧姆定律给出电压、电流与电阻的关系 U=IR。',
+          '条件概率的定义为 P(A|B)=P(A∩B)/P(B)，前提是 P(B)>0。',
+        ].join('\n')),
       })
       await text('已解析').waitFor()
       await click('协作学习')
@@ -256,6 +260,32 @@ async function main() {
       await click('生成学习方案')
       await text('存在负权边').waitFor()
       console.log('PASS worked graph with independent distance check and negative-edge refusal')
+      await input('学习目标').fill('按欧姆定律，U=12V，R=4Ω，求电流？条件概率 P(A∩B)=0.12，P(B)=0.3，求 P(A|B)？什么是地质年代表？')
+      await click('生成学习方案')
+      await text('已按教材讲解 2/3 问').waitFor()
+      await text('I = 3 A').waitFor()
+      await text('P(A|B) = 2/5').waitFor()
+      await text('没有找到对应材料').waitFor()
+      await text('已按教材讲解 2/3 问').scrollIntoViewIfNeeded()
+      await shot('seminar')
+      await input('第 1 问的思路').fill('电流减半')
+      await click('对照答案')
+      await text('按 I=U/R，电流减半').waitFor()
+      assert.equal(await input('第 2 问的思路').inputValue(), '')
+      await click('学习进度')
+      const trends = page.getByRole('region', {name:'跨课复习'})
+      await trends.getByLabel('可用复习时间').fill('17')
+      await click('生成跨课建议')
+      await trends.getByText(/近 7 天作答/).first().waitFor()
+      await trends.scrollIntoViewIfNeeded()
+      await shot('trends')
+      const recommendation = trends.getByRole('article').first()
+      const allocated = Number((await recommendation.innerText()).match(/(\d+) 分钟/)[1])
+      assert.ok(allocated > 0 && allocated <= 17)
+      await recommendation.getByRole('button', {name:/去复习/}).click()
+      await page.getByRole('dialog').getByText('复习规划',{exact:true}).first().waitFor()
+      assert.equal(await page.getByRole('dialog').locator('input[type="number"][max="180"]').first().inputValue(), String(allocated))
+      console.log('PASS multi-question tutoring, drills, course history and deliberate transfer', allocated)
     }
     assert.deepEqual(errors, [])
   } catch (err) {

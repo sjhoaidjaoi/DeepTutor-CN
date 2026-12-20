@@ -20,6 +20,7 @@ import type { Doubt } from '@/lib/cn-study-api'
 import { CourseTraining, type TrainingActions } from './CourseTraining'
 import { useCourseDraft } from './courseBridge'
 import { StudyNext } from './StudyNext'
+import { StudyTrends } from './StudyTrends'
 import { CourseTeam } from './CourseTeam'
 import { LiveLesson } from './LiveLesson'
 
@@ -82,6 +83,7 @@ function CatalogPanel({ extras, workspace, doubts, refresh, selection, select }:
     id: string
     revision: number
     ref: string
+    budget?: number
     lesson: Parameters<TrainingActions['chooseReference']>[1]
   } | null>(null)
   useEffect(() => {
@@ -120,10 +122,11 @@ function CatalogPanel({ extras, workspace, doubts, refresh, selection, select }:
     if (
       !current.archived &&
       current.revision === target.revision &&
-      !current.timed_attempt &&
-      current.links.some(s => s.id === target.ref && !s.unavailable)
+      !current.timed_attempt
     ) {
-      training.current?.chooseReference(target.ref, target.lesson)
+      if (target.budget) training.current?.chooseBudget(target.budget)
+      else if (current.links.some(s => s.id === target.ref && !s.unavailable))
+        training.current?.chooseReference(target.ref, target.lesson)
     }
   }, [current])
   const fresh =
@@ -447,6 +450,25 @@ function CatalogPanel({ extras, workspace, doubts, refresh, selection, select }:
           progress: (
             <>
               {progressView || '请选择一门课程'}
+              {process.env.NEXT_PUBLIC_CN_CHAT_HOME === '1' && !blocked && !locked && currentId && (
+                <StudyTrends
+                  key={JSON.stringify([workspace,currentId,courses.map(c => [c.id,c.revision])])}
+                  workspace={workspace}
+                  courses={courses.filter(c => !c.archived).sort((a,b) => Number(b.id === currentId)-Number(a.id === currentId))}
+                  choose={(id, budget) => {
+                    const picked = courses.find(c => c.id === id && !c.archived && !c.timed_attempt)
+                    if (!picked || busy) return
+                    planned.current = null
+                    if (budget && id === currentId) training.current?.chooseBudget(budget)
+                    else if (budget) planned.current = { id, budget, revision:picked.revision, ref:'', lesson:undefined }
+                    select?.({course:picked.course, term:picked.term})
+                    setSelected(id)
+                    setError('')
+                    setForm('')
+                    setPanel('training')
+                  }}
+                />
+              )}
               {process.env.NEXT_PUBLIC_CN_CHAT_HOME === '1' && (
                 <StudyNext
                   workspace={workspace}

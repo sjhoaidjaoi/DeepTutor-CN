@@ -5,6 +5,7 @@ import { ArrowLeft, BookOpenCheck, LoaderCircle } from 'lucide-react'
 import { useStudentRequest } from '../shared'
 import { type Edition } from './catalog'
 import type { Question, Extraction } from './domain'
+import { LocalTrack } from './Loop'
 import { Listening } from './Listening'
 
 type Document = Extraction & { questions: Question[] }
@@ -108,7 +109,7 @@ export function ExamAudio({
         </select>
       )}
       {file ? (
-        <audio className="w-full" controls src={file} />
+        <LocalTrack key={file} file={file} />
       ) : tracks[choice] ? (
         <Listening key={tracks[choice].url} q={{ ...question, audio: tracks[choice].url }} />
       ) : (

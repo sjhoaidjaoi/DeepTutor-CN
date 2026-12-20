@@ -48,6 +48,7 @@ import { PrivateImport } from './import'
 import PublicSheet, { type Draft } from './PublicSheet'
 import { OpenExam } from './OpenExam'
 import { Sheet } from './Sheet'
+import { Prep } from './Prep'
 import { RevisionBook } from './RevisionBook'
 
 const covers = [
@@ -353,6 +354,7 @@ export function Gallery({
       <Sheet
         run={data.run}
         revisions={data.revisions}
+        causes={data.causes}
         favorites={data.favorites}
         setBank={setBank}
         star={star}
@@ -409,6 +411,7 @@ export function Gallery({
           错题整理{wrong > 0 && <span>{wrong}</span>}
         </button>
       </div>
+      <Prep all={all} bank={data} setBank={setBank} />
       <RevisionBook bank={data} setBank={setBank} />
       {message && <div role="status">{message}</div>}
       {tool === 'import' && (

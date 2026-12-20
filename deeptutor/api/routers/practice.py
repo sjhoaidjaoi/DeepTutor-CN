@@ -333,6 +333,29 @@ def upload_course_material(course_id: str, response: Response, revision: int = Q
         raise HTTPException(503, "STUDY_UNAVAILABLE") from exc
 
 
+class TrendSelection(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    ids: list[str] = Field(min_length=1, max_length=12)
+    minutes: int = Field(ge=3, le=180, strict=True)
+
+
+@router.post("/cn/v1/study-trends")
+def study_trends(response: Response, payload: TrendSelection):
+    from deeptutor.services.cn_study import team
+
+    store = _doubts(response)
+    try:
+        return team.trends(store, payload.ids, payload.minutes)
+    except RevisionConflict as exc:
+        raise HTTPException(409, "COURSE_BUSY_OR_CHANGED") from exc
+    except LookupError as exc:
+        raise HTTPException(404, "COURSE_UNAVAILABLE") from exc
+    except ValueError as exc:
+        raise HTTPException(422, "INVALID_SELECTION") from exc
+    except (OSError, sqlite3.Error) as exc:
+        raise HTTPException(503, "STUDY_UNAVAILABLE") from exc
+
+
 @router.get("/cn/v1/courses/{course_id}/team/history")
 def course_team_history(response: Response, course_id: str):
     from deeptutor.services.cn_study import team_memory

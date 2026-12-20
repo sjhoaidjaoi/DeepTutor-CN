@@ -112,6 +112,87 @@ module.exports = async function cet(page, shot) {
     await root.getByText('返回四六级真题').click()
     await root.getByRole('heading', { name: '四六级真题' }).waitFor()
     console.log('CHECK CET revision, disabled AI, homepage shortcut and reloaded completion')
+    // Isolated exercise and eight seconds of generated PCM, no request leaves Chrome.
+    const api = new URL('/api/question-notebook/practice/cn/v1/student', page.url()).href
+    const desk = async () => (await page.request.get(api + '/desk')).json()
+    const save = async (state, data) => {
+      const response = await page.request.post(api + '/save', {
+        headers: { 'X-Student-Identity': state.identity },
+        data: { area:'exams', revision:state.sections.exams.revision, data },
+      })
+      assert.equal(response.status(), 200)
+    }
+    const state = await desk()
+    const data = state.sections.exams.data
+    const q = { id:'loop-local',subject:'英语四级',kind:'听力',chapter:'听力',
+      options:['First','Second'],stem:'Test loop.',answer:'A',source:'本机练习',
+      explanation:'Synthetic example.',difficulty:'基础',audio:'https://example.org/loop.wav' }
+    await save(state, { ...data, privateQuestions:[...data.privateQuestions,q],
+      records:{...data.records,[q.id]:{wrong:true,attempts:1,misses:1}} })
+    const bytes = Buffer.alloc(44+8*8000*2)
+    bytes.write('RIFF',0)
+    bytes.writeUInt32LE(bytes.length-8,4)
+    bytes.write('WAVEfmt ',8)
+    bytes.writeUInt32LE(16,16)
+    bytes.writeUInt16LE(1,20)
+    bytes.writeUInt16LE(1,22)
+    bytes.writeUInt32LE(8000,24)
+    bytes.writeUInt32LE(16000,28)
+    bytes.writeUInt16LE(2,32)
+    bytes.writeUInt16LE(16,34)
+    bytes.write('data',36)
+    bytes.writeUInt32LE(bytes.length-44,40)
+    for (let i=0; i<64000; i++) bytes.writeInt16LE(Math.round(500*Math.sin(i*.17)),44+2*i)
+    await page.route(q.audio, route => route.fulfill({ contentType:'audio/wav',body:bytes,
+      status:206,headers:{'content-range':'bytes 0-'+(bytes.length-1)+'/'+bytes.length,'accept-ranges':'bytes'} }))
+    await page.reload({waitUntil:'domcontentloaded'})
+    const prep = () => root.getByText('错题专项备考',{exact:true}).click()
+    await prep()
+    await root.getByLabel('备考级别').selectOption('英语四级')
+    await root.getByLabel('备考题型').selectOption('听力')
+    await click('开始专项训练')
+    await click('播放原音')
+    await button('标记起点').waitFor()
+    await click('暂停听力')
+    const audio = root.locator('audio').first()
+    await audio.evaluate(a=>{a.currentTime=1})
+    await click('标记起点')
+    await audio.evaluate(a=>{a.currentTime=2})
+    await click('标记终点')
+    await button('暂停循环').waitFor()
+    await click('播放原音')
+    await button('暂停听力').waitFor()
+    assert.equal(await button('暂停循环').count(), 1, 'pause and resume keep the chosen interval')
+    assert.ok(await audio.evaluate(el => new Promise(resolve => {
+      let saw = false
+      const check = () => {
+        if (el.currentTime>1.45) saw=true
+        else if (saw && el.currentTime<1.3) resolve(true)
+      }
+      el.addEventListener('timeupdate',check)
+      setTimeout(()=>{el.removeEventListener('timeupdate',check);resolve(false)},3600)
+    })), 'audio actually crossed midpoint and rewound')
+    await shot('listening-loop')
+    await click('暂停听力')
+    await click('清除区间')
+    await click('B Second')
+    await click('提交试卷')
+    await click('确认交卷')
+    await root.getByLabel('记录错因').first().selectOption('听辨困难')
+    await synced()
+    await click('完成回顾')
+    await synced()
+    await prep()
+    await root.getByLabel('备考级别').selectOption('英语四级')
+    await root.getByLabel('筛选错因').selectOption('听辨困难')
+    await root.getByText(/听力 1 题 .*反复出错 1 题/).waitFor()
+    const updated = await desk()
+    assert.equal(updated.sections.exams.data.causes[q.id], '听辨困难')
+    await save(updated,data)
+    await page.unroute(q.audio)
+    await page.reload({ waitUntil:'domcontentloaded' })
+    await root.getByRole('heading', { name:'四六级真题' }).waitFor()
+    console.log('CHECK local PCM playback loop, error causes and adaptive CET practice')
   }
   console.log('CHECK CET gallery, continuous paper, save, restore, mark and scoring')
 }

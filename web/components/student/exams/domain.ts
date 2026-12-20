@@ -205,6 +205,7 @@ export type Revision = {
 }
 
 export type Bank = {
+  causes?: Record<string, string>
   revisions?: Revision[]
   archived?: Question[]
   privateQuestions: Question[]

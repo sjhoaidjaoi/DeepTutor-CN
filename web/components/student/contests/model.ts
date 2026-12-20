@@ -44,6 +44,7 @@ type Status = {
   level: number
 }
 export type Preferences = {
+  plans?: Record<string, { stage: string; done: string[]; note: string; date?: string; deadline?: string }>
   school: string
   major: string
   grade: string

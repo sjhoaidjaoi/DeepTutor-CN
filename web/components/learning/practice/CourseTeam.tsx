@@ -6,6 +6,7 @@ import { useStudyChat, ChatPane, Student, Tutor, Welcome, StudyComposer, chip } 
 import { Network, SlidersHorizontal, History } from 'lucide-react'
 import { streamLesson, study, type Course } from '@/lib/course-library'
 import { TeamPlan, PassageQuote, type PlanRow, type Passage } from './TeamPlan'
+import { Seminar, type Unit, type Drill } from './Seminar'
 import { useTeamHandoff } from './courseBridge'
 
 const titles: Record<string, string> = {
@@ -28,6 +29,8 @@ const titles: Record<string, string> = {
   ai_review: '交叉核验',
 }
 type Branch = {
+  units?: Unit[]
+  drills?: Drill[]
   answer?: string
   evidence?: number[]
   native?: { text: string; capability: string }
@@ -526,6 +529,7 @@ function TeamPanel({ workspace, course, courses, transfer }: Omit<Props, 'active
               <p className="whitespace-pre-wrap">
                 {b.text.replace(/\[\[CIT-1-0*(\d+)\]\]/g, '依据 $1')}
               </p>
+              <Seminar key={result.receipt} units={b.units} drills={b.drills} sources={result.sources} />
               {b.answer && (
                 <details className="rounded-lg border border-border px-3 py-2">
                   <summary className="cursor-pointer text-xs">作答后核对参考答案</summary>

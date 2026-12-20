@@ -19,12 +19,14 @@ import { Paper } from './paper'
 import { PhotoAnswer } from './session'
 import { ExamAudio } from './OpenExam'
 import { Listening } from './Listening'
+import { Cause } from './Prep'
 import { RevisionStart } from './RevisionBook'
 import { inspectEnglish } from './revision'
 
 type Props = {
   run: Run
   revisions?: Revision[]
+  causes?: Record<string, string>
   favorites: string[]
   setBank: Dispatch<SetStateAction<Bank>>
   star: (id: string) => void
@@ -40,7 +42,7 @@ function section(q?: Question) {
   return q?.section || q?.chapter
 }
 const scrollTop = () => document.querySelector('.sv-body')?.scrollTo?.({ top: 0 })
-export function Sheet({ run: r, setBank, star, back, favorites, revisions = [] }: Props) {
+export function Sheet({ run: r, setBank, star, back, favorites, revisions = [], causes }: Props) {
   const [tool, select] = useState<'map' | 'export' | 'scratch' | 'confirm' | ''>('')
   const done = r.finished !== undefined
   const answered = r.answers.filter(a => a.trim()).length
@@ -400,6 +402,9 @@ export function Sheet({ run: r, setBank, star, back, favorites, revisions = [] }
                     {q.explanation ||
                       (objective(q) && !q.answer ? '暂无可靠答案，暂不计分。' : '暂无补充说明。')}
                   </p>
+                  {objective(q) && q.answer && answer !== q.answer && (
+                    <Cause id={q.id} value={causes?.[q.id]} setBank={setBank} />
+                  )}
                   {revision && (
                     <RevisionStart
                       row={revision}
