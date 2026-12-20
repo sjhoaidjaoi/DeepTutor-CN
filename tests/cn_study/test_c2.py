@@ -165,6 +165,20 @@ def test_budget_comparison_preserves_completed_and_explains_deferral(course):
     assert course("resume", 60_000)["comparison"] == applied["comparison"]
 
 
+def test_earlier_deadline_reduces_available_budget_without_changing_total(course):
+    prefs = dict(goal="stack", minutes=20, locked=["pop"])
+    save(course, **prefs)
+    shorter = prefs | {"deadline_ms": 600_000}
+    preview = course("plan", **shorter)
+    comparison = preview["comparison"]
+    assert comparison["trigger"] == "budget"
+    assert (comparison["before_total"], comparison["after_total"]) == (20, 20)
+    assert (comparison["before_budget"], comparison["budget"]) == (20, 10)
+    assert comparison["remaining"] <= 10
+    applied = course("save", preview_id=preview["preview_id"], **shorter)
+    assert applied["comparison"] == dict(comparison, applied=True)
+
+
 @pytest.mark.parametrize("action", ["submit", "skip", "omit"])
 def test_comparison_after_incorrect_answer_or_skip_respects_prerequisites(course, action):
     execution = save(course, goal="stack", minutes=20)

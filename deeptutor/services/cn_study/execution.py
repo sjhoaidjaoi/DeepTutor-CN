@@ -67,10 +67,15 @@ class Execution:
         self.db.execute("INSERT OR REPLACE INTO review_plans VALUES(?,?,?)",
                         (*self.scope, json.dumps(self.row)))
 
-    def comparison(self, before, proposal, trigger, condition=""):
+    def comparison(self, before, proposal, trigger="preview", condition=""):
         costs = proposal["minutes"]
         after = proposal["plan"]
         omissions = proposal["omissions"]
+        previous = self.row["prefs"]
+        before_budget = allowance(previous, self.now, proposal["execution"]["spent_ms"]) // MINUTE
+        after_total = proposal["prefs"]["minutes"]
+        if trigger == "preview" and (after_total < previous["minutes"] or proposal["budget"] < before_budget):
+            trigger = "budget"
         rows = []
         for key in dict.fromkeys([*before, *after]):
             prior = before.index(key) + 1 if key in before else None
@@ -86,7 +91,7 @@ class Execution:
             rows.append(dict(condition=key, minutes=costs[key], before=prior,
                              after=following, reason=reason))
         return dict(trigger=trigger, condition=condition, tasks=rows,
-                    before_total=self.row["prefs"]["minutes"], after_total=proposal["prefs"]["minutes"],
+                    before_total=previous["minutes"], after_total=after_total, before_budget=before_budget,
                     budget=proposal["budget"], remaining=sum(costs[key] for key in after))
 
     def confirm(self, cmd, preview):

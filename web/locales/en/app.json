@@ -6,6 +6,7 @@
   "c2.trigger.incorrect": "The answer to {{task}} was incorrect. Here are the suggested remaining tasks.",
   "c2.trigger.skipped": "You skipped {{task}}. Here are the suggested remaining tasks.",
   "c2.comparisonBudget": "Total budget {{before_total}} → {{after_total}} minutes · New plan uses {{remaining}} of {{budget}} minutes left",
+  "c2.remainingChange": "Remaining budget {{before_budget}} → {{budget}} minutes",
   "c2.positions": "Old position {{before}} → new position {{after}}",
   "c2.disposition.added": "Added",
   "c2.disposition.deferred": "Deferred",

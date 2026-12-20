@@ -204,12 +204,15 @@ function disposition(before: number | null, after: number | null, reason: string
 
 function Comparison({ comparison }: { comparison: NonNullable<Session['comparison']> }) {
   const { t } = useTranslation()
-  const { trigger, condition, before_total, after_total, remaining, budget, tasks, applied } = comparison
+  const { trigger, condition, before_total, after_total, before_budget, remaining, budget, tasks, applied } = comparison
   return (
     <section className="space-y-2 rounded-lg border border-border p-3" aria-label={t('c2.comparison')}>
       <p><strong>{t('c2.comparison')}</strong> · {t(applied ? 'c2.applied' : 'c2.proposed')}</p>
       <p>{t('c2.trigger.' + trigger, { task: condition ? t('study.' + condition) : '' })}</p>
       <p className={subtle}>{t('c2.comparisonBudget', { before_total, after_total, remaining, budget })}</p>
+      {before_budget !== undefined && before_budget !== budget && (
+        <p className={subtle}>{t('c2.remainingChange', { before_budget, budget })}</p>
+      )}
       <ul className="space-y-2">
         {tasks.map(({ condition: key, minutes, before, after, reason }) => (
           <li key={key}>

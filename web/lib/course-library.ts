@@ -88,6 +88,7 @@ export type Session = {
     applied?: boolean
     before_total: number
     after_total: number
+    before_budget?: number
     budget: number
     remaining: number
     tasks: { condition: string; minutes: number; before: number | null; after: number | null; reason: string }[]

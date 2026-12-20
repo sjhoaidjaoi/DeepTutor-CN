@@ -453,8 +453,7 @@ def run(store: DoubtStore, course_id: str, command: dict, *, now=None, transacti
         result = _recommend(execution, records, command, available)
         comparison = None
         if execution.revision and action in {"plan", "save"} and not command.get("new_round"):
-            trigger = "budget" if result["prefs"]["minutes"] < execution.row["prefs"]["minutes"] else "preview"
-            comparison = execution.comparison(before, result, trigger)
+            comparison = execution.comparison(before, result)
         if action == "save":
             same = (not command.get("request_id") and execution.revision
                     and execution.row["preview_id"] == command.get("preview_id")

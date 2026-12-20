@@ -28,3 +28,15 @@ it.each([
   expect(comparison.getByText(/old position 2 → new position 1/i)).toBeVisible()
   expect(comparison.getByText(omitted)).toBeVisible()
 })
+
+it('shows the remaining budget change when the total minutes stay the same', () => {
+  const session = {
+    plan: [],
+    comparison: {
+      trigger: 'budget', condition: '', before_total: 20, after_total: 20,
+      before_budget: 20, budget: 10, remaining: 7, tasks: [],
+    },
+  } as Session
+  render(<Changes session={session} newRound={false} />)
+  expect(screen.getByText(/remaining budget 20 → 10 minutes/i)).toBeVisible()
+})
