@@ -324,6 +324,7 @@ def test_unreviewed_drill_never_certifies_and_expired_attempt_recovers(tmp_path)
 @pytest.mark.parametrize("review_at_open, change, reason", [
     (True, "hint", "assisted"),
     (True, "version", "version"),
+    (False, "version", "version"),
     (True, "revoke", "review_revoked"),
     (False, "approve", "reviewed_later"),
 ])

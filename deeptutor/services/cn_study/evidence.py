@@ -159,7 +159,7 @@ def project(records, tasks, approved, available):
                 # A late help report converts an earlier independent answer into
                 # training, which may invalidate a subsequent attempt's interval.
                 reason = "too_soon"
-            elif row.get("approved_at_open") and row["item_version"] != bank.version(key):
+            elif row["item_version"] != bank.version(key):
                 reason = "version"
             elif row.get("approved_at_open") and not reviewed:
                 reason = "review_revoked"
