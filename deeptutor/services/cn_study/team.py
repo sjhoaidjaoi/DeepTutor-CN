@@ -13,6 +13,7 @@ from uuid import uuid4
 
 from . import course_files, disciplines, evidence, personal, formula_check, lesson_agents, live_study, planner, training
 from .agent_runtime import collaborate
+from .execution import has_active_attempt
 from .store import RevisionConflict
 
 # Do not wait for a timed-out branch while asyncio.run tears down its default
@@ -45,14 +46,7 @@ def roles(question, code):
 
 
 def _guard_independent(db, owner):
-    # A learner may have an independent attempt open in another tab/course.
-    # Query only its existence. Do not project another course's answers.
-    if db.execute(
-        "SELECT 1 FROM drills d WHERE d.owner=? AND json_extract(d.payload,'$.status')='open' "
-        "AND NOT EXISTS (SELECT 1 FROM c1_events e WHERE e.owner=d.owner AND "
-        "e.course_id=d.course_id AND e.attempt_id=d.id AND e.kind IN ('submit','skip','expired')) LIMIT 1",
-        (owner,),
-    ).fetchone():
+    if has_active_attempt(db, owner, time_ns()//1_000_000):
         raise RevisionConflict
 
 
@@ -61,7 +55,7 @@ def _guard(db, owner, cid):
     current = live_study._current(db, scope)
     if current and current["state"] in ("answer", "running"):
         raise RevisionConflict
-    if live_study._active(db, scope) or training.Execution(db, scope, time_ns()//1000000).current:
+    if live_study._active(db, scope):
         raise RevisionConflict
     course = db.execute("SELECT course,term,revision FROM courses WHERE owner=? AND id=?",scope).fetchone()
     return tuple(course)

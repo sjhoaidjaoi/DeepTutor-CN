@@ -62,6 +62,7 @@ export type Execution = {
   remaining_ms: number
   window_ms: number | null
   deadline_ms: number | null
+  deadline_remaining_ms?: number | null
   total: number
   completed: string[]
   skipped: string[]
@@ -81,6 +82,18 @@ export type CourseProgress = {
   queue: { state: Execution['state']; remaining: number; completed: number; skipped: number } | null
 }
 export type Session = {
+  evidence_counts?: Record<'passed' | 'pending' | 'practice' | 'unavailable', number>
+  comparison?: {
+    trigger: 'budget' | 'preview' | 'incorrect' | 'skipped' | 'pending_review'
+    condition: string
+    applied?: boolean
+    before_total: number
+    after_total: number
+    before_budget?: number
+    budget: number
+    remaining: number
+    tasks: { condition: string; minutes: number; before: number | null; after: number | null; reason: string }[]
+  } | null
   execution?: Execution | null
   diff?: { added: string[]; removed: string[]; reordered: boolean }
   personal?: string[]

@@ -4,8 +4,8 @@ import json
 from time import time_ns
 from uuid import uuid4
 
-from . import course_files, evidence, lesson_agents as agents, sources
-from .execution import digest
+from . import course_files, lesson_agents as agents, sources
+from .execution import digest, has_active_attempt
 from . import coach, open_practice, progressive
 from .agent_runtime import collaborate
 from .store import RevisionConflict
@@ -25,7 +25,7 @@ def _current(db, scope):
 
 
 def _active(db,scope):
-    return any(r["status"]=="open" for r in evidence.Journal(db,scope).index.values())
+    return has_active_attempt(db, scope[0], time_ns()//1_000_000, scope[1])
 
 
 def _valid(db,scope,task):

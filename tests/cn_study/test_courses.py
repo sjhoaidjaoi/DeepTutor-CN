@@ -165,6 +165,8 @@ def test_source_loss_preserves_attempt_and_blocks_reuse(client, tmp_path, monkey
                                                            request_id=str(uuid4()))).raise_for_status()
     result = post("submit", attempt_id=active["id"], answer="0,hi=mid").json()
     assert result["last"]["correct"] and result["last"]["source_invalid"]
+    assert result["last"]["reason"] == "source_invalid"
+    assert result["evidence_counts"] == dict(passed=0, pending=0, practice=0, unavailable=1)
     assert not result["last"]["citation_id"] and result["plan"] == []
     resumed = post("resume", goal="", citation_id="").json()
     assert resumed["source_invalid"] and not resumed["plan"]
@@ -292,8 +294,12 @@ def test_transfer_boundary_and_retraction(tmp_path, delay, eligible, monkeypatch
     outcome = run(store, cid, payload | dict(action="submit", attempt_id=next_item["id"],
                                              answer=correct), now=11+delay)
     assert outcome["status"]["full"] == ("verified_once" if eligible else "needs_retest")
+    assert outcome["evidence_counts"]["passed"] == int(eligible)
+    assert outcome["last"]["reason"] == ("independent" if eligible else "too_soon")
     revised = run(store, cid, payload | dict(action="report", attempt_id=next_item["id"]), now=12+delay)
     assert revised["status"]["full"] == "needs_retest"
+    assert revised["last"]["reason"] == "assisted"
+    assert revised["evidence_counts"] == dict(passed=0, pending=0, practice=2, unavailable=0)
     with pytest.raises(LookupError):
         run(DoubtStore(tmp_path, "u", "new", ""), cid, payload)
 
@@ -313,6 +319,73 @@ def test_unreviewed_drill_never_certifies_and_expired_attempt_recovers(tmp_path)
     assert done["last"]["correct"] and done["status"]["full"] == "pending_review"
     run(store, cid, base | dict(request_id="c"), now=DAY+3)
     assert not run(store, cid, base | dict(action="resume"), now=DAY+3+1800000)["active"]
+
+
+@pytest.mark.parametrize("review_at_open, change, reason", [
+    (True, "hint", "assisted"),
+    (True, "version", "version"),
+    (False, "version", "version"),
+    (True, "revoke", "review_revoked"),
+    (False, "approve", "reviewed_later"),
+])
+def test_c1_review_changes_explain_loss_of_credit(tmp_path, monkeypatch, review_at_open, change, reason):
+    from deeptutor.services.cn_study import bank, training
+
+    monkeypatch.setattr(training, "REVIEWED_ITEMS", {("full", 1)} if review_at_open else set())
+    store = DoubtStore(tmp_path, "u", "g", "")
+    cid = store.course_change("", 0, "create", {"course": "a", "term": ""})
+    base = dict(minutes=15, focus=[], exclude=[])
+
+    def call(action, now, **options):
+        return run(store, cid, dict(base, action=action, request_id=uuid4().hex, **options), now=now)
+
+    first = call("start", 0, condition="pop")["active"]
+    call("submit", 1, attempt_id=first["id"], answer="8,EMPTY")
+    second = call("start", 1+DAY, condition="full")["active"]
+    if change == "hint":
+        call("hint", 2+DAY, attempt_id=second["id"])
+    answer = bank.solve(second["item"])[0]
+    submitted = call("submit", 3+DAY, attempt_id=second["id"], answer=answer)
+    if change == "version":
+        original = bank.version
+        monkeypatch.setattr(bank, "version", lambda key: 2 if key == "full" else original(key))
+    if change in {"revoke", "approve"}:
+        monkeypatch.setattr(training, "REVIEWED_ITEMS", {("full", 1)} if change == "approve" else set())
+    recovered = call("resume", 4+DAY)
+    assert recovered["last"]["reason"] == reason
+    assert recovered["last"]["timeline"] == submitted["last"]["timeline"]
+    assert recovered["last"]["eligible"] is False
+    assert recovered["evidence_counts"]["passed"] == 0
+    assert recovered["evidence_counts"]["pending"] == (change not in {"hint", "approve"})
+
+
+def test_late_approval_resolves_pending_without_granting_credit_or_prerequisites(tmp_path, monkeypatch):
+    from deeptutor.services.cn_study import bank, training
+
+    store = DoubtStore(tmp_path, "u", "g", "")
+    cid = store.course_change("", 0, "create", {"course": "a", "term": ""})
+    monkeypatch.setattr(training, "REVIEWED_ITEMS", set())
+
+    def call(action, now, **options):
+        cmd = dict(action=action, request_id=uuid4().hex, goal="stack", minutes=15, focus=[], exclude=[])
+        return run(store, cid, cmd | options, now=now)
+
+    first = call("start", 0, condition="full")["active"]
+    call("submit", 1, attempt_id=first["id"], answer=bank.solve(first["item"])[0])
+    transfer = call("start", DAY+1, condition="pop")["active"]
+    answer = bank.solve(transfer["item"])[0]
+    submitted = call("submit", DAY+2, attempt_id=transfer["id"], answer=answer)
+    assert submitted["evidence_counts"]["pending"] == 1
+    monkeypatch.setattr(training, "REVIEWED_ITEMS", {("pop", bank.version("pop"))})
+    preview = call("plan", DAY+3, locked=["mixed"])
+    assert preview["last"]["reason"] == "reviewed_later"
+    assert not preview["last"]["pending_review"] and not preview["last"]["eligible"]
+    assert preview["last"]["timeline"] == submitted["last"]["timeline"]
+    assert preview["evidence_counts"] == dict(passed=0, pending=0, practice=2, unavailable=0)
+    assert preview["status"]["pop"] == "needs_retest"
+    assert training.progress(store, cid)["pending"] == 0
+    assert preview["plan"].index("pop") < preview["plan"].index("mixed")
+    assert "mixed" in preview["blocked"]
 
 
 def test_plans_enforce_budget_dependencies_and_focus():

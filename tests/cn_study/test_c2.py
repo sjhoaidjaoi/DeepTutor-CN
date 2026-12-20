@@ -144,6 +144,89 @@ def test_execution_and_replan(course):
         course("begin", 166000, plan_revision=withdrawn["execution"]["revision"], condition="mixed")
 
 
+def test_budget_comparison_preserves_completed_and_explains_deferral(course):
+    prefs = dict(goal="stack", minutes=20, locked=["mixed"])
+    execution = save(course, **prefs)
+    started = course("begin", 0, condition="pop", plan_revision=execution["revision"])
+    course("submit", 60_000, answer="8,EMPTY", attempt_id=started["active"]["id"],
+           plan_revision=started["execution"]["revision"])
+    shorter = prefs | {"minutes": 10}
+    proposed = course("plan", 60_000, **shorter)
+    comparison = proposed["comparison"]
+    assert (comparison["before_total"], comparison["after_total"], comparison["budget"]) == (20, 10, 9)
+    assert comparison["trigger"] == "budget" and comparison["remaining"] == 6
+    assert proposed["saved"] == ["full", "mixed"] and proposed["plan"] == ["mixed"]
+    tasks = {row["condition"]: row for row in comparison["tasks"]}
+    assert (tasks["mixed"]["before"], tasks["mixed"]["after"]) == (2, 1)
+    assert tasks["full"]["after"] is None and tasks["full"]["reason"] == "deferred"
+    assert "pop" not in tasks and proposed["execution"]["completed"] == ["pop"]
+    applied = course("save", 60_000, preview_id=proposed["preview_id"], **shorter)
+    assert applied["comparison"] == dict(comparison, applied=True)
+    assert course("resume", 60_000)["comparison"] == applied["comparison"]
+
+
+def test_earlier_deadline_reduces_available_budget_without_changing_total(course):
+    prefs = dict(goal="stack", minutes=20, locked=["pop"])
+    save(course, **prefs)
+    shorter = prefs | {"deadline_ms": 600_000}
+    preview = course("plan", **shorter)
+    comparison = preview["comparison"]
+    assert comparison["trigger"] == "budget"
+    assert (comparison["before_total"], comparison["after_total"]) == (20, 20)
+    assert (comparison["before_budget"], comparison["budget"]) == (20, 10)
+    assert comparison["remaining"] <= 10
+    applied = course("save", preview_id=preview["preview_id"], **shorter)
+    assert applied["comparison"] == dict(comparison, applied=True)
+
+
+@pytest.mark.parametrize("action", ["submit", "skip", "omit"])
+def test_comparison_after_incorrect_answer_or_skip_respects_prerequisites(course, action):
+    execution = save(course, goal="stack", minutes=20)
+    command = dict(condition="pop", plan_revision=execution["revision"], request_id="adjustment")
+    if action != "omit":
+        started = course("begin", 0, **(command | {"request_id": "begin"}))
+        command.update(attempt_id=started["active"]["id"], answer="19,EMPTY",
+                       plan_revision=started["execution"]["revision"])
+    result = course(action, 60_000, **command)
+    comparison = result["comparison"]
+    assert comparison["trigger"] == ("incorrect" if action == "submit" else "skipped")
+    assert comparison["condition"] == "pop" and comparison["remaining"] <= comparison["budget"]
+    tasks = {row["condition"]: row for row in comparison["tasks"]}
+    assert tasks["pop"]["reason"] == ("completed" if action == "submit" else "skipped")
+    assert tasks["mixed"]["after"] is None and tasks["mixed"]["reason"] == "dependency"
+    assert "mixed" not in result["execution"]["startable"]
+    assert course(action, 60_001, **command)["comparison"] == comparison
+
+
+@pytest.mark.parametrize("answer,grade", [("8", "partial"), ("unknown", "unknown")])
+def test_pending_answer_explains_why_dependent_tasks_remain_blocked(course, answer, grade):
+    execution = save(course, goal="stack", minutes=20)
+    started = course("begin", 0, condition="pop", plan_revision=execution["revision"])
+    result = course("submit", 1000, attempt_id=started["active"]["id"], answer=answer,
+                    plan_revision=started["execution"]["revision"])
+    assert result["last"]["grade"] == grade and result["last"]["pending_review"]
+    comparison = result["comparison"]
+    assert comparison["trigger"] == "pending_review" and comparison["condition"] == "pop"
+    assert next(row for row in comparison["tasks"] if row["condition"] == "mixed")["reason"] == "dependency"
+    assert "mixed" not in result["execution"]["startable"]
+    assert course("resume", 1000)["comparison"] == comparison
+
+
+@pytest.mark.parametrize("action", ["report", "withdraw"])
+def test_prerequisite_evidence_change_invalidates_the_stored_comparison(course, action):
+    execution = save(course, goal="stack", minutes=20)
+    started = course("begin", 0, condition="pop", plan_revision=execution["revision"])
+    submitted = course("submit", 1000, answer="8,EMPTY", attempt_id=started["active"]["id"],
+                       plan_revision=started["execution"]["revision"])
+    skipped = course("omit", 2000, condition="full", plan_revision=submitted["execution"]["revision"])
+    assert skipped["comparison"] and skipped["plan"] == ["mixed"]
+    old = submitted["last"]
+    revised = course(action, 3000, attempt_id=old["id"], base_revision=old["revision"])
+    assert revised["plan"] == [] and revised["execution"]["blocked"] == ["mixed"]
+    assert revised["comparison"] is None
+    assert course("resume", 4000)["comparison"] is None
+
+
 @pytest.mark.parametrize("deadline,limit", [(None, 181000), (180100, 180100)])
 def test_expiry_caps_clock_and_never_awards_credit(course, deadline, limit):
     plan = save(course, minutes=3, focus=["pop"], deadline_ms=deadline)
@@ -160,6 +243,8 @@ def test_early_skip_does_not_forge_attempt(course):
     skipped = course("omit", condition="pop", plan_revision=saved["revision"])
     assert not skipped["history"] and not skipped["plan"]
     assert skipped["execution"]["blocked"] == ["mixed"]
+    assert not skipped["feasible"]
+    assert next(row for row in skipped["comparison"]["tasks"] if row["condition"] == "mixed")["reason"] == "dependency"
     with pytest.raises(RevisionConflict):
         course("begin", condition="mixed", plan_revision=skipped["execution"]["revision"])
     restarted = save(course, new_round=True)
@@ -211,11 +296,14 @@ def test_custom_estimate_and_correction(course):
 
 def test_deadline_during_pause_and_exam_end(course):
     saved = save(course, deadline_ms=210000)
+    assert saved["window_ms"] is None and saved["deadline_remaining_ms"] == 210000
     key = saved["startable"][0]
     active = course("begin", 100, condition=key, plan_revision=saved["revision"])
-    course("pause", 5100, plan_revision=active["execution"]["revision"])
+    paused = course("pause", 5100, plan_revision=active["execution"]["revision"])
+    assert paused["execution"]["deadline_remaining_ms"] == 204900
     expired = course("resume", 210000)
     assert expired["execution"]["spent_ms"] == 5000 and expired["conflict"] == "EXAM_ENDED"
+    assert expired["execution"]["deadline_remaining_ms"] == 0
     assert not expired["active"] and expired["budget"] == 0
 
 

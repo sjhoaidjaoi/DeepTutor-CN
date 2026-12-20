@@ -41,10 +41,13 @@ class Journal:
         self.scope = scope
         self.index = {}
         self.receipts = {}
+        self._other_items = None
         for source in db.execute(
-            "SELECT payload FROM drills WHERE owner=? AND course_id=? ORDER BY rowid", scope
+            "SELECT rowid,payload FROM drills WHERE owner=? AND course_id=? ORDER BY rowid", scope
         ):
-            row = json.loads(source[0])
+            row = json.loads(source[1])
+            if row.get("role") == "transfer":
+                row["seen_elsewhere"] = self.seen_elsewhere(row.get("fingerprint"), before=source[0])
             self._add(row)
         if not db.execute("SELECT 1 FROM sqlite_master WHERE name='c1_events'").fetchone():
             return  # Read-only summaries of pre-C1 courses must not migrate the database.
@@ -56,6 +59,15 @@ class Journal:
             data = json.loads(payload)
             self.receipts[key, kind, request] = data
             _apply(self.index[key], kind, at, data)
+
+    def seen_elsewhere(self, fingerprint, *, before=None):
+        if self._other_items is None:
+            self._other_items = dict(self.db.execute(
+                "SELECT json_extract(payload,'$.fingerprint'),MIN(rowid) FROM drills "
+                "WHERE owner=? AND course_id<>? GROUP BY 1", self.scope,
+            ))
+        earlier = self._other_items.get(fingerprint) if fingerprint else None
+        return earlier is not None and (before is None or earlier < before)
 
     def _add(self, row):
         row.update(revision=0, timeline=[], appealed=False, withdrawn=False)
@@ -150,7 +162,7 @@ def project(records, tasks, approved, available):
         elif row["helped"]:
             reason = "assisted"
         elif role == "transfer":
-            if key in seen or row["fingerprint"] in fingerprints:
+            if key in seen or row["fingerprint"] in fingerprints or row.get("seen_elsewhere"):
                 reason = "seen"
             elif not ref or ref["excluded"] or ref["appealed"]:
                 reason = "anchor_invalid"
@@ -159,16 +171,47 @@ def project(records, tasks, approved, available):
                 # A late help report converts an earlier independent answer into
                 # training, which may invalidate a subsequent attempt's interval.
                 reason = "too_soon"
-            elif not reviewed or not row.get("approved_at_open"):
-                reason = "unreviewed"
+            elif row["item_version"] != bank.version(key):
+                reason = "version"
+            elif row.get("approved_at_open") and not reviewed:
+                reason = "review_revoked"
+            elif not row.get("approved_at_open"):
+                reason = "reviewed_later" if reviewed else "unreviewed"
+            elif row["status"] == "closed" and not row["correct"]:
+                reason = "incorrect"
         row["reason"] = reason
-        row["pending_review"] = reason in {"appealed", "partial", "unknown", "unreviewed", "version"}
-        row["eligible"] = reason == "independent" and role == "transfer"
+        row["pending_review"] = reason in {
+            "appealed", "partial", "unknown", "unreviewed", "version", "review_revoked",
+        }
+        row["eligible"] = reason in {"independent", "incorrect"} and role == "transfer"
         if row["status"] == "closed" and not (row["eligible"] and row["correct"]):
             last_training[row["goal"]] = row["closed"]
         seen.add(key)
         fingerprints.add(row.get("fingerprint"))
         by_id[row["id"]] = row
+
+
+def usable_correct_answer(row):
+    """Accept practice evidence without using an attempt retroactively approved."""
+    return (row["correct"] and not row["excluded"] and not row["helped"]
+            and not row["pending_review"] and row["reason"] != "reviewed_later")
+
+
+def counts(records):
+    """Count course-local outcomes without returning attempt IDs or item contents."""
+    totals = {"passed": 0, "pending": 0, "practice": 0, "unavailable": 0}
+    for row in records:
+        if row["status"] != "closed":
+            continue
+        if row["pending_review"]:
+            totals["pending"] += 1
+        elif row["excluded"]:
+            totals["unavailable"] += 1
+        elif row["eligible"] and row["correct"]:
+            totals["passed"] += 1
+        else:
+            totals["practice"] += 1
+    return totals
 
 
 def summarize(records, tasks):

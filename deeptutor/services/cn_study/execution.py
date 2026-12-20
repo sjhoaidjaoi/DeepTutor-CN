@@ -5,7 +5,7 @@ from math import ceil
 from statistics import median
 from uuid import uuid4
 
-from .evidence import WINDOW
+from .evidence import WINDOW, usable_correct_answer
 from .store import RevisionConflict
 
 MINUTE = 60_000
@@ -21,6 +21,32 @@ def allowance(prefs, now, spent):
     if prefs["deadline_ms"] is not None:
         remaining = min(remaining, prefs["deadline_ms"] - now)
     return max(0, remaining)
+
+
+def has_active_attempt(db, owner, now, course_id=None):
+    """Read attempt timing only. A later training request records the expiry."""
+    tables = {row[0] for row in db.execute(
+        "SELECT name FROM sqlite_master WHERE name IN ('review_plans','c1_events')",
+    )}
+    query = ("SELECT d.course_id,d.id,json_extract(d.payload,'$.opened') FROM drills d "
+             "WHERE d.owner=? AND json_extract(d.payload,'$.status')='open'")
+    params = (owner,)
+    if course_id is not None:
+        query += " AND d.course_id=?"
+        params += (course_id,)
+    if "c1_events" in tables:
+        query += (" AND NOT EXISTS (SELECT 1 FROM c1_events e WHERE e.owner=d.owner "
+                  "AND e.course_id=d.course_id AND e.attempt_id=d.id "
+                  "AND e.kind IN ('submit','skip','expired'))")
+    for cid, attempt_id, opened in db.execute(query, params):
+        if opened is not None and now >= opened + WINDOW:
+            continue
+        if "review_plans" in tables:
+            run = Execution(db, (owner, cid), now)
+            if run.current and run.current["id"] == attempt_id and now >= run.stop_at():
+                continue
+        return True
+    return False
 
 
 class Execution:
@@ -55,14 +81,56 @@ class Execution:
 
     def record(self, cmd, *, condition="", attempt="", duration=0):
         self.row["revision"] = uuid4().hex
-        self.db.execute("INSERT OR REPLACE INTO review_plans VALUES(?,?,?)",
-                        (*self.scope, json.dumps(self.row)))
+        self.persist()
         self.db.execute(
             "INSERT INTO review_events(owner,course_id,request_id,digest,revision,kind,at_ms,"
             "attempt_id,condition,duration_ms,spent_ms) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
             (*self.scope, cmd.get("request_id") or uuid4().hex, digest(cmd), self.revision,
              cmd["action"], self.now, attempt, condition, duration, self.row["spent"]),
         )
+
+    def persist(self):
+        self.db.execute("INSERT OR REPLACE INTO review_plans VALUES(?,?,?)",
+                        (*self.scope, json.dumps(self.row)))
+
+    def comparison(self, before, proposal, trigger="preview", condition=""):
+        costs = proposal["minutes"]
+        after = proposal["plan"]
+        omissions = proposal["omissions"]
+        previous = self.row["prefs"]
+        before_budget = allowance(previous, self.now, proposal["execution"]["spent_ms"]) // MINUTE
+        after_total = proposal["prefs"]["minutes"]
+        if trigger == "preview" and (after_total < previous["minutes"] or proposal["budget"] < before_budget):
+            trigger = "budget"
+        rows = []
+        for key in dict.fromkeys([*before, *after]):
+            prior = before.index(key) + 1 if key in before else None
+            following = after.index(key) + 1 if key in after else None
+            if following is None:
+                reason = omissions.get(key, "unavailable")
+            elif key in proposal["remediation"]:
+                reason = "remediation"
+            elif key in proposal["due"]:
+                reason = "due"
+            else:
+                reason = "selected"
+            rows.append(dict(condition=key, minutes=costs[key], before=prior,
+                             after=following, reason=reason))
+        return dict(trigger=trigger, condition=condition, tasks=rows,
+                    before_total=previous["minutes"], after_total=after_total, before_budget=before_budget,
+                    budget=proposal["budget"], remaining=sum(costs[key] for key in after))
+
+    def current_comparison(self, proposal):
+        saved = self.row.get("comparison")
+        if not saved:
+            return None
+        # The saved adjustment is historical. Show it only while its tasks and
+        # reasons still agree with the current proposal.
+        before = [row["condition"] for row in saved["tasks"] if row["before"] is not None]
+        current = self.comparison(before, proposal, saved["trigger"], saved["condition"])
+        if current["tasks"] == saved["tasks"]:
+            return saved
+        return None
 
     def confirm(self, cmd, preview):
         if self.current:
@@ -106,6 +174,7 @@ class Execution:
         self.row["tasks"].remove(c["condition"])
         self.row["completed" if cmd["action"] == "submit" else "skipped"].append(c["condition"])
         self.row["current"] = None
+        self.row.pop("comparison", None)
         self.record(cmd, attempt=c["id"], condition=c["condition"], duration=c["duration"])
 
     def control(self, cmd, active):
@@ -132,8 +201,7 @@ class Execution:
         self.record(cmd, condition=c["condition"], attempt=c["id"], duration=c["duration"])
 
     def estimates(self, records, tasks):
-        usable = {r["id"] for r in records if r["status"] == "closed" and not r["excluded"]
-                  and not r["helped"] and not r["pending_review"] and r["correct"]}
+        usable = {r["id"] for r in records if r["status"] == "closed" and usable_correct_answer(r)}
         samples = {k: [] for k in tasks}
         for attempt, key, duration in self.db.execute(
             "SELECT attempt_id,condition,duration_ms FROM review_events "
@@ -164,7 +232,9 @@ class Execution:
         return dict(state=state, revision=self.revision, spent_ms=spent, remaining_ms=remaining,
                     condition=c["condition"] if c else "", source_invalid=invalid,
                     window_ms=self.stop_at() - self.now if c else None,
-                    deadline_ms=prefs["deadline_ms"], total=prefs["minutes"],
+                    deadline_ms=prefs["deadline_ms"],
+                    deadline_remaining_ms=None if prefs["deadline_ms"] is None else max(0, prefs["deadline_ms"] - self.now),
+                    total=prefs["minutes"],
                     blocked=blocked, completed=row["completed"], skipped=row["skipped"],
                     startable=[k for k in row["tasks"] if k not in blocked and not invalid
                                and costs[k] * MINUTE <= remaining and not c])

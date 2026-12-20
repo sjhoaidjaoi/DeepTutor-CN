@@ -28,6 +28,7 @@ TASKS = {
 ALL_TASKS = TASKS | disciplines.TASKS
 
 GAPS = {"unseen": 1, "needs_retest": 2, "needs_review": 3, "verified_once": 0, "pending_review": 0}
+ADJUSTMENT_BY_GRADE = {"incorrect": "incorrect", "partial": "pending_review", "unknown": "pending_review"}
 
 
 def _select(status, budget, focus, excluded, locked, ready, costs, *, catalog=TASKS, due=frozenset(), remediate=None):
@@ -74,8 +75,8 @@ def _public(row: dict) -> dict:
 
 def _ready(records):
     latest = {r["condition"]: r for r in records if r["status"] == "closed" and not r["excluded"]}
-    return {k for k, r in latest.items() if r["correct"] and not r["helped"]
-            and not r["pending_review"] and not (k == "pop" and r.get("item_version") != bank.POP_VERSION)}
+    return {k for k, r in latest.items() if evidence.usable_correct_answer(r)
+            and not (k == "pop" and r.get("item_version") != bank.POP_VERSION)}
 
 
 class SourceUnavailable(Exception):
@@ -84,12 +85,20 @@ class SourceUnavailable(Exception):
 
 def _exposures(db, scope):
     # Old lessons store only the primary goal. New lessons also record the topics
-    # from every visible passage. Use the same clock in preview and at drill open.
+    # from every visible passage. A goal's exposure follows the learner across
+    # courses in this workspace without exposing the source course or material.
     times = dict(db.execute(
-        "SELECT goal, MAX(exposed_at) FROM (SELECT goal,exposed_at FROM study_tasks WHERE owner=? AND course_id=? "
-        "UNION ALL SELECT goal,exposed_at FROM course_lessons WHERE owner=? AND course_id=? "
+        "SELECT goal, MAX(exposed_at) FROM (SELECT goal,exposed_at FROM study_tasks WHERE owner=? "
+        "UNION ALL SELECT goal,exposed_at FROM course_lessons WHERE owner=? "
         "UNION ALL SELECT j.value,c.exposed_at FROM course_lessons c,json_each(c.payload,'$.objectives') j "
-        "WHERE c.owner=? AND c.course_id=?) GROUP BY goal", scope * 3))
+        "WHERE c.owner=?) GROUP BY goal", (scope[0],) * 3))
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='c1_events'").fetchone():
+        for goal, at in db.execute(
+            "SELECT json_extract(d.payload,'$.goal'),MAX(e.at_ms) FROM c1_events e JOIN drills d "
+            "ON d.owner=e.owner AND d.course_id=e.course_id AND d.id=e.attempt_id "
+            "WHERE e.owner=? AND e.kind IN ('hint','explain') GROUP BY 1", (scope[0],),
+        ):
+            times[goal] = max(at, times.get(goal) or 0)
     # Cross-course explanations affect the same learner/objective, even when the
     # next transfer opens from another course. Never expose a source course ID.
     if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='team_exposures'").fetchone():
@@ -311,6 +320,8 @@ def run(store: DoubtStore, course_id: str, command: dict, *, now=None, transacti
         evidence.project(records, ALL_TASKS, REVIEWED_ITEMS, available)
         active = next((r for r in reversed(records) if r["status"] == "open"), None)
         execution = Execution(db, scope, now)
+        before = execution.row["tasks"].copy()
+        adjustment = None
         if execution.current and now >= execution.stop_at():
             journal.append(active, "expired", active["id"], execution.stop_at(), {})
             execution.finish({"action": "expired", "request_id": "expire-" + active["id"]})
@@ -331,6 +342,8 @@ def run(store: DoubtStore, course_id: str, command: dict, *, now=None, transacti
                 raise SourceUnavailable
             if action != "begin":
                 execution.control(command, active)
+                if action == "omit":
+                    adjustment = ("skipped", command["condition"])
         if action in {"begin", "start"}:
             if action == "begin":
                 if active:
@@ -370,6 +383,9 @@ def run(store: DoubtStore, course_id: str, command: dict, *, now=None, transacti
                 if role == "transfer" and exposure is not None and now - exposure < DAY:
                     role, reason = "lesson", "too_soon"
                 item = bank.item_for(condition, role)
+                if role == "transfer" and journal.seen_elsewhere(bank.fingerprint(item)):
+                    role, reason = "practice", "seen"
+                    item = bank.item_for(condition, role)
                 active = dict(id=rid, start_id=command["request_id"], condition=condition,
                               goal=goal, citation_id=citation_id, opened=now, status="open",
                               slot=f"{condition}.{role}", role=role, item=item, helped=False,
@@ -420,10 +436,18 @@ def run(store: DoubtStore, course_id: str, command: dict, *, now=None, transacti
                         action == "cancel_appeal" and not r["appealed"]
                     ):
                         raise RevisionConflict("APPEAL_STATE")
+                if action == "submit" and r["role"] == "transfer" and not r["helped"]:
+                    exposure = _exposures(db, scope).get(r["goal"])
+                    if exposure is not None and r["opened"] - DAY < exposure <= now:
+                        journal.append(r, "related_solution", "lesson-exposure/" + request,
+                                       max(r["opened"], exposure), {})
                 journal.append(r, action, request, now, data)
                 if action in {"submit", "skip"}:
                     if execution.current:
                         execution.finish(command)
+                        trigger = "skipped" if action == "skip" else ADJUSTMENT_BY_GRADE.get(data["grade"])
+                        if trigger:
+                            adjustment = (trigger, r["condition"])
                     active = None
                 elif action == "hint" and execution.current:
                     execution.record(command, attempt=r["id"], condition=r["condition"])
@@ -445,6 +469,9 @@ def run(store: DoubtStore, course_id: str, command: dict, *, now=None, transacti
             raise ValueError
         evidence.project(records, ALL_TASKS, REVIEWED_ITEMS, available)
         result = _recommend(execution, records, command, available)
+        comparison = None
+        if execution.revision and action in {"plan", "save"} and not command.get("new_round"):
+            comparison = execution.comparison(before, result)
         if action == "save":
             same = (not command.get("request_id") and execution.revision
                     and execution.row["preview_id"] == command.get("preview_id")
@@ -454,8 +481,12 @@ def run(store: DoubtStore, course_id: str, command: dict, *, now=None, transacti
                     raise RevisionConflict("STALE_PLAN")
                 if not result["feasible"] or not result["plan"]:
                     raise ValueError
+                execution.row["comparison"] = dict(comparison, applied=True) if comparison else None
                 execution.confirm(command, result)
             result = _recommend(execution, records, dict(command, action="resume"), available)
+        if adjustment:
+            execution.row["comparison"] = execution.comparison(before, result, *adjustment)
+            execution.persist()
         completed = [r for r in records if r["status"] == "closed"]
         visible = _public(active) if active else None
         if execution.current and execution.current["since"] is None:
@@ -465,5 +496,7 @@ def run(store: DoubtStore, course_id: str, command: dict, *, now=None, transacti
             "active": visible,
             "last": _public(completed[-1]) if completed and not active else None,
             "history": [_public(r) for r in reversed(records) if r["status"] != "open"] if not active else [],
+            "evidence_counts": evidence.counts(records),
+            "comparison": comparison if action == "plan" else execution.current_comparison(result),
             "explanation": explanation,
         }
