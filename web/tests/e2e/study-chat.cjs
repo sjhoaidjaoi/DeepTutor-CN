@@ -199,6 +199,40 @@ async function main() {
     console.log(
       'PASS draft isolation, upload, forward and reverse reasoning, follow-up, cloze and handoff'
     )
+    if (process.env.NEXT_PUBLIC_CN_CHAT_HOME === '1') {
+      await fresh()
+      await click('协作学习')
+      await page.getByLabel(/程序设计/).first().check()
+      await input('学习目标').fill('比较链式法则和二分查找')
+      await click('生成学习方案')
+      const plan = page.getByRole('region', { name: '复习分配' })
+      await plan.getByText(/共 20 分钟/).waitFor()
+      const row = plan.getByRole('listitem').filter({ hasText: '程序设计' })
+      await row.getByText(/^检查序列是否有序.*区间/).waitFor()
+      await row.getByText(/查看原文.*算法.md/).click()
+      assert.match(await row.locator('blockquote').innerText(), /二分查找.*有序/)
+      assert.doesNotMatch(await row.locator('blockquote').innerText(), /链式法则|第 1 页/)
+      const minutes = Number((await row.innerText()).match(/(\d+) 分钟/)[1])
+      await plan.scrollIntoViewIfNeeded()
+      await shot('evidence')
+      await page.setViewportSize({ width: 390, height: 844 })
+      await click('切换至「程序设计」规划')
+      await noOverflow()
+      assert.equal(await plan.count(), 1)
+      assert.match(await row.innerText(), /算法\.md/)
+      await shot('confirm-mobile')
+      await row.getByText('取消', { exact: true }).click()
+      assert.equal(await page.getByRole('dialog').count(), 0)
+      await click('切换至「程序设计」规划')
+      await row.getByText('确认带入').click()
+      await page.waitForFunction(
+        n => Array.from(document.querySelectorAll('dialog select')).some(x => x.value === 'binary') &&
+          Array.from(document.querySelectorAll('dialog input')).some(x => Number(x.value) === n),
+        minutes
+      )
+      assert.match(await page.getByRole('dialog').innerText(), /算法\.md/)
+      console.log('PASS course evidence, cancel and explicit transfer', minutes)
+    }
     assert.deepEqual(errors, [])
   } catch (err) {
     console.error(errors, String(err).slice(0, 650))
