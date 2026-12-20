@@ -191,6 +191,9 @@ export function Sheet({ run: r, setBank, star, back, favorites }: Props) {
         )}
         {done ? (
           <div role="status">
+            {r.questions.some(q => objective(q) && !q.answer) && (
+              <p>待核题号 {r.questions.flatMap((q, i) => objective(q) && !q.answer ? [number(i)] : []).join('、')} · 不计入正确率和错题重练</p>
+            )}
             {!!scored && (
               <strong>
                 客观题答对 {correct} / {scored}
@@ -319,7 +322,7 @@ export function Sheet({ run: r, setBank, star, back, favorites }: Props) {
                     {q.answer || (objective(q) ? '未核实' : '无配套范文，请对照题目要求自评')}
                   </p>
                   <p>
-                    <b>解析　</b>
+                    <b>{objective(q) && !q.answer ? '待核原因' : r.extracted && /^(原文检索提示|选词回填|听力复盘)/.test(q.explanation) ? '自动定位提示' : '解析'}　</b>
                     {q.explanation}
                   </p>
                   {!objective(q) && r.extracted && (

@@ -3,6 +3,7 @@
 Only catalogue keys travel to this API. Neither a browser URL nor a user document
 can select a remote host. Private drafts never leave the student store.
 """
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from http.client import HTTPException
@@ -247,9 +248,27 @@ def _extract(p, paths):
 
 def _quarantine(result, p):
     blocked = set(DISPUTES.get(edition(p), ())) | set(result.get("conflicts", ()))
+    key = edition(p)
+    counts = Counter(q["position"] for q in result["questions"])
     for q in result["questions"]:
-        if q["position"] in blocked:
-            q.update(answer="", explanation="公开资料的参考答案不一致，暂不计分。")
+        n = q["position"]
+        if n > 55:
+            continue
+        options = [" ".join(value.split()) for value in q.get("options", [])]
+        if n in blocked:
+            reason = "公开资料的参考答案不一致"
+            evidence = "cet_disputes.json" if n in DISPUTES.get(key, ()) else "本次交叉比对"
+        elif any(q.get(field, p[field]) != p[field] for field in ("subject", "year", "month", "paper")):
+            reason, evidence = "题目与套次不符", "套次校验"
+        elif counts[n] > 1:
+            reason, evidence = "题号重复", "题号校验"
+        elif len(set(options)) < len(options):
+            reason, evidence = "选项文本重复", "选项校验"
+        else:
+            continue
+        q.update(answer="", explanation=(
+            f"{p['subject']} · {key} 第{n}题 · {reason}，暂不计分。证据：{evidence}，待复核。"
+        ))
     result["conflicts"] = sorted(blocked)
     result["graded"] = sum(bool(q["answer"]) and q["position"] <= 55 for q in result["questions"])
     return result

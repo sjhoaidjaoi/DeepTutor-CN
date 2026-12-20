@@ -86,6 +86,7 @@ it('keeps original numbers and reveals explanations only after submitting', () =
   fireEvent.click(screen.getByRole('button', { name: '提交试卷' }))
   fireEvent.click(screen.getByRole('button', { name: '确认交卷' }))
   expect(screen.getByText(/test explanation/)).toBeTruthy()
+  expect(screen.getByText(/待核题号 27/)).toBeTruthy()
   expect(screen.getByText('不计分')).toBeTruthy()
   expect(screen.getByText('客观题答对 1 / 1')).toBeTruthy()
 })
@@ -94,4 +95,15 @@ it('limits local writing checks to observable details', () => {
   expect(feedback(writing, 'This this test')).toContain('120–180')
   expect(feedback(writing, 'This this test')).toContain('连续重复')
   expect(feedback({ ...writing, kind: '翻译', stem: '2020年' }, 'An example.')).toContain('2020')
+})
+
+it('retries a failed recording without fetching a real track', async () => {
+  const { Listening } = await import('@/components/student/exams/Listening')
+  const play = vi.spyOn(HTMLMediaElement.prototype, 'play')
+    .mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(undefined)
+  render(<Listening q={{ ...q, kind: '听力', audio: 'https://example.invalid/mock.mp3' }} />)
+  fireEvent.click(screen.getByRole('button', { name: '播放原音' }))
+  fireEvent.click(await screen.findByText('重试播放'))
+  expect(play).toHaveBeenCalledTimes(2)
+  expect(screen.queryByText('重试播放')).toBeNull()
 })

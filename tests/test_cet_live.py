@@ -90,3 +90,45 @@ def test_mislabelled_supplement_does_not_change_bank(monkeypatch):
     live._crosscheck(result,p,b"")
     assert result["questions"][0]["answer"] == "B"
     assert not result["conflicts"]
+
+def test_review_register_and_offline_quarantine():
+    import csv
+    from pathlib import Path
+
+    with Path("docs/cet-review.csv").open(encoding="utf-8-sig") as f:
+        rows = list(csv.DictReader(f))
+    assert len(rows) == 94
+    assert {(r["套次"], int(r["题号"])) for r in rows} == {
+        (k, n) for k, nums in live.DISPUTES.items() for n in nums
+    }
+    for key in ("4-2024-12-2", "6-2024-12-2"):
+        p = dict(PAPER, subject="英语四级" if key[0] == "4" else "英语六级", year=2024, paper=2)
+        sample = [dict(Q, position=int(r["题号"])) for r in rows
+                  if r["套次"] == key and r["合成抽检"] == "1"]
+        assert len(sample) == 5
+        result = live._quarantine(dict(questions=sample + [
+            dict(Q, position=55), dict(Q, position=54, answer=""),
+            dict(Q, position=56, kind="写作", answer="example"),
+        ]), p)
+        assert result["graded"] == 1
+        assert all(not q["answer"] and key in q["explanation"] for q in sample)
+
+
+def test_ambiguous_cache_and_option_spacing():
+    rows = [dict(Q), dict(Q), dict(Q, position=2, options=["a b", " a  b "]),
+            dict(Q, position=3, options=["US", "us"])]
+    result = live._quarantine(dict(questions=rows), PAPER)
+    assert result["graded"] == 1
+    assert [q["answer"] for q in rows] == ["", "", "", "B"]
+    with pytest.raises(ValueError, match="题号异常"):
+        live._assemble(PAPER, rows)
+
+
+def test_reordered_choices_and_cross_edition_cache(monkeypatch):
+    original = live._assemble(PAPER, [Q])
+    reordered = dict(Q, options=["two", "one", "three", "four"], answer="A")
+    monkeypatch.setattr(live.cet_nju, "parse", lambda *_: {1: reordered})
+    checked = live._crosscheck(original, PAPER, b"")
+    assert live._quarantine(checked, PAPER)["graded"] == 0
+    other = live._assemble(dict(PAPER, paper=2), [Q])
+    assert live._quarantine(other, PAPER)["graded"] == 0

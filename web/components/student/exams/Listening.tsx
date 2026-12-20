@@ -63,7 +63,7 @@ export function Listening({ q }: { q: Question }) {
     warn('')
     if (url) {
       // Set the remote URL only after this specific listening track has been requested.
-      if (!a.hasAttribute('src')) a.src = url
+      if (error || !a.hasAttribute('src')) a.src = url
       a.playbackRate = speed
       void a.play().catch(() => {
         warn(
@@ -175,6 +175,7 @@ export function Listening({ q }: { q: Question }) {
       {error && (
         <div className="sv-muted" role="status">
           {error}
+          {url && <button onClick={toggle}>重试播放</button>}
           {url && text ? (
             <button
               onClick={() => {
