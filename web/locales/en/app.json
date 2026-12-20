@@ -4,6 +4,7 @@
   "c2.trigger.budget": "Available time decreased. The proposal uses the remaining time.",
   "c2.trigger.preview": "Recalculated using your current settings, keeping this round’s progress.",
   "c2.trigger.incorrect": "The answer to {{task}} was incorrect. Here are the suggested remaining tasks.",
+  "c2.trigger.pending_review": "The answer to {{task}} is awaiting review. Tasks that depend on it stay blocked.",
   "c2.trigger.skipped": "You skipped {{task}}. Here are the suggested remaining tasks.",
   "c2.comparisonBudget": "Total budget {{before_total}} → {{after_total}} minutes · New plan uses {{remaining}} of {{budget}} minutes left",
   "c2.remainingChange": "Remaining budget {{before_budget}} → {{budget}} minutes",

@@ -10,6 +10,7 @@ it.each([
   ['budget', 'deferred', /available time decreased/i, /higher-priority|other tasks/i],
   ['skipped', 'dependency', /you skipped/i, /prerequisite/i],
   ['incorrect', 'dependency', /was incorrect/i, /prerequisite/i],
+  ['pending_review', 'dependency', /is awaiting review/i, /prerequisite/i],
 ] as const)('shows the before and after queue when triggered by %s', (trigger, reason, heading, omitted) => {
   const session = {
     plan: ['mixed'],

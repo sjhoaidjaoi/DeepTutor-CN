@@ -28,6 +28,7 @@ TASKS = {
 ALL_TASKS = TASKS | disciplines.TASKS
 
 GAPS = {"unseen": 1, "needs_retest": 2, "needs_review": 3, "verified_once": 0, "pending_review": 0}
+ADJUSTMENT_BY_GRADE = {"incorrect": "incorrect", "partial": "pending_review", "unknown": "pending_review"}
 
 
 def _select(status, budget, focus, excluded, locked, ready, costs, *, catalog=TASKS, due=frozenset(), remediate=None):
@@ -428,8 +429,9 @@ def run(store: DoubtStore, course_id: str, command: dict, *, now=None, transacti
                 if action in {"submit", "skip"}:
                     if execution.current:
                         execution.finish(command)
-                        if action == "skip" or data["grade"] == "incorrect":
-                            adjustment = ("skipped" if action == "skip" else "incorrect", r["condition"])
+                        trigger = "skipped" if action == "skip" else ADJUSTMENT_BY_GRADE.get(data["grade"])
+                        if trigger:
+                            adjustment = (trigger, r["condition"])
                     active = None
                 elif action == "hint" and execution.current:
                     execution.record(command, attempt=r["id"], condition=r["condition"])

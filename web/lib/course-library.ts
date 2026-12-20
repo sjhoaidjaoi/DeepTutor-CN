@@ -83,7 +83,7 @@ export type CourseProgress = {
 export type Session = {
   evidence_counts?: Record<'passed' | 'pending' | 'practice' | 'unavailable', number>
   comparison?: {
-    trigger: 'budget' | 'preview' | 'incorrect' | 'skipped'
+    trigger: 'budget' | 'preview' | 'incorrect' | 'skipped' | 'pending_review'
     condition: string
     applied?: boolean
     before_total: number

@@ -198,6 +198,20 @@ def test_comparison_after_incorrect_answer_or_skip_respects_prerequisites(course
     assert course(action, 60_001, **command)["comparison"] == comparison
 
 
+@pytest.mark.parametrize("answer,grade", [("8", "partial"), ("unknown", "unknown")])
+def test_pending_answer_explains_why_dependent_tasks_remain_blocked(course, answer, grade):
+    execution = save(course, goal="stack", minutes=20)
+    started = course("begin", 0, condition="pop", plan_revision=execution["revision"])
+    result = course("submit", 1000, attempt_id=started["active"]["id"], answer=answer,
+                    plan_revision=started["execution"]["revision"])
+    assert result["last"]["grade"] == grade and result["last"]["pending_review"]
+    comparison = result["comparison"]
+    assert comparison["trigger"] == "pending_review" and comparison["condition"] == "pop"
+    assert next(row for row in comparison["tasks"] if row["condition"] == "mixed")["reason"] == "dependency"
+    assert "mixed" not in result["execution"]["startable"]
+    assert course("resume", 1000)["comparison"] == comparison
+
+
 @pytest.mark.parametrize("deadline,limit", [(None, 181000), (180100, 180100)])
 def test_expiry_caps_clock_and_never_awards_credit(course, deadline, limit):
     plan = save(course, minutes=3, focus=["pop"], deadline_ms=deadline)
