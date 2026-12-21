@@ -16101,6 +16101,11 @@ export interface components {
     /** HomeQuestion */
     readonly HomeQuestion: {
       /**
+       * Explain
+       * @default false
+       */
+      readonly explain: boolean;
+      /**
        * Ident
        * Format: uuid
        */

@@ -36,7 +36,7 @@ def main(*, defense=None):
     deps = project / ".pytest_tmp" / "06v-winrt"
     if deps.is_dir():
         sys.path.append(str(deps))
-    dist = ".next-cn06x-multi" if defense else f".next-cn{code}-build"
+    dist = ".next-cn06x-guide" if defense else f".next-cn{code}-build"
     os.environ.update(DEEPTUTOR_NEXT_DIST_DIR=dist, NEXT_TELEMETRY_DISABLED="1")
     from scripts import cn_study_precision as s
     if not defense:

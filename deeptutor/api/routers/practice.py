@@ -542,6 +542,7 @@ class HomeQuestion(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
     materials: bool = Field(False, strict=True)
     strategy: Literal["auto", "qwen"] = "qwen"
+    explain: bool = Field(False, strict=True)
 
 
 def _dialog_access(request, response):

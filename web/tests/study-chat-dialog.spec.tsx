@@ -140,3 +140,45 @@ it('locks a single-provider chat and shows recovery without a fictitious model',
   expect(screen.getByRole('button', { name: '自动调度' })).toBeDisabled()
   expect(screen.queryByText('跨模型复核')).toBeNull()
 })
+
+it('adds an optional student explanation around the untouched answer, then allows direct mode', async () => {
+  stream.mockResolvedValueOnce({
+    ...answer,
+    shared: true,
+    roles: ['教学', '通俗讲解'],
+    guide: {
+      intuition: '从天平开始想。',
+      why: '两边同时改变才能平衡。',
+      check: '你能代回去验证吗？',
+    },
+  })
+  render(<Demo multi />)
+  await ask('解释移项')
+  expect(stream.mock.calls[0][2]).toMatchObject({ strategy: 'auto', explain: true })
+  await screen.findByText('从天平开始想。')
+  expect(screen.getByText('欢迎提问')).toBeInTheDocument()
+  expect(screen.getByText(/你能代回去验证吗/)).toBeInTheDocument()
+  fireEvent.click(screen.getByLabelText('对话模式'))
+  fireEvent.click(screen.getByRole('button', { name: '通俗讲解 · 开' }))
+  stream.mockResolvedValueOnce({ ...answer, shared: true })
+  await ask('第二题')
+  expect(stream.mock.calls[1][2]).toMatchObject({ strategy: 'auto', explain: false })
+})
+
+it('keeps the original if the student aide could not finish and hides the switch with sources', async () => {
+  stream.mockResolvedValueOnce({ ...answer, shared: true, guide_status: 'unavailable' })
+  render(<Demo multi />)
+  await ask('解释原因')
+  await screen.findByText(/豆包讲解暂不可用/)
+  expect(screen.getByText('欢迎提问')).toBeInTheDocument()
+  fireEvent.click(screen.getByLabelText('对话模式'))
+  fireEvent.click(screen.getByRole('checkbox'))
+  expect(screen.queryByRole('button', { name: /通俗讲解/ })).toBeNull()
+  stream.mockResolvedValueOnce(answer)
+  await ask('根据课程资料讲解')
+  expect(stream.mock.calls[1][2]).toMatchObject({
+    strategy: 'qwen',
+    explain: false,
+    materials: true,
+  })
+})

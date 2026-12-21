@@ -34,6 +34,8 @@ type Turn = {
   model: string
   roles: string[]
   trace?: { role: string; model: string; fallback_from?: string | null; elapsed_ms: number }[]
+  guide?: { intuition: string; why: string; check: string }
+  guide_status?: 'unavailable' | 'limited' | 'invalid' | 'long'
   shared?: boolean
   searched: boolean
   private: boolean
@@ -101,6 +103,16 @@ function Reply({ turn }: { turn: Turn }) {
           ))}
         </details>
       )}
+      {turn.guide && (
+        <section
+          aria-label="通俗讲解"
+          className="mb-4 space-y-1 border-l-2 border-primary/60 pl-4 leading-7"
+        >
+          <p className="text-xs font-medium text-primary">先这样理解 · 豆包</p>
+          <p>{turn.guide.intuition}</p>
+          <p>{turn.guide.why}</p>
+        </section>
+      )}
       <div className="space-y-3 leading-7 [&_ol]:list-decimal [&_ul]:list-disc [&_ol]:pl-5 [&_ul]:pl-5 [&_li]:mb-1 [&_pre]:overflow-x-auto [&_pre]:rounded-xl [&_pre]:bg-muted [&_pre]:p-4 [&_table]:block [&_table]:overflow-x-auto [&_td]:border [&_td]:p-2 [&_th]:border [&_th]:p-2 [&_.katex-display]:overflow-x-auto">
         <ReactMarkdown
           skipHtml
@@ -114,6 +126,24 @@ function Reply({ turn }: { turn: Turn }) {
           {turn.answer}
         </ReactMarkdown>
       </div>
+      {turn.guide && (
+        <div className="mt-4 rounded-xl bg-muted/60 px-4 py-3 text-sm leading-6">
+          <span className="mr-2 font-medium text-primary">想一想</span>
+          {turn.guide.check}
+        </div>
+      )}
+      {turn.guide_status && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          {
+            {
+              limited: '额度不足，已保留完整解答。',
+              unavailable: '豆包讲解暂不可用，已保留完整解答。',
+              invalid: '补充讲解未通过检查，已保留完整解答。',
+              long: '内容较长，已直接展示完整解答。',
+            }[turn.guide_status]
+          }
+        </p>
+      )}
       {turn.refs.length > 0 && (
         <details className="mt-3 rounded-xl border border-border p-3 text-sm">
           <summary className="cursor-pointer">本次参考的课程片段 · {turn.refs.length} 处</summary>
@@ -151,6 +181,7 @@ export function HomeDialog({
   const [turns, setTurns] = useState<Turn[]>([])
   const [items, setItems] = useState<Item[]>([])
   const [panel, setPanel] = useState<'history' | 'settings' | null>(null)
+  const [explain, setExplain] = useState(true)
   const [qwenOnly, setQwenOnly] = useState(false)
   const [smart, setSmart] = useState(true)
   const [materials, setMaterials] = useState(false)
@@ -172,6 +203,7 @@ export function HomeDialog({
     .slice(-4)
     .some(t => !t.shared)
   const auto = multi && !qwenOnly && !enhanced && !restricted
+  const canExplain = auto && !!course.dialog_models?.conversation
   const tooLong = new TextEncoder().encode(draft.trim()).length > 2200
   const disabled = busy || loading
   const selected = enhanced ? '智能 · 资料已开' : smart ? '智能模式' : '通用模式'
@@ -287,7 +319,14 @@ export function HomeDialog({
       const turn = await streamLesson<Turn & Step>(
         workspace,
         path,
-        { ident, revision, question: text, materials: enhanced, strategy: auto ? 'auto' : 'qwen' },
+        {
+          ident,
+          revision,
+          question: text,
+          materials: enhanced,
+          strategy: auto ? 'auto' : 'qwen',
+          explain: canExplain && explain,
+        },
         controller.signal,
         value => {
           if (sequence.current === ticket) setStage(value)
@@ -471,13 +510,26 @@ export function HomeDialog({
               >
                 仅用通义千问
               </button>
+              {canExplain && (
+                <button
+                  type="button"
+                  className={chip}
+                  aria-pressed={explain}
+                  disabled={disabled}
+                  onClick={() => setExplain(!explain)}
+                >
+                  通俗讲解 · {explain ? '开' : '关'}
+                </button>
+              )}
               <p className="text-xs text-muted-foreground">
                 {enhanced
                   ? '课程资料只交给通义千问。'
                   : restricted
                     ? '此对话保留通义模式，新对话可开启自动调度。'
                     : auto
-                      ? '按任务调用豆包、DeepSeek 或通义千问。'
+                      ? canExplain && explain
+                        ? '解题或讲概念时，豆包会根据完整解答补充思路和自查问题。'
+                        : '按任务分配模型，直接展示解答。'
                       : '本次仅使用北京百炼。'}
               </p>
             </div>

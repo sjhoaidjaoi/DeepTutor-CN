@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 import pytest
 
 from deeptutor.api.routers import practice
-from deeptutor.services.cn_study import home_chat, lesson_agents
+from deeptutor.services.cn_study import home_chat, lesson_agents, student_guide
 from deeptutor.services.cn_study.store import DoubtStore, RevisionConflict
 
 
@@ -46,10 +46,10 @@ def test_route(question, role):
     assert home_chat.route(question) == role
 
 
-def run(store, provider, question="你好", revision=0, materials=False, strategy="qwen"):
+def run(store, provider, question="你好", revision=0, materials=False, strategy="qwen", explain=False):
     frames = []
     asyncio.run(home_chat.converse(store, "first", provider, ident="a", revision=revision,
-                                   question=question, materials=materials, strategy=strategy, publish=frames.append))
+                                   question=question, materials=materials, strategy=strategy, explain=explain, publish=frames.append))
     return frames
 
 
@@ -124,6 +124,7 @@ def test_endpoint_guards_and_stream(store, monkeypatch):
         assert client.post("stream",json={**body,"question":" "}).status_code == 422
         assert client.post("stream",json={**body,"model":"attacker"}).status_code == 422
         assert client.post("stream",json={**body,"strategy":"custom"}).status_code == 422
+        assert client.post("stream",json={**body,"explain":"true"}).status_code == 422
         response = client.post("stream",json=body)
         frames = [json.loads(line[6:]) for line in response.text.splitlines() if line]
         assert [f["type"] for f in frames] == ["progress","delta","delta","final"]
@@ -218,3 +219,115 @@ def test_never_retry_unapproved_failures(store, error):
     with pytest.raises(error):
         run(store, provider, strategy="auto")
     assert not provider.calls and not home_chat.history(store, "first")["items"]
+
+
+GUIDE = dict(intuition="可以把方程想成保持平衡的天平。",
+             why="两边同时减去相同的量，天平仍然平衡，所以能把未知数单独留下。",
+             check="如果只改变天平的一边，它还会保持平衡吗？")
+
+
+class GuideProvider(Multiple):
+    failure = None
+    raw = json.dumps(GUIDE, ensure_ascii=False)
+    solution = "结论 $x=2$。\n\n```python\nprint(2)\n```"
+
+    async def specialist(self, model, messages, publish):
+        if model != "talk":
+            return await super().specialist(model, messages, publish)
+        self.calls.append(messages)
+        publish("禁止将未验证的辅助内容直接展示")
+        if self.failure:
+            raise self.failure
+        return self.raw
+
+    async def chat_reply(self, messages, publish):
+        self.calls.append(messages)
+        publish(self.solution)
+        return self.solution
+
+
+def test_explanation_keeps_entire_verified_solution_and_followup(store):
+    p = GuideProvider()
+    frames = run(store, p, "解方程 3x+6=12", strategy="auto", explain=True)
+    t = frames[-1]["task"]
+    assert [s["model"] for s in t["trace"]] == ["logic", "fake", "talk"]
+    assert t["roles"] == ["数学", "核验", "通俗讲解"]
+    assert json.loads(p.calls[-1][1]["content"]) == {"题目":t["question"],"解答":p.solution}
+    assert len(p.calls[-1]) == 2 and t["guide"] == GUIDE
+    assert "".join(f["text"] for f in frames if f["type"]=="delta") == t["answer"] == p.solution
+    assert t == home_chat.history(store,"first","a")["turns"][0]
+    assert home_chat._intent("那换成15呢", [t]) == ["数学","核验"]
+    run(store, p, "想一想怎么答", 1, strategy="qwen")
+    assert GUIDE["check"] in p.calls[-1][2]["content"]
+
+
+@pytest.mark.parametrize("question,roles,want", [
+    ("计算1+1", ["数学","核验"],False), ("请解方程只要答案",["数学","核验"],False),
+    ("请用 Python 编程", ["编程","核验"], True), ("积分怎么求",["数学","核验"],True),
+    ("请讲解牛顿定律",["教学"],True), ("一句话解释惯性", ["教学"], False),
+    ("讲解并出一道练习题",["教学","练习"],False), ("多聊天",["对话"],False),
+    ("复习计划",["规划","核验"],False), ("用英语讲解",["教学"],False),
+])
+def test_explanation_policy(question, roles, want):
+    assert student_guide.wanted(question,roles) == want
+
+
+@pytest.mark.parametrize("failure,status", [(TimeoutError,"unavailable"), (OverflowError,"limited"),
+                                            (home_chat.TemporaryFailure,"unavailable"),(None,"invalid")])
+def test_guide_failure_keeps_original(store, failure, status):
+    p = GuideProvider()
+    p.failure = failure
+    p.raw = "unparsed text"
+    t = run(store,p,"请解释惯性",strategy="auto",explain=True)[-1]["task"]
+    assert t["guide_status"] == status and "guide" not in t
+    assert t["answer"] == p.solution and len(p.calls)==2
+
+
+def test_optional_pass_is_cancellable(store):
+    p = GuideProvider()
+    p.failure = asyncio.CancelledError
+    with pytest.raises(asyncio.CancelledError):
+        run(store,p,"解方程",strategy="auto",explain=True)
+    assert not home_chat.history(store,"first")["items"]
+
+
+@pytest.mark.parametrize("text",["$x=4$", "错误答案为十四，14", "https://test.invalid", "<b>测试</b>",
+                                "`print(8)`","重复"*90, ""])
+def test_student_guide_refuses_new_literals_and_code(text):
+    with pytest.raises(ValueError):
+        student_guide.parse(json.dumps(dict(GUIDE,why=text)))
+
+
+@pytest.mark.parametrize("materials,strategy,explain",[(True,"auto",True),(False,"qwen",True),
+                                                         (False,"auto",False)])
+def test_explanation_privacy_and_off_switch(store,materials,strategy,explain):
+    p = GuideProvider()
+    result = run(store,p,"解释惯性",materials=materials,strategy=strategy,explain=explain)[-1]["task"]
+    assert len(p.calls) == 1 and "guide" not in result
+
+
+def test_combined_budget_and_oversized_solution(store):
+    p = GuideProvider()
+    p.solution = "重要假设不可截断"*160
+    t = run(store,p,"解释惯性",strategy="auto",explain=True)[-1]["task"]
+    assert t["guide_status"]=="long" and len(p.calls)==1 and t["answer"]==p.solution
+
+
+def test_numbers_only_from_completed_body():
+    raw = json.dumps(dict(GUIDE, why="判断能否被2整除，只需看余数是否为0。"))
+    assert student_guide.parse(raw, "return n % 2 == 0")["why"].endswith("0。")
+    with pytest.raises(ValueError):
+        student_guide.parse(raw, "return n % 12 == 0")
+    with pytest.raises(ValueError):
+        student_guide.parse(raw, "return n % 2 == 10")
+    with pytest.raises(ValueError):
+        student_guide.parse(json.dumps(dict(GUIDE, why="要判断 n % 2 == 0。")), "return n % 2 == 0")
+
+
+def test_guide_programming_instruction_and_privacy(store):
+    p = GuideProvider()
+    p.raw = json.dumps(dict(GUIDE, why="判断能否被2整除，只需看余数是否为0。"))
+    p.solution = "判断是否整除。\\nreturn n % 2 == 0"
+    t = run(store, p, "Python 判断奇偶", strategy="auto",explain=True)[-1]["task"]
+    assert len(p.calls) == 3 and "边界情况" in p.calls[-1][0]["content"]
+    assert t["answer"] == p.solution and "guide" in t

@@ -6618,6 +6618,11 @@
       "HomeQuestion": {
         "additionalProperties": false,
         "properties": {
+          "explain": {
+            "default": false,
+            "title": "Explain",
+            "type": "boolean"
+          },
           "ident": {
             "format": "uuid",
             "title": "Ident",
