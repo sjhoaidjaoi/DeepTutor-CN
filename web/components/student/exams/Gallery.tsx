@@ -8,29 +8,7 @@ import {
   type Dispatch,
   type SetStateAction,
 } from 'react'
-import {
-  Apple,
-  Banana,
-  BookOpen,
-  Bookmark,
-  Cherry,
-  Citrus,
-  CloudUpload,
-  Croissant,
-  ExternalLink,
-  FilePenLine,
-  Flower2,
-  Grape,
-  IceCreamCone,
-  Leaf,
-  Origami,
-  Cookie,
-  Trees,
-  Search,
-  Shell,
-  Sprout,
-  X,
-} from 'lucide-react'
+import { BookOpen, Bookmark, CloudUpload, ExternalLink, FilePenLine, Search, X } from 'lucide-react'
 import { useSection, type PublicPaper } from '../shared'
 import { type Bank, type Mode, type Question, type Run, objective } from './domain'
 import {
@@ -51,22 +29,6 @@ import { Sheet } from './Sheet'
 import { Prep } from './Prep'
 import { RevisionBook } from './RevisionBook'
 
-const covers = [
-  [Leaf, '#a5dfd7', '#37968e'],
-  [Cherry, '#efbfd1', '#c46691'],
-  [Citrus, '#f6dc8e', '#d99a31'],
-  [Shell, '#c6d9f7', '#7195d8'],
-  [Grape, '#d8c4ef', '#9569bf'],
-  [Trees, '#cce6ad', '#81ab4b'],
-  [Cookie, '#f8cdb2', '#da8767'],
-  [Origami, '#b3def2', '#529ac5'],
-  [Flower2, '#eddeee', '#b07cba'],
-  [Croissant, '#f7df9a', '#d79f39'],
-  [Sprout, '#aedbd0', '#409982'],
-  [IceCreamCone, '#c7cbf5', '#8784d3'],
-  [Apple, '#f4bcc5', '#df7383'],
-  [Banana, '#f5e897', '#c4a02a'],
-] as const
 const categories = ['全部', '历年真题', '原创练习', '私人试卷'] as const
 type Category = (typeof categories)[number]
 type Props = {
@@ -88,18 +50,7 @@ type Props = {
     sync?: { configured: boolean; state: string; added: number; checked: string }
   }
 }
-function Cover({
-  item,
-  index,
-  draft,
-  open,
-}: {
-  item: Edition
-  index: number
-  draft?: Run
-  open: () => void
-}) {
-  const [Icon, tone, edge] = covers[index % covers.length]
+function Cover({ item, draft, open }: { item: Edition; draft?: Run; open: () => void }) {
   const { external, title, questions, source, subject } = item
   return (
     <button className="cet-cover" onClick={open} aria-label={title}>
@@ -127,8 +78,16 @@ function Cover({
           </>
         )}
       </span>
-      <span className="cet-art" style={{ backgroundColor: tone, color: edge }}>
-        <Icon size={43} strokeWidth={1.35} fill="white" />
+      <span className="cet-art" data-level={subject} aria-hidden="true">
+        <b>{subject === '英语六级' ? 'CET-6' : subject === '英语四级' ? 'CET-4' : subject}</b>
+        <span>
+          {item.year
+            ? [item.year, item.month && String(item.month).padStart(2, '0')]
+                .filter(Boolean)
+                .join(' / ')
+            : source}
+        </span>
+        {!!item.paper && <em>卷 {item.paper}</em>}
       </span>
       <span className="cet-name">
         {title}
@@ -528,10 +487,9 @@ export function Gallery({
       </div>
       {visible.length ? (
         <div className="cet-shelf">
-          {visible.map((item, i) => (
+          {visible.map(item => (
             <Cover
               item={item}
-              index={i}
               draft={drafts.find(d => d.folio === item.id)}
               open={() => open(item)}
               key={item.id}

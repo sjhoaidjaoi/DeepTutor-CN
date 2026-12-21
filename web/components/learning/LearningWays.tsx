@@ -34,8 +34,8 @@ export function LearningWays() {
 
   return (
     <>
-      <section aria-labelledby={id} className="mb-10">
-        <h2 id={id} className="sr-only">
+      <section aria-labelledby={id} className="study-ways mb-7">
+        <h2 id={id} className="mb-4 text-lg font-semibold">
           {t('Ways to learn')}
         </h2>
         <div className={pageGridClass(4)}>
@@ -53,7 +53,7 @@ export function LearningWays() {
                 <motion.div
                   layoutId={sharedId('surface', surface.kind)}
                   className="group relative h-full border border-border bg-card shadow-sm transition-colors hover:border-primary/30"
-                  style={{ borderRadius: 20 }}
+                  style={{ borderRadius: 12 }}
                   animate={{ y: 0, scale: 1 }}
                   whileHover={reduceMotion || opened ? undefined : { y: -2 }}
                   whileTap={reduceMotion || opened ? undefined : { scale: 0.99, y: 0 }}
@@ -68,7 +68,7 @@ export function LearningWays() {
                     aria-haspopup="dialog"
                     aria-expanded={opened}
                     aria-controls={opened ? `${id}-panel` : undefined}
-                    className="relative flex h-full min-h-[196px] w-full flex-col items-start rounded-[20px] p-5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+                    className="relative flex h-full min-h-[176px] w-full flex-col items-start rounded-xl p-5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
                   >
                     <span className="mb-5 flex w-full items-center justify-between">
                       <motion.span

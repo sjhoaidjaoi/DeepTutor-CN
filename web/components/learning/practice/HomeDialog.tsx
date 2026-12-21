@@ -1,5 +1,6 @@
 'use client'
 
+import { Tooltip } from '@/shared/ui/Tooltip'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkMath from 'remark-math'
@@ -7,6 +8,9 @@ import remarkGfm from 'remark-gfm'
 import rehypeKatex from 'rehype-katex'
 import 'katex/dist/katex.min.css'
 import {
+  ArrowUpRight,
+  ListChecks,
+  ScanLine,
   BookOpenCheck,
   BookOpen,
   X,
@@ -126,7 +130,7 @@ function Reply({ turn }: { turn: Turn }) {
           <p>{turn.guide.why}</p>
         </section>
       )}
-      <div className="space-y-3 leading-7 [&_ol]:list-decimal [&_ul]:list-disc [&_ol]:pl-5 [&_ul]:pl-5 [&_li]:mb-1 [&_pre]:overflow-x-auto [&_pre]:rounded-xl [&_pre]:bg-muted [&_pre]:p-4 [&_table]:block [&_table]:overflow-x-auto [&_td]:border [&_td]:p-2 [&_th]:border [&_th]:p-2 [&_.katex-display]:overflow-x-auto">
+      <div className="study-response space-y-3 leading-7 [&_ol]:list-decimal [&_ul]:list-disc [&_ol]:pl-5 [&_ul]:pl-5 [&_li]:mb-1 [&_pre]:overflow-x-auto [&_pre]:rounded-xl [&_pre]:bg-muted [&_pre]:p-4 [&_table]:block [&_table]:overflow-x-auto [&_td]:border [&_td]:p-2 [&_th]:border [&_th]:p-2 [&_.katex-display]:overflow-x-auto">
         <ReactMarkdown
           skipHtml
           remarkPlugins={[remarkMath, remarkGfm]}
@@ -381,7 +385,7 @@ export function HomeDialog({
     />
   )
   const bar = (
-    <div className="flex flex-wrap items-center gap-1 pb-1 text-xs text-muted-foreground">
+    <div className="study-thread-bar flex flex-wrap items-center gap-1 pb-1 text-xs text-muted-foreground">
       <button
         type="button"
         className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 hover:bg-muted"
@@ -490,16 +494,18 @@ export function HomeDialog({
               {bound.length === 1 ? bound[0].name : '已绑定 ' + bound.length + ' 本教材'}
             </span>
           </button>
-          <button
-            type="button"
-            className="rounded-full p-1 text-muted-foreground hover:bg-muted"
-            disabled={disabled}
-            aria-label="解除全部教材绑定"
-            title="解除全部教材绑定"
-            onClick={() => bind([])}
-          >
-            <X size={14} />
-          </button>
+          <Tooltip inlineAnchor label="解除全部教材绑定">
+            <button
+              type="button"
+              className="rounded-full p-1 text-muted-foreground hover:bg-muted"
+              disabled={disabled}
+              aria-label="解除全部教材绑定"
+
+              onClick={() => bind([])}
+            >
+              <X size={14} />
+            </button>
+          </Tooltip>
         </div>
       )}
       {(error || tooLong) && (
@@ -516,6 +522,51 @@ export function HomeDialog({
       label="智能学习对话"
       step={id + revision + pending}
       center={!turns.length && !pending}
+      suggestions={
+        !turns.length &&
+        !pending && (
+          <div className="study-suggestions">
+            <div className="study-quick">
+              {['讲解一个知识点，再出一道练习题', '帮我安排 30 分钟的复习计划'].map((v, i) => (
+                <button
+                  key={v}
+                  type="button"
+                  className={chip}
+                  disabled={disabled}
+                  onClick={() => {
+                    setDraft(i ? v : '请讲解链式法则，再出一道练习题。')
+                    field.current?.focus()
+                  }}
+                >
+                  {i ? <ListChecks /> : <BookOpen />}
+                  <span>
+                    {i ? '制定复习计划' : '讲解并出题'}
+                    <small aria-hidden="true">{i ? '安排 30 分钟复习' : '用例题理解知识点'}</small>
+                  </span>
+                  <ArrowUpRight aria-hidden="true" />
+                </button>
+              ))}
+              <button
+                type="button"
+                className={chip}
+                disabled={disabled}
+                onClick={() => chat?.show('training')}
+              >
+                <ScanLine />
+                <span>
+                  独立复测<small aria-hidden="true">检验知识掌握情况</small>
+                </span>
+                <ArrowUpRight aria-hidden="true" />
+              </button>
+            </div>
+            <StudyNext
+              workspace={workspace}
+              progress={progress}
+              training={disabled ? undefined : () => chat?.show('training')}
+            />
+          </div>
+        )
+      }
       footer={
         <StudyComposer
           label="向课程提问"
@@ -540,43 +591,14 @@ export function HomeDialog({
     >
       {!turns.length && !pending && (
         <Welcome
+          campus
           title="今天想聊点什么？"
           subtitle={
             bound.length
               ? '我会先查找已绑定的教材，再用通用知识补充。'
               : '直接提问，或在「智能模式」中绑定教材。'
           }
-        >
-          <div className="flex flex-wrap justify-center gap-2">
-            {['讲解一个知识点，再出一道练习题', '帮我安排 30 分钟的复习计划'].map((v, i) => (
-              <button
-                key={v}
-                type="button"
-                className={chip}
-                disabled={disabled}
-                onClick={() => {
-                  setDraft(i ? v : '请讲解链式法则，再出一道练习题。')
-                  field.current?.focus()
-                }}
-              >
-                {i ? '制定复习计划' : '讲解并出题'}
-              </button>
-            ))}
-            <button
-              type="button"
-              className={chip}
-              disabled={disabled}
-              onClick={() => chat?.show('training')}
-            >
-              独立复测
-            </button>
-          </div>
-          <StudyNext
-            workspace={workspace}
-            progress={progress}
-            training={disabled ? undefined : () => chat?.show('training')}
-          />
-        </Welcome>
+        />
       )}
       {turns.map((turn, i) => (
         <article

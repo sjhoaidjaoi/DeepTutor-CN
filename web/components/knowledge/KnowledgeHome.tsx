@@ -404,7 +404,7 @@ export default function KnowledgeHome({
                         <div className="min-w-0 flex-1 pt-0.5">
                           <div className="flex items-center gap-2">
                             <StatusDot kb={kb} />
-                            <span className="truncate text-[14px] font-medium text-[var(--foreground)]">
+                            <span title={kb.name} className="line-clamp-2 min-w-0 break-all text-[14px] font-semibold text-[var(--foreground)]">
                               {kb.name}
                             </span>
                             {kb.is_default && (

@@ -68,7 +68,7 @@ export default function NewLearningPage() {
               <button
                 type="button"
                 onClick={() => navigateTask(`${item.href}?create=1`, router.push)}
-                className="group flex h-full min-h-56 w-full flex-col rounded-2xl border border-border bg-card p-6 text-left shadow-sm transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring active:translate-y-0 motion-reduce:transform-none"
+                className="study-choice group flex h-full min-h-44 w-full flex-col rounded-xl border border-border bg-card p-6 text-left shadow-sm transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring active:translate-y-0 motion-reduce:transform-none"
               >
                 <span className="mb-6 flex w-full items-center justify-between">
                   <span
@@ -81,7 +81,7 @@ export default function NewLearningPage() {
                     className="text-muted-foreground/50 transition-colors group-hover:text-foreground"
                   />
                 </span>
-                <span className="font-serif text-xl font-semibold tracking-tight">
+                <span className="text-lg font-semibold tracking-tight">
                   {t(item.title)}
                 </span>
                 <span className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">

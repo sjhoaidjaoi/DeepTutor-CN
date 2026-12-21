@@ -22,8 +22,13 @@ import { ContestWatch } from './contests'
 import { Today } from './Schedule'
 import './student.css'
 import './home.css'
+import './desk.css'
 
-const loading = () => <p className="sv-muted">正在打开…</p>
+const loading = () => (
+  <p className="sv-loading" role="status">
+    正在打开…
+  </p>
+)
 const areas = [
   {
     key: 'notes',
@@ -80,9 +85,17 @@ function Desk() {
     window.addEventListener('hashchange', update)
     return () => window.removeEventListener('hashchange', update)
   }, [])
-  const Page = areas.find(a => a.key === area)?.Page
+  const active = areas.find(a => a.key === area)
+  const Page = active?.Page
+  const intro: Record<string, string> = {
+    notes: '整理课堂笔记，回看重点',
+    resources: '按课程整理文件、链接和学习路线',
+    tools: '处理文档、计算绩点、整理引用和复习单词',
+    schedule: '查看近期安排，添加课程与考试',
+    growth: '记录学习经历，跟踪学时与成绩',
+  }
   return (
-    <div className="sv-body" ref={top}>
+    <div className="sv-body" data-area={area} ref={top}>
       <header className="sv-head">
         <a
           href={
@@ -120,6 +133,13 @@ function Desk() {
           </a>
         </div>
       </header>
+      {active && intro[area] && (
+        <div className="sv-intro">
+          <active.Icon size={25} strokeWidth={1.7} aria-hidden="true" />
+          <h1>{active.name}</h1>
+          <p>{intro[area]}</p>
+        </div>
+      )}
       {Page && area !== 'schedule' && <Today compact />}
       {Page ? <Page /> : <Home />}
     </div>

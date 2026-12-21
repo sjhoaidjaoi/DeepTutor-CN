@@ -1,5 +1,6 @@
 'use client'
 
+import { Tooltip } from '@/shared/ui/Tooltip'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import {
   ArrowUpRight,
@@ -110,15 +111,17 @@ function useContestWatch() {
 export function ContestWatch({ open }: { open: () => void }) {
   const { unread } = useContestWatch()
   return (
-    <button
-      type="button"
-      aria-label={'竞赛提醒，未读 ' + unread + ' 条'}
-      title="竞赛提醒"
-      onClick={open}
-    >
-      <Bell className="inline" size={16} />
-      {unread > 0 && <span className="ml-1 text-xs">{unread}</span>}
-    </button>
+    <Tooltip inlineAnchor label="竞赛提醒">
+      <button
+        type="button"
+        aria-label={'竞赛提醒，未读 ' + unread + ' 条'}
+
+        onClick={open}
+      >
+        <Bell className="inline" size={16} />
+        {unread > 0 && <span className="ml-1 text-xs">{unread}</span>}
+      </button>
+    </Tooltip>
   )
 }
 
@@ -152,7 +155,7 @@ function filterList(
   const end = (c: Contest) => timeAt(c.deadline, true) ?? timeAt(c.date, true) ?? far
   const fit = (c: Contest) => matches(c, state).length
   const ranks = (c: Contest) =>
-    filter === '为我推荐' ? rankContest(c,state,now) : Number(end(c) < now) * 4
+    filter === '为我推荐' ? rankContest(c, state, now) : Number(end(c) < now) * 4
   return list
     .filter(c => {
       if (current && (end(c) < now || c.registrationStatus === 'withdrawn')) return false
@@ -170,9 +173,9 @@ function filterList(
         case '我的收藏':
           return isStar(c)
         case '正在跟进':
-          return Boolean(state.plans?.['entry:'+c.id])
+          return Boolean(state.plans?.['entry:' + c.id])
         case '为我推荐':
-          return fit(c) || isStar(c) || c.personal || !!state.plans?.['entry:'+c.id]
+          return fit(c) || isStar(c) || c.personal || !!state.plans?.['entry:' + c.id]
         case '个人竞赛':
           return c.personal
         case '全部竞赛':
@@ -525,18 +528,19 @@ export default function Contests() {
               </button>
             </div>
             {categories.map(([label, Icon]) => (
-              <button
-                type="button"
-                className={styles.tab}
-                aria-current={section === label ? 'page' : undefined}
-                aria-label={label}
-                title={label}
-                key={label}
-                onClick={() => navigate(label)}
-              >
-                <Icon size={17} />
-                <span>{label}</span>
-              </button>
+              <Tooltip inlineAnchor label={label} key={label}>
+                <button
+                  type="button"
+                  className={styles.tab}
+                  aria-current={section === label ? 'page' : undefined}
+                  aria-label={label}
+
+                  onClick={() => navigate(label)}
+                >
+                  <Icon size={17} />
+                  <span>{label}</span>
+                </button>
+              </Tooltip>
             ))}
           </nav>
         </aside>
@@ -783,24 +787,26 @@ export default function Contests() {
                             {c.title}
                           </button>
                         </h3>
-                        <button
-                          type="button"
-                          className={styles.icon}
-                          aria-label={(starred ? '取消收藏' : '收藏') + c.title}
-                          aria-pressed={starred}
-                          title={starred ? '取消收藏' : '收藏'}
-                          onClick={() => {
-                            if (opened && starred && filter === '我的收藏') returnToList()
-                            set(p => ({
-                              ...p,
-                              stars: p.stars.includes(c.id)
-                                ? p.stars.filter(id => id !== c.id)
-                                : [...p.stars, c.id],
-                            }))
-                          }}
-                        >
-                          <Bookmark size={16} fill={starred ? 'currentColor' : 'none'} />
-                        </button>
+                        <Tooltip inlineAnchor label={starred ? '取消收藏' : '收藏'}>
+                          <button
+                            type="button"
+                            className={styles.icon}
+                            aria-label={(starred ? '取消收藏' : '收藏') + c.title}
+                            aria-pressed={starred}
+
+                            onClick={() => {
+                              if (opened && starred && filter === '我的收藏') returnToList()
+                              set(p => ({
+                                ...p,
+                                stars: p.stars.includes(c.id)
+                                  ? p.stars.filter(id => id !== c.id)
+                                  : [...p.stars, c.id],
+                              }))
+                            }}
+                          >
+                            <Bookmark size={16} fill={starred ? 'currentColor' : 'none'} />
+                          </button>
+                        </Tooltip>
                       </div>
                       <p className={styles.date}>
                         <CalendarDays size={14} />
@@ -809,8 +815,11 @@ export default function Contests() {
                       {news && c.summary && !opened && (
                         <p className={styles.summary}>{c.summary}</p>
                       )}
-                      {state.plans?.['entry:'+c.id] && (
-                        <p className={styles.reason}>个人进度 · {state.plans['entry:'+c.id].stage} · 清单 {state.plans['entry:'+c.id].done.length}/4</p>
+                      {state.plans?.['entry:' + c.id] && (
+                        <p className={styles.reason}>
+                          个人进度 · {state.plans['entry:' + c.id].stage} · 清单{' '}
+                          {state.plans['entry:' + c.id].done.length}/4
+                        </p>
                       )}
                       {filter === '为我推荐' && reasons.length > 0 && !c.personal && (
                         <p className={styles.reason}>推荐理由 · {reasons.join('、')}</p>

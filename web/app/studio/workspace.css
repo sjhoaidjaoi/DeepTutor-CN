@@ -1,0 +1,297 @@
+/* Workspace shell, both open and compact rails. */
+.dt-product-sidebar {
+  --dt-nav-row: 35px;
+  --dt-nav-ink: var(--studio-ink);
+  --dt-nav-text: 13.5px;
+  --dt-nav-radius: var(--studio-sm);
+  background: var(--secondary);
+  border-inline-end: 1px solid var(--border);
+}
+.dt-product-sidebar .dt-sidebar-header {
+  height: 62px;
+  padding-inline: 11px;
+}
+.dt-product-sidebar .dt-workspace-trigger {
+  font-size: 15px;
+  gap: 10px;
+}
+.dt-product-sidebar .dt-sidebar-header > .dt-nav-icon {
+  opacity: 1;
+  color: var(--muted-foreground);
+}
+.dt-product-sidebar .study-nav {
+  margin-inline: 12px;
+  padding-bottom: 14px;
+  max-height: min(47dvh, 370px);
+}
+.study-nav-heading {
+  font-size: var(--studio-small);
+  font-weight: 550;
+  letter-spacing: 0.055em;
+  color: var(--muted-foreground);
+  padding: 14px 11px 7px;
+}
+.study-nav-heading:first-child {
+  padding-top: 7px;
+}
+.study-nav a,
+[data-study-tools] a {
+  border-radius: var(--studio-sm);
+  color: var(--studio-ink);
+}
+.study-nav > [data-inline-hint] > a {
+  min-height: 41px;
+  padding: 9px 12px;
+  gap: 12px;
+  margin-block: 1px;
+}
+.study-nav a:hover,
+[data-study-tools] a:hover {
+  background: var(--accent);
+}
+.study-nav a[aria-current],
+[data-study-tools] a[aria-current] {
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 11%, var(--background));
+  font-weight: 650;
+}
+.study-nav a > svg {
+  color: var(--muted-foreground);
+}
+.study-nav a:is([aria-current], :hover) svg {
+  color: var(--primary);
+}
+.study-nav .grid {
+  row-gap: 2px;
+}
+.study-nav .grid a {
+  min-height: 38px;
+  font-size: 13.5px;
+}
+.dt-product-sidebar .dt-sidebar-footer {
+  padding: 14px;
+  border-top: 1px solid var(--border);
+}
+.dt-product-sidebar :is(.dt-new-conversation, .dt-sidebar-settings) {
+  height: 40px;
+  border-radius: 9px;
+  box-shadow: none;
+  border: 1px solid var(--input);
+  color: var(--foreground);
+  background: var(--card);
+}
+.dt-product-sidebar .dt-new-conversation {
+  font-weight: 550;
+}
+.dt-product-sidebar :is(.dt-new-conversation, .dt-sidebar-settings):hover {
+  background: var(--studio-wash);
+  border-color: var(--studio-edge);
+}
+.dt-product-sidebar .dt-new-conversation svg {
+  color: var(--primary);
+  opacity: 1;
+}
+nav.dt-page-bar {
+  padding-inline: 20px;
+  min-height: 56px;
+  border-bottom: 1px solid var(--border);
+  background: var(--card);
+}
+.dt-page-bar .dt-crumb {
+  font-size: 14px;
+  font-weight: 550;
+}
+.dt-page-bar .dt-crumb svg {
+  color: var(--primary);
+}
+:root[data-ui-layout][data-fixed-language] .dt-page-title {
+  font-size: var(--studio-title);
+  letter-spacing: -0.03em;
+  line-height: 1.3;
+}
+:root[data-ui-layout][data-fixed-language] .dt-page-icon {
+  background: var(--studio-wash);
+  color: var(--primary);
+  box-shadow: none;
+}
+:root[data-ui-layout][data-fixed-language]
+  main:has(.dt-page-bar)
+  [data-feature-page]
+  > .dt-page-container {
+  padding-top: 24px;
+}
+:root[data-ui-layout][data-fixed-language] .dt-composer-surface {
+  background: var(--card);
+  border: 1px solid var(--input);
+  border-radius: var(--studio-lg);
+  box-shadow: var(--studio-shadow);
+}
+:root[data-ui-layout][data-fixed-language] .dt-composer-surface:focus-within {
+  border-color: var(--primary);
+  box-shadow:
+    0 0 0 3px var(--studio-wash),
+    var(--studio-shadow);
+}
+:root[data-ui-layout][data-fixed-language] .dt-composer-surface textarea::placeholder {
+  color: var(--muted-foreground);
+}
+@media (max-height: 750px) {
+  .study-nav-heading {
+    padding-block: 5px;
+  }
+  .study-nav > [data-inline-hint] > a,
+  .study-nav .grid a {
+    min-height: 33px;
+    padding-block: 6px;
+  }
+  .dt-product-sidebar .dt-sidebar-header {
+    height: 50px;
+  }
+}
+
+/* Libraries and learning dashboards. Keep readers and scrollable editors
+   independent of the spacing used for collection pages. */
+.dt-page-container .dt-page-grid {
+  gap: var(--studio-gap);
+}
+.dt-page-container .dt-page-grid > :is(button, a) {
+  min-width: 0;
+  border-radius: var(--studio-md);
+  overflow-wrap: anywhere;
+}
+.dt-page-container .dt-page-grid > :is(button, a):hover {
+  border-color: var(--studio-edge);
+}
+#knowledge-bases-panel .dt-page-grid > button {
+  background: var(--card);
+  padding: 19px;
+  border-radius: var(--studio-md);
+  box-shadow: 0 1px 3px rgb(19 47 30 / 3%);
+}
+#knowledge-bases-panel .dt-page-grid > button:hover {
+  border-color: var(--studio-edge);
+  box-shadow: var(--studio-shadow);
+}
+#knowledge-bases-panel > div > h2 {
+  font-weight: 600;
+  color: var(--foreground);
+  font-size: 15px;
+}
+#knowledge-bases-panel > div > h2 > span {
+  color: var(--primary);
+  background: var(--studio-wash);
+}
+.dt-page-container [role='tablist'] [aria-selected='true'] {
+  color: var(--primary);
+}
+.dt-page-container .study-ways h2,
+.dt-page-container #learning-recent,
+.dt-page-container #learning-todos {
+  font-size: 18px;
+  font-weight: 630;
+}
+.study-empty {
+  color: var(--studio-ink);
+  background: var(--studio-desk);
+  border-block: 1px solid var(--border);
+}
+.study-empty > div:first-child:has(> svg) {
+  margin: auto auto 16px;
+  padding: 12px;
+  width: fit-content;
+  background: var(--studio-wash);
+  border-radius: var(--studio-md);
+  color: var(--primary);
+}
+.dt-page-container .study-ways + .study-empty {
+  margin-top: 12px;
+}
+.dt-page-container .study-ways button > span:first-child > span,
+.dt-page-container .study-choice > span:first-child > span {
+  border-radius: 10px;
+}
+.dt-page-container .dt-page-grid-board > section {
+  border-radius: var(--studio-md);
+  border: 1px solid var(--border);
+}
+.dt-page-grid-board > section > header {
+  padding-bottom: 14px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.dt-page-grid-board :is(time, [role='status']),
+.dt-cal-main {
+  font-variant-numeric: tabular-nums;
+}
+.dt-cal-rail .dt-cal-rail-section {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.dt-cal-rail .dt-cal-rail-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+.dt-cal-rail .dt-cal-rail-hint {
+  line-height: 1.65;
+}
+.dt-cal-main .dt-cal-toolbar h2 {
+  font-size: 17px;
+  font-weight: 620;
+}
+.dt-popover,
+[data-settings-card],
+.studio-modal.surface-raised {
+  box-shadow: var(--studio-raised);
+}
+.studio-modal.surface-raised {
+  border-radius: var(--studio-lg);
+  animation: studio-in var(--studio-enter) var(--studio-ease);
+}
+[data-settings-shell] {
+  background: rgb(11 30 28 / 30%);
+}
+[data-settings-card] [data-desktop-sidebar] {
+  background: var(--secondary);
+}
+[data-settings-card] nav input {
+  background: var(--card);
+  border-radius: var(--studio-sm);
+}
+[data-settings-card] nav a[aria-current='page'] {
+  color: var(--primary);
+  background: var(--studio-wash);
+  font-weight: 600;
+}
+[data-settings-page]
+  :is(input, select, textarea):not([type='range'], [type='radio'], [type='checkbox']) {
+  border-radius: var(--studio-sm);
+}
+[data-settings-page] :is(h2, h3) {
+  letter-spacing: -0.012em;
+}
+[data-settings-page] table {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+[data-settings-page] th {
+  font-weight: 560;
+  background: var(--secondary);
+}
+[data-settings-page] td {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .dt-page-container .dt-page-grid {
+    gap: 11px;
+  }
+  .dt-page-container .study-choice,
+  .dt-page-container .study-ways button {
+    min-height: auto;
+    padding: 16px;
+  }
+  .dt-page-container .study-choice > span:first-child,
+  .dt-page-container .study-ways button > span:first-child {
+    margin-bottom: 12px;
+  }
+}

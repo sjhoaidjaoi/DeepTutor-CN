@@ -26,7 +26,7 @@ export function StatusChip({
   return (
     <span
       className={cn(
-        "inline-flex min-h-6 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium leading-none",
+        "inline-flex min-h-6 items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium leading-none",
         tones[tone],
         className,
       )}

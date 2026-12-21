@@ -1,5 +1,6 @@
 'use client'
 
+import { Tooltip } from '@/shared/ui/Tooltip'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { BookOpen, Check, ChevronDown, FilePlus2, Sparkles } from 'lucide-react'
@@ -148,45 +149,46 @@ export function TextbookMenu({ books, selected, change, upload, disabled, open, 
               {books.map(book => {
                 const bound = selected.includes(book.id)
                 return (
-                  <button
-                    key={book.id}
-                    type="button"
-                    role="checkbox"
-                    aria-checked={bound}
-                    aria-label={book.name}
-                    title={book.name}
-                    className={
-                      'flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors ' +
-                      (bound ? 'bg-primary/10 text-primary' : 'hover:bg-muted')
-                    }
-                    onClick={() =>
-                      change(bound ? selected.filter(i => i !== book.id) : [...selected, book.id])
-                    }
-                  >
-                    <BookOpen size={16} className="shrink-0" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">{book.name}</span>
-                      {(book.count > 1 ||
-                        books.some(b => b.name === book.name && b.id !== book.id)) && (
-                        <span className="block truncate text-xs text-muted-foreground">
-                          {books.some(b => b.name === book.name && b.id !== book.id)
-                            ? book.kb + ' · '
-                            : ''}
-                          已关联 {book.count} 处
-                        </span>
-                      )}
-                    </span>
-                    <span
+                  <Tooltip inlineAnchor label={book.name} key={book.id}>
+                    <button
+                      type="button"
+                      role="checkbox"
+                      aria-checked={bound}
+                      aria-label={book.name}
+
                       className={
-                        'grid size-4 shrink-0 place-items-center rounded-[5px] border ' +
-                        (bound
-                          ? 'border-primary bg-primary text-primary-foreground'
-                          : 'border-muted-foreground/40')
+                        'flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors ' +
+                        (bound ? 'bg-primary/10 text-primary' : 'hover:bg-muted')
+                      }
+                      onClick={() =>
+                        change(bound ? selected.filter(i => i !== book.id) : [...selected, book.id])
                       }
                     >
-                      {bound && <Check size={12} strokeWidth={3} />}
-                    </span>
-                  </button>
+                      <BookOpen size={16} className="shrink-0" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium">{book.name}</span>
+                        {(book.count > 1 ||
+                          books.some(b => b.name === book.name && b.id !== book.id)) && (
+                          <span className="block truncate text-xs text-muted-foreground">
+                            {books.some(b => b.name === book.name && b.id !== book.id)
+                              ? book.kb + ' · '
+                              : ''}
+                            已关联 {book.count} 处
+                          </span>
+                        )}
+                      </span>
+                      <span
+                        className={
+                          'grid size-4 shrink-0 place-items-center rounded-[5px] border ' +
+                          (bound
+                            ? 'border-primary bg-primary text-primary-foreground'
+                            : 'border-muted-foreground/40')
+                        }
+                      >
+                        {bound && <Check size={12} strokeWidth={3} />}
+                      </span>
+                    </button>
+                  </Tooltip>
                 )
               })}
             </div>

@@ -38,9 +38,13 @@ export default function TooltipLayer({
     onMount();
     const update = () => {
       if (!anchorRef.current || !tooltipRef.current) return;
+      const wrapper = anchorRef.current;
+      const anchor = wrapper.hasAttribute("data-inline-hint")
+        ? wrapper.firstElementChild ?? wrapper
+        : wrapper;
       setPosition(
         placeTooltip(
-          anchorRef.current.getBoundingClientRect(),
+          anchor.getBoundingClientRect(),
           tooltipRef.current.getBoundingClientRect(),
           side,
           window.innerWidth,

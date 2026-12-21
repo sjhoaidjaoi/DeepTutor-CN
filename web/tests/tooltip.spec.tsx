@@ -129,3 +129,19 @@ it("flips and clamps near viewport edges", () => {
   expect(placed.top).toBeGreaterThanOrEqual(8);
   expect(placed.left + 180).toBeLessThanOrEqual(232);
 });
+
+it("anchors inline hints without repeating the accessible button name", async () => {
+  render(
+    <Tooltip inlineAnchor label="Manage courses">
+      <button type="button" aria-label="Manage courses" aria-describedby="help" />
+    </Tooltip>,
+  );
+  const button = screen.getByRole("button", { name: "Manage courses" });
+  expect(button).toHaveAttribute("aria-describedby", "help");
+  expect(button.parentElement).toHaveStyle({ display: "contents" });
+  expect(screen.queryByRole("tooltip")).toBeNull();
+  fireEvent.focus(button);
+  await waitFor(() => expect(visualTooltip()).toHaveTextContent("Manage courses"));
+  fireEvent.keyDown(button, { key: "Escape" });
+  expect(visualTooltip()).toBeNull();
+});

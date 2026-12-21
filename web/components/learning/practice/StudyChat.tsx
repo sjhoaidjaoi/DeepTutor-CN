@@ -1,5 +1,6 @@
 'use client'
 
+import { Tooltip } from '@/shared/ui/Tooltip'
 import {
   createContext,
   useContext,
@@ -74,8 +75,9 @@ export function StudyFrame({
     <main
       className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-background text-foreground"
       aria-label="课程学习对话"
+      data-study=""
     >
-      <header className="flex shrink-0 items-center gap-1 px-3 py-2 sm:gap-2 sm:px-6">
+      <header className="study-toolbar flex shrink-0 items-center gap-1 px-3 py-2 sm:gap-2 sm:px-6">
         <div className="relative mr-auto flex min-w-0 items-center gap-1 rounded-xl hover:bg-muted [&_select]:max-w-full [&_select]:cursor-pointer [&_select]:appearance-none [&_select]:border-none [&_select]:bg-transparent [&_select]:pr-7 [&_select]:font-medium">
           {selector}
           <ChevronDown size={15} className="pointer-events-none absolute right-2" />
@@ -88,32 +90,41 @@ export function StudyFrame({
             <span className="hidden sm:inline">学生中心</span>
           </a>
         )}
-        <button
-          type="button"
-          className={tool}
-          onClick={() => setPanel('progress')}
-          aria-label="学习进度"
-        >
-          <History size={16} />
-          <span className="hidden sm:inline">学习进度</span>
-        </button>
-        <button
-          type="button"
-          className={tool}
-          onClick={() => setPanel('review')}
-          aria-label="题库与今日复习"
-        >
-          <Library size={16} />
-          <span className="hidden sm:inline">题库</span>
-        </button>
-        <button
-          type="button"
-          className={tool}
-          onClick={() => setPanel('manage')}
-          aria-label="课程管理"
-        >
-          <Settings2 size={17} />
-        </button>
+        <Tooltip inlineAnchor label="学习进度">
+          <button
+            type="button"
+            className={tool}
+            onClick={() => setPanel('progress')}
+
+            aria-label="学习进度"
+          >
+            <History size={16} />
+            <span className="hidden sm:inline">学习进度</span>
+          </button>
+        </Tooltip>
+        <Tooltip inlineAnchor label="题库与今日复习">
+          <button
+            type="button"
+            className={tool}
+            onClick={() => setPanel('review')}
+
+            aria-label="题库与今日复习"
+          >
+            <Library size={16} />
+            <span className="hidden sm:inline">题库</span>
+          </button>
+        </Tooltip>
+        <Tooltip inlineAnchor label="课程管理">
+          <button
+            type="button"
+            className={tool}
+            onClick={() => setPanel('manage')}
+
+            aria-label="课程管理"
+          >
+            <Settings2 size={17} />
+          </button>
+        </Tooltip>
       </header>
       <ChatContext.Provider value={{ team, switchMode, show: setPanel }}>
         {empty ||
@@ -196,7 +207,7 @@ export function StudyFrame({
 
 export function Tutor() {
   return (
-    <div className="mb-3 flex items-center gap-2 font-semibold">
+    <div className="study-tutor mb-3 flex items-center gap-2 font-semibold">
       <Image
         src="/brand/color-logo.png"
         alt=""
@@ -210,7 +221,7 @@ export function Tutor() {
 }
 export function Student({ children }: { children: ReactNode }) {
   return (
-    <div className="mb-6 ml-auto w-fit max-w-[88%] whitespace-pre-wrap rounded-[22px] rounded-br-md bg-muted px-4 py-2.5 leading-6 [overflow-wrap:anywhere]">
+    <div className="study-question mb-6 ml-auto w-fit max-w-[88%] whitespace-pre-wrap rounded-[22px] rounded-br-md bg-muted px-4 py-2.5 leading-6 [overflow-wrap:anywhere]">
       {children}
     </div>
   )
@@ -221,12 +232,14 @@ export function ChatPane({
   label,
   step,
   center = false,
+  suggestions,
 }: {
   children: ReactNode
   footer: ReactNode
   label: string
   step: string
   center?: boolean
+  suggestions?: ReactNode
 }) {
   const scroll = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -244,7 +257,8 @@ export function ChatPane({
   return (
     <section
       aria-label={label}
-      className="flex min-h-0 min-w-0 flex-1 flex-col text-[15px] leading-7"
+      data-landing={suggestions ? '' : undefined}
+      className="study-pane flex min-h-0 min-w-0 flex-1 flex-col text-[15px] leading-7"
     >
       <div ref={scroll} className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
         <div
@@ -256,6 +270,7 @@ export function ChatPane({
       <div className={line + ' max-h-[48%] shrink-0 overflow-y-auto pb-3 pt-1 sm:pb-5'}>
         {footer}
       </div>
+      {suggestions}
     </section>
   )
 }
@@ -293,7 +308,7 @@ export function StudyComposer({
   const chat = useStudyChat()
   const invalid = disabled || !value.trim() || locked
   return (
-    <div className="space-y-1.5">
+    <div className="study-draft space-y-1.5">
       {extra}
       <div className="dt-composer-surface rounded-[26px] border border-border bg-card p-2 shadow-[0_1px_2px_rgba(0,0,0,0.025),0_10px_28px_-10px_rgba(0,0,0,0.08)] transition-colors focus-within:border-primary/45">
         <textarea
@@ -342,7 +357,11 @@ export function StudyComposer({
                   onClick={() => chat.switchMode(!chat.team)}
                 >
                   {chat.team ? <MessageCircle size={16} /> : <Network size={16} />}
-                  {chat.team ? (process.env.NEXT_PUBLIC_CN_DIALOG === '1' ? '返回对话' : '教材问答') : '协作学习'}
+                  {chat.team
+                    ? process.env.NEXT_PUBLIC_CN_DIALOG === '1'
+                      ? '返回对话'
+                      : '教材问答'
+                    : '协作学习'}
                 </button>
                 <button
                   type="button"
@@ -357,17 +376,19 @@ export function StudyComposer({
               </>
             )}
           </div>
-          <button
-            type="button"
-            className="inline-flex h-9 shrink-0 items-center justify-center gap-1 rounded-full bg-primary px-2.5 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-40"
-            disabled={invalid}
-            aria-label={action}
-            title={action}
-            onClick={() => send()}
-          >
-            {answer && action}
-            <ArrowUp size={18} />
-          </button>
+          <Tooltip inlineAnchor label={action}>
+            <button
+              type="button"
+              className="study-send inline-flex h-9 shrink-0 items-center justify-center gap-1 rounded-full bg-primary px-2.5 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-40"
+              disabled={invalid}
+              aria-label={action}
+
+              onClick={() => send()}
+            >
+              {answer && action}
+              <ArrowUp size={18} />
+            </button>
+          </Tooltip>
         </div>
       </div>
       <div className="text-center text-xs leading-5 text-muted-foreground">
@@ -383,21 +404,32 @@ export function StudyComposer({
 export function Welcome({
   title,
   subtitle,
+  campus,
   children,
 }: {
   title: string
   subtitle: string
+  campus?: boolean
   children?: ReactNode
 }) {
   return (
-    <div className="mx-auto max-w-lg space-y-4 text-center">
-      <Image
-        src="/brand/color-logo.png"
-        alt="DeepTutor"
-        width={54}
-        height={54}
-        className="mx-auto size-14 object-contain"
-      />
+    <div
+      className={campus ? 'campus-welcome' : 'study-welcome mx-auto max-w-lg space-y-4 text-center'}
+    >
+      {campus ? (
+        <div className="campus-signature">
+          <Image src="/brand/color-logo.png" alt="" width={28} height={28} />
+          DeepTutor
+        </div>
+      ) : (
+        <Image
+          src="/brand/color-logo.png"
+          alt="DeepTutor"
+          width={54}
+          height={54}
+          className="mx-auto size-14 object-contain"
+        />
+      )}
       <h1 className="text-2xl font-semibold tracking-tight sm:text-[30px]">{title}</h1>
       <p className="text-sm leading-6 text-muted-foreground">{subtitle}</p>
       {children}

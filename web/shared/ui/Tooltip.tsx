@@ -28,8 +28,10 @@ function isNestedControl(target: EventTarget): boolean {
 
 export interface TooltipProps {
   label: string;
+  /** Preserve the trigger as a layout item inside grids and toolbars. */
+  inlineAnchor?: boolean;
   description?: string;
-  children: ReactElement<{ "aria-describedby"?: string }>;
+  children: ReactElement<{ "aria-describedby"?: string; "aria-label"?: string }>;
   /** Choose a semantic wrapper when a span cannot contain the trigger. */
   as?: "span" | "div" | "li";
   className?: string;
@@ -43,6 +45,7 @@ export interface TooltipProps {
 
 export function Tooltip({
   label,
+  inlineAnchor = false,
   description,
   children,
   as: Wrapper = "span",
@@ -118,6 +121,9 @@ export function Tooltip({
   }, [hide, renderedVisible]);
 
   if (!isValidElement(children)) return children;
+  // Icon-only inline controls already announce their name. A second hidden
+  // label with identical content would be read twice by assistive technology.
+  const repeatsName = inlineAnchor && !description && children.props["aria-label"] === label;
   const describedBy = [children.props["aria-describedby"], id]
     .filter(Boolean)
     .join(" ");
@@ -126,6 +132,8 @@ export function Tooltip({
   return (
     <Wrapper
       ref={setWrapperRef}
+      data-inline-hint={inlineAnchor || undefined}
+      style={inlineAnchor ? { display: "contents" } : undefined}
       className={Wrapper === "span" ? `inline-flex ${className ?? ""}` : className}
       onPointerEnter={(event) => {
         if (event.pointerType === "touch") return;
@@ -180,8 +188,8 @@ export function Tooltip({
         if (event.key === "Escape") hide();
       }}
     >
-      {cloneElement(children, { "aria-describedby": describedBy })}
-      {portalReady && (!renderedVisible || !layerMounted)
+      {repeatsName ? children : cloneElement(children, { "aria-describedby": describedBy })}
+      {!repeatsName && portalReady && (!renderedVisible || !layerMounted)
         ? createPortal(
             <span id={id} role="tooltip" className="sr-only">
               {tooltipText}

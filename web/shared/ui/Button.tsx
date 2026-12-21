@@ -26,9 +26,9 @@ const variants: Record<ButtonVariant, string> = {
 };
 
 const sizes: Record<ButtonSize, string> = {
-  sm: "min-h-8 rounded-lg px-3 text-xs",
-  md: "min-h-10 rounded-xl px-4 text-sm",
-  lg: "min-h-12 rounded-xl px-5 text-base",
+  sm: "min-h-8 rounded-[var(--studio-sm)] px-3 text-xs",
+  md: "min-h-10 rounded-[var(--studio-sm)] px-4 text-sm",
+  lg: "min-h-12 rounded-[var(--studio-md)] px-5 text-base",
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(

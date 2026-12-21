@@ -1,8 +1,16 @@
 'use client'
 
+import { Tooltip } from '@/shared/ui/Tooltip'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { BookOpen, Check, FileUp, LoaderCircle } from 'lucide-react'
-import { study, streamLesson, uploadLesson, type Course, type Citation, type CourseProgress } from '@/lib/course-library'
+import {
+  study,
+  streamLesson,
+  uploadLesson,
+  type Course,
+  type Citation,
+  type CourseProgress,
+} from '@/lib/course-library'
 
 import {
   ChatPane,
@@ -979,21 +987,35 @@ export function LiveLesson({
     const label = task?.prompt ? copy.write : copy.answer
     const invalidTime = !Number.isInteger(minutes) || minutes < 3 || minutes > 180
     const upload = () => file.current?.click()
-    if (course.dialog_model && !textbook && task !== undefined &&
-        (!task || ['ready','done','cancelled','clarify','missing','revoked'].includes(task.state))) {
+    if (
+      course.dialog_model &&
+      !textbook &&
+      task !== undefined &&
+      (!task ||
+        ['ready', 'done', 'cancelled', 'clarify', 'missing', 'revoked'].includes(task.state))
+    ) {
       return (
         <>
           {uploadField}
-          <HomeDialog workspace={workspace} course={course} progress={progress}
-            draft={draft} setDraft={setDraft} busy={busy || talking} block={setTalking}
-            notice={error || notice} upload={upload} read={value => {
-              setQuestion(value.slice(0,500))
-              setNotice(value.length>500 ? '教材问题只带入前 500 字，请核对后发送。' : '')
+          <HomeDialog
+            workspace={workspace}
+            course={course}
+            progress={progress}
+            draft={draft}
+            setDraft={setDraft}
+            busy={busy || talking}
+            block={setTalking}
+            notice={error || notice}
+            upload={upload}
+            read={value => {
+              setQuestion(value.slice(0, 500))
+              setNotice(value.length > 500 ? '教材问题只带入前 500 字，请核对后发送。' : '')
               setTextbook(true)
               setFollow(false)
               setCloud(false)
               setSettings(false)
-            }} />
+            }}
+          />
         </>
       )
     }
@@ -1012,23 +1034,32 @@ export function LiveLesson({
         tools={
           <>
             {course.dialog_model && (
-              <button type="button" className={chip} disabled={busy} onClick={() => {
-                setTextbook(false)
-                setNotice('')
-                setCloud(false)
-              }}>返回智能对话</button>
-            )}
-            {!ready && !composing && (
               <button
                 type="button"
+                className={chip}
                 disabled={busy}
-                aria-label={copy.upload}
-                title={copy.upload}
-                className="rounded-full p-2 hover:bg-muted"
-                onClick={upload}
+                onClick={() => {
+                  setTextbook(false)
+                  setNotice('')
+                  setCloud(false)
+                }}
               >
-                <Plus size={18} />
+                返回智能对话
               </button>
+            )}
+            {!ready && !composing && (
+              <Tooltip inlineAnchor label={copy.upload}>
+                <button
+                  type="button"
+                  disabled={busy}
+                  aria-label={copy.upload}
+
+                  className="rounded-full p-2 hover:bg-muted"
+                  onClick={upload}
+                >
+                  <Plus size={18} />
+                </button>
+              </Tooltip>
             )}
             {ready && visible && (
               <button
@@ -1044,20 +1075,22 @@ export function LiveLesson({
                 自测
               </button>
             )}
-            <button
-              type="button"
-              aria-expanded={settings}
-              aria-label="检索范围与时间"
-              title="自测设置与检索范围"
-              className={course.cloud_available ? chip : "rounded-full p-2 hover:bg-muted"}
-              onClick={() => {
-                setSettings(!settings)
-                setQuizMenu(false)
-              }}
-            >
-              <SlidersHorizontal size={16} />
-              {course.cloud_available && '自测设置'}
-            </button>
+            <Tooltip inlineAnchor label="自测设置与检索范围">
+              <button
+                type="button"
+                aria-expanded={settings}
+                aria-label="检索范围与时间"
+
+                className={course.cloud_available ? chip : 'rounded-full p-2 hover:bg-muted'}
+                onClick={() => {
+                  setSettings(!settings)
+                  setQuizMenu(false)
+                }}
+              >
+                <SlidersHorizontal size={16} />
+                {course.cloud_available && '自测设置'}
+              </button>
+            </Tooltip>
           </>
         }
         caption={
@@ -1068,7 +1101,9 @@ export function LiveLesson({
                 displayName(links.find(s => s.id === current)!.filename) +
                 ' · ' +
                 links.find(s => s.id === current)!.page
-              : course.cloud_available ? '自测默认在本机处理，可在「自测设置」调整检索范围' : undefined
+              : course.cloud_available
+                ? '自测默认在本机处理，可在「自测设置」调整检索范围'
+                : undefined
         }
         extra={
           <>
@@ -1162,7 +1197,11 @@ export function LiveLesson({
               </button>
             )}
             {process.env.NEXT_PUBLIC_CN_CHAT_HOME === '1' && (
-              <StudyNext workspace={workspace} progress={progress} training={busy ? undefined : () => chat.show('training')} />
+              <StudyNext
+                workspace={workspace}
+                progress={progress}
+                training={busy ? undefined : () => chat.show('training')}
+              />
             )}
           </Welcome>
         )}

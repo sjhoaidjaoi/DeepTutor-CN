@@ -89,10 +89,17 @@ export default function Growth() {
   return (
     <div className="sv-stack">
       <section className="sv-card">
-        <h2>成长档案</h2>
-        <p>
-          当前筛选共 {rows.length} 条经历，累计登记学习 {(minutes / 60).toFixed(1)} 小时
-        </p>
+        <div className="sv-metrics">
+          <div>
+            <span>当前筛选经历</span>
+            <strong>{rows.length}</strong> 条
+          </div>
+          <div>
+            <span>累计登记学习</span>
+            <strong>{(minutes / 60).toFixed(1)}</strong> 小时
+          </div>
+        </div>
+        <h2>添加经历</h2>
         <form
           className="sv-row"
           onSubmit={e => {
@@ -180,6 +187,7 @@ export default function Growth() {
             导出当前档案
           </button>
         </div>
+        {!rows.length && <p className="sv-blank">当前筛选下暂无记录</p>}
         {rows.map(r => (
           <div className="sv-item" key={r.id}>
             <span>

@@ -1,5 +1,6 @@
 'use client'
 
+import { Tooltip } from '@/shared/ui/Tooltip'
 import { useId } from 'react'
 import { usePathname } from 'next/navigation'
 import {
@@ -43,7 +44,11 @@ const daily = [
 ] as const
 
 const more = [
-  [MessagesSquare, '自由对话', process.env.NEXT_PUBLIC_CN_DIALOG === '1' ? '/learning/practice' : '/chat'],
+  [
+    MessagesSquare,
+    '自由对话',
+    process.env.NEXT_PUBLIC_CN_DIALOG === '1' ? '/learning/practice' : '/chat',
+  ],
   [BookOpenText, '沉浸阅读', '/learning/reading'],
   [Clapperboard, '视频学习', '/learning/watching'],
   [Target, '掌握路径', '/learning/mastery'],
@@ -73,44 +78,49 @@ export function StudentShortcuts({
     small = false
   ) {
     return list.map(([Icon, title, path]) => (
-      <a
-        key={path}
-        aria-label={title}
-        title={title}
-        aria-current={pathname === path ? 'page' : undefined}
-        onClick={close}
-        href={scopedUrl(path)}
-        className={
-          compact
-            ? 'dt-nav-icon shrink-0'
-            : 'flex min-w-0 items-center gap-2.5 rounded-lg px-2.5 py-2 hover:bg-muted aria-[current=page]:bg-blue-500/10 aria-[current=page]:text-blue-600 dark:aria-[current=page]:text-blue-300 ' +
-              (small
-                ? 'text-[13px] text-muted-foreground hover:text-foreground'
-                : 'text-sm font-medium')
-        }
-      >
-        <Icon size={small ? 15 : 17} strokeWidth={1.75} className="shrink-0" />
-        {!compact && <span className="truncate">{title}</span>}
-      </a>
+      <Tooltip inlineAnchor label={title} key={path}>
+        <a
+          aria-label={title}
+
+          aria-current={pathname === path ? 'page' : undefined}
+          onClick={close}
+          href={scopedUrl(path)}
+          className={
+            compact
+              ? 'dt-nav-icon shrink-0'
+              : 'flex min-w-0 items-center gap-2.5 rounded-lg px-2.5 py-2 hover:bg-muted aria-[current=page]:bg-blue-500/10 aria-[current=page]:text-blue-600 dark:aria-[current=page]:text-blue-300 ' +
+                (small
+                  ? 'text-[13px] text-muted-foreground hover:text-foreground'
+                  : 'text-sm font-medium')
+          }
+        >
+          <Icon size={small ? 15 : 17} strokeWidth={1.75} className="shrink-0" />
+          {!compact && <span className="truncate">{title}</span>}
+        </a>
+      </Tooltip>
     ))
   }
   if (header)
     return (
       <>
-        <button
-          type="button"
-          popoverTarget={id}
-          aria-label="学习工具"
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-[13px] font-medium hover:bg-muted"
-        >
-          <GraduationCap size={17} />
-          <span className="hidden sm:inline">学习工具</span>
-          <ChevronDown className="hidden sm:inline" size={13} />
-        </button>
+        <Tooltip inlineAnchor label="学习工具">
+          <button
+            type="button"
+            popoverTarget={id}
+
+            aria-label="学习工具"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-[13px] font-medium hover:bg-muted"
+          >
+            <GraduationCap size={17} />
+            <span className="hidden sm:inline">学习工具</span>
+            <ChevronDown className="hidden sm:inline" size={13} />
+          </button>
+        </Tooltip>
         <nav
           id={id}
           popover="auto"
           aria-label="全部学习工具"
+          data-study-tools=""
           className="fixed inset-auto top-[6rem] right-3 m-0 max-h-[70dvh] w-[min(94vw,360px)] overflow-y-auto rounded-2xl border bg-background p-3 text-foreground shadow-lg sm:right-10"
         >
           <div className="grid grid-cols-2">
@@ -127,11 +137,17 @@ export function StudentShortcuts({
       className={
         compact
           ? 'flex flex-col items-center'
-          : 'mx-2 mb-1 max-h-[40dvh] shrink-0 overflow-y-auto border-b pb-2'
+          : 'study-nav mx-2 mb-1 max-h-[40dvh] shrink-0 overflow-y-auto border-b pb-2'
       }
     >
+      {!compact && <div className="study-nav-heading">学习空间</div>}
       {links(primary)}
-      {!compact && <div className="mt-1 grid grid-cols-2">{links(daily, true)}</div>}
+      {!compact && (
+        <>
+          <div className="study-nav-heading">常用工具</div>
+          <div className="grid grid-cols-2">{links(daily, true)}</div>
+        </>
+      )}
     </nav>
   )
 }

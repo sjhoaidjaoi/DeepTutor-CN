@@ -1,5 +1,6 @@
 'use client'
 
+import { Tooltip } from '@/shared/ui/Tooltip'
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
 import { CheckCircle2, Clock3, FileImage, Flag, Star, XCircle } from 'lucide-react'
 import { Assistant, extract } from '../shared'
@@ -383,22 +384,23 @@ export function Session({ run: r, setBank, favorites, star }: Props) {
                   ? '已答'
                   : '未答'
               return (
-                <button
-                  key={item.id}
-                  aria-label={'第 ' + (j + 1) + ' 题，' + status}
-                  aria-current={i === j ? 'step' : undefined}
-                  title={status}
-                  onClick={() => move(j)}
-                  data-result={status}
-                >
-                  {j + 1}
-                  {!done && flags.includes(j) && '⚑'}
-                </button>
+                <Tooltip inlineAnchor label={status} key={item.id}>
+                  <button
+                    aria-label={'第 ' + (j + 1) + ' 题，' + status}
+                    aria-current={i === j ? 'step' : undefined}
+
+                    onClick={() => move(j)}
+                    data-result={status}
+                  >
+                    {j + 1}
+                    {!done && flags.includes(j) && <Flag size={12} aria-hidden />}
+                  </button>
+                </Tooltip>
               )
             })}
           </div>
           <p className="sv-muted">
-            {done ? '绿色为正确，红色为错题，灰色为待评。' : '可按题号切换，蓝色表示已作答。'}
+            {done ? '绿色为正确，红色为错题，灰色为待评。' : '可按题号切换，浅色底纹表示已作答。'}
           </p>
         </aside>
       </div>

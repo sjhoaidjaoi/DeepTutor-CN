@@ -101,7 +101,7 @@
 }
 
 .layout {
-  --blue: light-dark(#2858dc, #95b8ff);
+  --blue: var(--primary);
   --tint: color-mix(in srgb, var(--blue) 9%, var(--background));
   --copy: color-mix(in srgb, var(--foreground) 78%, var(--background));
   display: flex;
@@ -152,12 +152,12 @@
   color: var(--blue);
 }
 .root button.tab {
-  font-size: 16px;
-  gap: 15px;
+  font-size: 15px;
+  gap: 12px;
   justify-content: flex-start;
   text-align: left;
   padding: 12px 16px;
-  min-height: 49px;
+  min-height: 44px;
   color: var(--copy);
 }
 .root button.tab[aria-current],
@@ -177,7 +177,7 @@
   padding-inline: 0;
   justify-content: center;
 }
-.layout[data-collapsed='true'] .side span {
+.layout[data-collapsed='true'] .side span:not([data-inline-hint]) {
   display: none;
 }
 
@@ -226,7 +226,7 @@
   margin-top: 6px;
 }
 .actions button {
-  border-radius: 20px;
+  border-radius: var(--studio-sm);
 }
 .find {
   max-width: 650px;
@@ -237,9 +237,9 @@
   flex: 1;
   min-width: 0;
   padding: 0 10px 0 17px;
-  border-radius: 32px;
+  border-radius: var(--studio-sm);
   border: 1px solid var(--sv-line);
-  background: color-mix(in srgb, var(--foreground) 2%, var(--background));
+  background: var(--card);
   color: var(--sv-faint);
 }
 .find > div:focus-within {
@@ -260,14 +260,14 @@
   display: none;
 }
 .root button.submit {
-  border-radius: 30px;
+  border-radius: var(--studio-sm);
   border: 0;
   min-height: 46px;
   min-width: 76px;
   font-size: 15px;
   font-weight: 600;
-  background: var(--foreground);
-  color: var(--background);
+  background: var(--primary);
+  color: var(--primary-foreground);
 }
 .root button.submit:hover {
   opacity: 0.82;
@@ -290,7 +290,7 @@
 }
 .root button.filter {
   min-height: 32px;
-  border-radius: 26px;
+  border-radius: var(--studio-sm);
   padding: 4px 12px;
   font-size: 14px;
 }
@@ -322,7 +322,7 @@
   position: relative;
   align-self: flex-start;
   min-width: 0;
-  flex: 0 0 clamp(115px, 13.5cqw, 164px);
+  flex: 0 0 clamp(108px, 11cqw, 135px);
   aspect-ratio: 1;
   border-radius: 12px;
   overflow: hidden;
@@ -346,7 +346,7 @@
   font-weight: 600;
 }
 .poster span[data-live='true'] {
-  color: #214fda;
+  color: #116959;
 }
 .copy {
   min-width: 0;
@@ -362,7 +362,7 @@
 }
 .root .title h3 button {
   color: var(--foreground);
-  font-size: clamp(16px, 1.67cqw, 20px);
+  font-size: clamp(16px, 1.6cqw, 18px);
   font-weight: 680;
   line-height: 1.46;
   text-align: left;
@@ -560,3 +560,11 @@
     padding-inline: 8px;
   }
 }
+
+.root .heading h2 { font-size: var(--studio-title); letter-spacing: -.025em; }
+.root .heading p { font-size: 14px; color: var(--sv-faint); }
+.root .tail a { font-weight: 600; color: var(--primary); }
+.entry[data-open="true"] { background: var(--card); padding: 18px; border: 1px solid var(--studio-edge); border-radius: var(--studio-md); }
+.root .title h3 button { letter-spacing: -.01em; }
+.root .poster { box-shadow: 0 1px 3px rgb(12 46 44 / 8%); }
+.root .poster svg { filter: saturate(.72); }

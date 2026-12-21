@@ -1,5 +1,6 @@
 'use client'
 
+import { Tooltip } from '@/shared/ui/Tooltip'
 import { useEffect, useState } from 'react'
 import { CalendarClock, FilePenLine, NotebookPen, PlayCircle } from 'lucide-react'
 import { study, type CourseProgress } from '@/lib/course-library'
@@ -23,7 +24,11 @@ function planLabel(progress?: CourseProgress) {
   if (progress?.needs_review) return '查看待复习内容 · ' + progress.needs_review + ' 项'
 }
 
-export function StudyNext({ workspace, progress, training }: {
+export function StudyNext({
+  workspace,
+  progress,
+  training,
+}: {
   workspace: string
   progress?: CourseProgress
   training?: () => void
@@ -34,8 +39,12 @@ export function StudyNext({ workspace, progress, training }: {
     function refresh() {
       const id = ++sequence
       study<Summary>(workspace, 'student/next').then(
-        summary => { if (id === sequence) setLoaded({ workspace, summary }) },
-        () => { if (id === sequence) setLoaded(undefined) }
+        summary => {
+          if (id === sequence) setLoaded({ workspace, summary })
+        },
+        () => {
+          if (id === sequence) setLoaded(undefined)
+        }
       )
     }
     refresh()
@@ -52,28 +61,36 @@ export function StudyNext({ workspace, progress, training }: {
   const due = deadline && Number.isFinite(Date.parse(deadline.at)) ? deadline : null
   if (!label && !drafts && !revisions && !due) return null
   return (
-    <nav aria-label="继续学习" className="flex flex-wrap items-center justify-center gap-1 border-t border-border/60 pt-3 text-xs">
+    <nav
+      aria-label="继续学习"
+      className="flex flex-wrap items-center justify-center gap-1 border-t border-border/60 pt-3 text-xs"
+    >
       {label && (
         <button type="button" className={action} onClick={training}>
-          <PlayCircle size={14} />{label}
+          <PlayCircle size={14} />
+          {label}
         </button>
       )}
       {!!drafts && (
         <a className={action} href={link('exams')}>
-          <FilePenLine size={14} />继续作答 · {drafts} 套
+          <FilePenLine size={14} />
+          继续作答 · {drafts} 套
         </a>
       )}
       {!!revisions && (
         <a className={action} href={link('exams?tab=revise')}>
-          <NotebookPen size={14} />写作与翻译 · {revisions} 篇待订正
+          <NotebookPen size={14} />
+          写作与翻译 · {revisions} 篇待订正
         </a>
       )}
       {due && (
-        <a className={action} href={link('schedule?day=' + encodeURIComponent(due.at))} title={due.name}>
-          <CalendarClock size={14} className="shrink-0 text-amber-600" />
-          <span className="truncate">{due.name}</span>
-          <span className="shrink-0">{agendaTime(due.at)} 截止</span>
-        </a>
+        <Tooltip inlineAnchor label={due.name}>
+          <a className={action} href={link('schedule?day=' + encodeURIComponent(due.at))}>
+            <CalendarClock size={14} className="shrink-0 text-amber-600" />
+            <span className="truncate">{due.name}</span>
+            <span className="shrink-0">{agendaTime(due.at)} 截止</span>
+          </a>
+        </Tooltip>
       )}
     </nav>
   )

@@ -1,0 +1,126 @@
+/* Shared geometry. Existing theme and appearance controls remain authoritative. */
+:root {
+  --studio-unit: 4px;
+  --studio-gap: calc(var(--studio-unit) * 4);
+  --studio-gutter: clamp(16px, 3vw, 44px);
+  --studio-content: 1280px;
+  --studio-reading: 820px;
+  --studio-control: 36px;
+  --studio-sm: 7px;
+  --studio-md: 11px;
+  --studio-lg: 16px;
+  --studio-small: 12px;
+  --studio-body: 14px;
+  --studio-title: clamp(22px, 2vw, 29px);
+  --studio-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --studio-fast: 145ms;
+  --studio-enter: 210ms;
+  --studio-wash: color-mix(in srgb, var(--primary) 9%, var(--background));
+  --studio-edge: color-mix(in srgb, var(--primary) 32%, var(--border));
+  --studio-ink: color-mix(in srgb, var(--foreground) 81%, var(--muted-foreground));
+  --studio-desk: color-mix(in srgb, var(--secondary) 62%, var(--background));
+  --studio-shadow: 0 2px 3px rgb(15 42 34 / 4%), 0 9px 32px -12px rgb(15 42 34 / 12%);
+  --studio-raised: 0 2px 6px rgb(13 38 34 / 5%), 0 18px 52px -12px rgb(13 38 34 / 19%);
+  --studio-copper: light-dark(#ad541e, #f3b272);
+  --studio-blue: light-dark(#3d669d, #94b9ed);
+}
+/* The default light canvas uses mineral ink, celadon and warm paper. */
+:root.theme-snow,
+:root[data-ui-layout][data-fixed-language].theme-snow {
+  --dt-ink: 27 46 44;
+  --background: #fdfdfb;
+  --foreground: #1b2e2c;
+  --primary: #116959;
+  --primary-foreground: #fff;
+  --card: #fff;
+  --popover: #fff;
+  --secondary: #f3f6f3;
+  --muted: #eff3f0;
+  --muted-foreground: #60726e;
+  --accent: #e7efeb;
+  --card-foreground: var(--foreground);
+  --popover-foreground: var(--foreground);
+  --secondary-foreground: var(--foreground);
+  --accent-foreground: var(--foreground);
+  --border: #dfe6e2;
+  --input: #cdd8d3;
+  --ring: var(--primary);
+  --success: #16704a;
+  --success-surface: #e6f5ed;
+  --warning: #95510d;
+  --warning-surface: #fef4df;
+  --destructive: #b53338;
+  --info: #346396;
+  --info-surface: #eaf2fb;
+  --shadow-raised: var(--studio-raised);
+}
+:root.dark:not(.theme-glass) {
+  --primary: #81d4b8;
+  --primary-foreground: #0f3029;
+  --ring: #81d4b8;
+  --foreground: #e6eeeb;
+  --background: #151d1c;
+  --muted-foreground: #a1b4ad;
+  --popover: #24302e;
+  --card: #1e2927;
+  --muted: #263431;
+  --secondary: #192321;
+  --accent: #303f3b;
+  --input: #455650;
+  --border: #35453f;
+}
+:root[data-ui-layout] {
+  --dt-radius-sm: var(--studio-sm);
+  --dt-radius-md: 9px;
+  --dt-radius-lg: var(--studio-md);
+  --dt-ease: var(--studio-ease);
+}
+body.font-sans {
+  font-family: var(--font-sans), 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+:where(button, input, a, select, summary, textarea, [role='button']) {
+  transition:
+    color var(--studio-fast),
+    background-color var(--studio-fast),
+    border-color var(--studio-fast),
+    box-shadow var(--studio-fast) var(--studio-ease);
+}
+:where(button, [role='button'], select, summary):not(:disabled) {
+  cursor: pointer;
+}
+:where(button, input, select, textarea):disabled {
+  cursor: not-allowed;
+}
+:where(input, select, textarea) {
+  accent-color: var(--primary);
+}
+body :is(button, a, select, summary, input, textarea, [tabindex='0']):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+body .dt-composer-surface textarea:focus-visible {
+  outline: none;
+}
+:where(dialog[open], [popover]:popover-open, [role='menu'], [role='alert']) {
+  animation: studio-in var(--studio-enter) var(--studio-ease);
+}
+@keyframes studio-in {
+  from {
+    opacity: 0.3;
+    translate: 0 4px;
+  }
+  to {
+    opacity: 1;
+    translate: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

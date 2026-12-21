@@ -395,7 +395,7 @@ export default function Schedule() {
             </button>
           </div>
         ))}
-        {!(all ? rows : visible).length && <p className="sv-muted">当前范围内暂无日程</p>}
+        {!(all ? rows : visible).length && <p className="sv-blank">当前范围内暂无日程</p>}
       </section>
       {!!exams.length && (
         <section className="sv-card">

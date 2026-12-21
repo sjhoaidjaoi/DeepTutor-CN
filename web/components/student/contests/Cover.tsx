@@ -4,16 +4,16 @@ import type { Contest } from './model'
 
 /** Draw posters locally. A feed never controls an image request, SVG markup, or CSS. */
 const themes = [
-  ['STUDIO', 'DESIGN', '#ebe8ff', '#653acc', '#ff675d', '#ffce38', '#151429'],
-  ['VOICE', 'SPEECH', '#122146', '#8875ff', '#ff8b51', '#ffe4aa', '#ffffff'],
-  ['MODEL', 'MATH LAB', '#0860e8', '#71d6ff', '#adf597', '#defcff', '#fff'],
-  ['GREEN', 'CAMPUS', '#e2f6d3', '#147a62', '#8dd83d', '#f3ba33', '#103d32'],
-  ['PIXEL', 'CINEMA', '#23183d', '#f87ba0', '#7a56ef', '#fce36c', '#fff'],
-  ['CODE', 'RUNTIME', '#071926', '#0cd9c0', '#2863ff', '#def53a', '#fff'],
-  ['ATOM', 'SCIENCE', '#ffebda', '#e23d53', '#905cd8', '#ffad16', '#421e4e'],
-  ['ROBO', 'CIRCUIT', '#221168', '#554aff', '#4edce4', '#c7fdfa', '#fff'],
-  ['IDEA', 'START UP', '#163862', '#0d8aff', '#20d8a8', '#e8f56d', '#fff'],
-  ['READ', 'STORIES', '#feecbf', '#cb4837', '#1e4886', '#f6a622', '#45222e'],
+  ['#ebe8ff', '#653acc', '#ff675d', '#ffce38', '#151429'],
+  ['#122146', '#8875ff', '#ff8b51', '#ffe4aa', '#ffffff'],
+  ['#0860e8', '#71d6ff', '#adf597', '#defcff', '#fff'],
+  ['#e2f6d3', '#147a62', '#8dd83d', '#f3ba33', '#103d32'],
+  ['#23183d', '#f87ba0', '#7a56ef', '#fce36c', '#fff'],
+  ['#071926', '#0cd9c0', '#2863ff', '#def53a', '#fff'],
+  ['#ffebda', '#e23d53', '#905cd8', '#ffad16', '#421e4e'],
+  ['#221168', '#554aff', '#4edce4', '#c7fdfa', '#fff'],
+  ['#163862', '#0d8aff', '#20d8a8', '#e8f56d', '#fff'],
+  ['#feecbf', '#cb4837', '#1e4886', '#f6a622', '#45222e'],
 ] as const
 
 function themeIndex(contest: Contest) {
@@ -40,7 +40,7 @@ const ticks = Array.from({ length: 12 }, (_, i) => i)
 export function Cover({ contest }: { contest: Contest }) {
   const id = 'sv-cover-' + useId().replace(/[^a-z0-9]/gi, '')
   const index = themeIndex(contest)
-  const [title, caption, bg, ink, accent, light, fg] = themes[index]
+  const [bg, ink, accent, light, fg] = themes[index]
   const grad = 'url(#' + id + ')'
   let motif
   switch (index) {
@@ -308,32 +308,9 @@ export function Cover({ contest }: { contest: Contest }) {
         </linearGradient>
       </defs>
       <rect width="200" height="200" fill={bg} />
-      <text
-        x="186"
-        y="24"
-        fill={fg}
-        textAnchor="end"
-        opacity=".88"
-        fontSize="10.5"
-        fontFamily="monospace"
-        fontWeight="700"
-        letterSpacing="1"
-      >
-        {caption}
-      </text>
-      {motif}
-      <rect x="0" y="173" width="200" height="27" fill={bg} />
-      <text
-        x="12"
-        y="193"
-        fill={fg}
-        fontSize="20"
-        fontWeight="900"
-        fontFamily="system-ui,sans-serif"
-        letterSpacing="2"
-      >
-        {title}
-      </text>
+      <g transform="translate(0 -4)">{motif}</g>
+      <rect x="0" y="176" width="200" height="24" fill={bg} />
+      <path d="M13 185H139" stroke={fg} opacity=".38" />
       <g stroke={fg} strokeWidth="2" opacity=".66">
         {ticks.slice(0, 6).map(i => (
           <path key={i} d={'M' + (158 + i * 5) + ' 191l6-12'} />

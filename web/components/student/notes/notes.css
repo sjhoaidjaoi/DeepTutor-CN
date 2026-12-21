@@ -1,11 +1,11 @@
 .sv-notes {
   --n-line: var(--border, #e5e7eb);
-  --n-paper: var(--background, #fff);
+  --n-paper: var(--card);
   --n-ink: var(--foreground, #142036);
   --n-caption: var(--muted-foreground, #64748b);
   --n-wash: color-mix(in srgb, var(--n-ink) 3.5%, transparent);
-  --n-active: color-mix(in srgb, #3b82f6 12%, transparent);
-  --n-blue: color-mix(in srgb, #3b82f6 78%, var(--n-ink));
+  --n-active: var(--studio-wash);
+  --n-blue: var(--primary);
   color: var(--n-ink);
   width: 100%;
   min-width: 0;
@@ -454,4 +454,20 @@
 }
 .sv-notes.sv-n-focus {
   max-width: none;
+}
+
+.sv-notes .sv-n-head button:not(.sv-primary) { color: var(--studio-ink); border-radius: var(--studio-sm); padding: 7px 10px; font-size: 14px; }
+.sv-notes .sv-n-head button:not(.sv-primary):hover { background: var(--accent); }
+.sv-notes .sv-n-search input { padding: 8px 10px 8px 33px; background: var(--card); border: 1px solid var(--input); border-radius: 8px; }
+.sv-notes .sv-n-shelf { padding: 14px; }
+.sv-notes .sv-n-shelf .sv-n-item { min-height: 38px; }
+.sv-notes .sv-n-paper { padding: clamp(14px, 2cqw, 28px); }
+.sv-notes .sv-n-paper .sv-n-format { background: var(--secondary); padding: 5px 6px; gap: 5px; }
+.sv-notes .sv-n-paper .sv-n-format button { min-height: 32px; min-width: 32px; }
+.sv-notes .sv-n-render { line-height: 1.88; }
+.sv-notes input.sv-n-title::placeholder { color: var(--muted-foreground); opacity: .72; }
+@container (max-width: 560px) {
+  .sv-notes .sv-n-head button:not(.sv-primary) { font-size: 13px; padding: 5px; }
+  .sv-notes .sv-n-head .sv-n-search { width: 100%; }
+  .sv-notes .sv-n-shelf { padding: 10px; }
 }

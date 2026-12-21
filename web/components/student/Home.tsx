@@ -1,4 +1,5 @@
 'use client'
+import { Tooltip } from '@/shared/ui/Tooltip'
 import { useState } from 'react'
 import {
   ArrowRight,
@@ -185,17 +186,19 @@ function Papers() {
             </div>
             <div className="sh-sets">
               {latest.map(a => (
-                <a key={a.id} title={a.title} aria-label={a.title} href={'#exams?paper=' + a.id}>
-                  {a.year
-                    ? (a.month !== latest[0].month || a.year !== latest[0].year
-                        ? a.year + '.' + a.month + ' '
-                        : '') +
-                      '第 ' +
-                      a.paper +
-                      ' 套'
-                    : a.title.replace('大学' + level, '')}
-                  <ChevronRight size={14} />
-                </a>
+                <Tooltip inlineAnchor label={a.title} key={a.id}>
+                  <a aria-label={a.title} href={'#exams?paper=' + a.id}>
+                    {a.year
+                      ? (a.month !== latest[0].month || a.year !== latest[0].year
+                          ? a.year + '.' + a.month + ' '
+                          : '') +
+                        '第 ' +
+                        a.paper +
+                        ' 套'
+                      : a.title.replace('大学' + level, '')}
+                    <ChevronRight size={14} />
+                  </a>
+                </Tooltip>
               ))}
             </div>
           </div>

@@ -1,5 +1,6 @@
 'use client'
 
+import { Tooltip } from '@/shared/ui/Tooltip'
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowDown,
@@ -319,35 +320,40 @@ export default function Notes() {
             </div>
             <div className="sv-n-scroll" aria-label="笔记本目录">
               {books.map(b => (
-                <button
-                  key={b.id}
-                  type="button"
-                  className="sv-n-item"
-                  aria-pressed={book === b.id}
-                  title={path(books, b.id)
+                <Tooltip
+                  inlineAnchor
+                  label={path(books, b.id)
                     .map(b => b.title)
                     .join(' / ')}
-                  style={{ paddingLeft: 8 + Math.min(6, path(books, b.id).length - 1) * 14 }}
-                  draggable
-                  onDragStart={e => {
-                    drag.current = { type: 'book', id: b.id }
-                    e.dataTransfer.setData('text/plain', b.id)
-                  }}
-                  onDragEnd={() => (drag.current = null)}
-                  onDragOver={e => e.preventDefault()}
-                  onDrop={e => {
-                    e.preventDefault()
-                    drop(b.id, 'book')
-                  }}
-                  onClick={() => {
-                    reset()
-                    setBook(b.id)
-                  }}
+                  key={b.id}
                 >
-                  <BookOpen size={15} />
-                  <span>{b.title}</span>
-                  <small>{state.pages.filter(p => p.book === b.id && !p.trash).length}</small>
-                </button>
+                  <button
+                    type="button"
+                    className="sv-n-item"
+                    aria-pressed={book === b.id}
+
+                    style={{ paddingLeft: 8 + Math.min(6, path(books, b.id).length - 1) * 14 }}
+                    draggable
+                    onDragStart={e => {
+                      drag.current = { type: 'book', id: b.id }
+                      e.dataTransfer.setData('text/plain', b.id)
+                    }}
+                    onDragEnd={() => (drag.current = null)}
+                    onDragOver={e => e.preventDefault()}
+                    onDrop={e => {
+                      e.preventDefault()
+                      drop(b.id, 'book')
+                    }}
+                    onClick={() => {
+                      reset()
+                      setBook(b.id)
+                    }}
+                  >
+                    <BookOpen size={15} />
+                    <span>{b.title}</span>
+                    <small>{state.pages.filter(p => p.book === b.id && !p.trash).length}</small>
+                  </button>
+                </Tooltip>
               ))}
             </div>
             <div className="sv-n-label">
@@ -374,29 +380,30 @@ export default function Notes() {
             </div>
             <div className="sv-n-scroll">
               {pages.map(p => (
-                <button
-                  key={p.id}
-                  type="button"
-                  className="sv-n-item"
-                  title={nameOf(p)}
-                  aria-pressed={p.id === page?.id}
-                  draggable={!p.trash}
-                  onDragStart={e => {
-                    drag.current = { type: 'page', id: p.id }
-                    e.dataTransfer.setData('text/plain', p.id)
-                  }}
-                  onDragEnd={() => (drag.current = null)}
-                  onDragOver={e => e.preventDefault()}
-                  onDrop={e => {
-                    e.preventDefault()
-                    drop(p.id, 'page')
-                  }}
-                  onClick={() => save({ ...state, current: p.id })}
-                >
-                  {p.pinned ? <Pin size={15} /> : <FileText size={15} />}
-                  <span>{nameOf(p)}</span>
-                  {p.star && <Star size={14} fill="currentColor" color="#d99819" />}
-                </button>
+                <Tooltip inlineAnchor label={nameOf(p)} key={p.id}>
+                  <button
+                    type="button"
+                    className="sv-n-item"
+
+                    aria-pressed={p.id === page?.id}
+                    draggable={!p.trash}
+                    onDragStart={e => {
+                      drag.current = { type: 'page', id: p.id }
+                      e.dataTransfer.setData('text/plain', p.id)
+                    }}
+                    onDragEnd={() => (drag.current = null)}
+                    onDragOver={e => e.preventDefault()}
+                    onDrop={e => {
+                      e.preventDefault()
+                      drop(p.id, 'page')
+                    }}
+                    onClick={() => save({ ...state, current: p.id })}
+                  >
+                    {p.pinned ? <Pin size={15} /> : <FileText size={15} />}
+                    <span>{nameOf(p)}</span>
+                    {p.star && <Star size={14} fill="currentColor" color="#d99819" />}
+                  </button>
+                </Tooltip>
               ))}
             </div>
             {!!pages.length && (
