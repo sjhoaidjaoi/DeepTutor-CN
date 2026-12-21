@@ -721,7 +721,7 @@ function TeamPanel({ workspace, course, courses, transfer }: Omit<Props, 'active
                     aria-label="协作设置"
                   >
                     <SlidersHorizontal size={15} />
-                    {minutes} 分钟
+                    {course.team_model_available && '协作设置 · '}{minutes} 分钟
                   </button>
                 }
                 caption={
@@ -729,7 +729,7 @@ function TeamPanel({ workspace, course, courses, transfer }: Omit<Props, 'active
                     '本次已选择北京百炼，发送前请核对范围'
                   ) : (
                     <span>
-                      协作学习 · {others.length + 1} 门课 · 生成学习方案会更新复测等待时间
+                      {course.team_model_available ? '在协作设置中勾选本次使用百炼' : '协作学习'} · {others.length + 1} 门课 · 生成学习方案会更新复测等待时间
                     </span>
                   )
                 }

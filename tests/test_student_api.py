@@ -188,3 +188,28 @@ def test_next_steps_handles_legacy_work_and_calendar_endpoints(client, monkeypat
     run["finished"] = 123
     assert client.post("save", json=dict(area="exams", revision=1, data=data)).status_code == 200
     assert client.get("next").json()["drafts"] == 0
+
+
+def test_defense_assistant_enforces_origin_size_and_single_charge(client, monkeypatch):
+    from deeptutor.services.cn_study import lesson_agents
+    user = SimpleNamespace(id="local-admin",generation=1,check_session=lambda:None)
+    monkeypatch.setattr(student,"get_current_user",lambda:user)
+    client.headers.pop("X-Student-Identity")
+    client.headers["X-Student-Identity"] = client.get("desk").json()["identity"]
+    calls = []
+    async def send(task, text):
+        calls.append((task,text))
+        return "模拟建议"
+
+    origin = "http://127.0.0.1:19048"
+    monkeypatch.setattr(lesson_agents, "provider", SimpleNamespace(browser_origin=origin,assist=send))
+    monkeypatch.setattr(student,"policy",lambda _:dict(enabled=True,tier="local",daily=2,models={"exams":"test"}))
+    data = dict(id=str(uuid4()),task="exams",text="校对模拟翻译")
+    assert client.post("assist",json=data).status_code == 403
+    assert client.post("assist",json=data,headers={"Origin":"http://localhost:9999"}).status_code == 403
+    client.headers["Origin"] = origin
+    assert client.post("assist",json=data | {"text":"课"*1067}).status_code == 422
+    assert not calls and not client.get("desk").json()["quota"]["used"]
+    assert client.post("assist",json=data).json()=={"answer":"模拟建议"}
+    assert client.post("assist",json=data).status_code == 409
+    assert calls==[("exams","校对模拟翻译")]

@@ -74,6 +74,7 @@ export function Sheet({ run: r, setBank, star, back, favorites, revisions = [], 
     next.originalNumbers = mistakes.map(number)
     next.folio = 'cet-retry-' + now
     if (r.extracted) {
+      next.audioMarks = r.audioMarks
       next.extracted = { ...r.extracted, graded: questions.length, missing: [] }
     }
     setBank(old => (old.run === r ? { ...old, run: next } : old))
@@ -315,7 +316,15 @@ export function Sheet({ run: r, setBank, star, back, favorites, revisions = [], 
                 </div>
               </div>
               {r.extracted && i === firstAudio && (
-                <ExamAudio question={q} tracks={r.extracted.tracks} />
+                <ExamAudio question={q} tracks={r.extracted.tracks} marks={{
+                  numbers: r.questions.flatMap((item, n) => item.kind === '听力' ? [number(n)] : []),
+                  byTrack: r.audioMarks ?? {},
+                  save: (track, points) => setBank(old => {
+                    if (!old.run || old.run.start !== r.start) return old
+                    const audioMarks = { ...old.run.audioMarks, [track]: points }
+                    return { ...old, run: { ...old.run, audioMarks } }
+                  }),
+                }} />
               )}
               {!r.extracted &&
                 q.kind === '听力' &&

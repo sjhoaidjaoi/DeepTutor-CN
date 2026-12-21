@@ -403,6 +403,8 @@ export function Assistant({ task, context, customPreview = false }: {
   const quota = desk?.quota
   const consume = () => desk?.consume()
   const request = useStudentRequest()
+  const limited = quota?.tier === '北京百炼'
+  const tooLong = limited ? new TextEncoder().encode(text.trim()).length > 3200 : text.length > 8000
   const allowed = quota?.enabled && quota.tasks.includes(task) && quota.used < quota.daily
   async function submit() {
     setBusy(true)
@@ -456,8 +458,8 @@ export function Assistant({ task, context, customPreview = false }: {
             onChange={e => { edit(e.target.value); setAnswer('') }}
           />
           <small>
-            {text.length > 8000 && '内容超过上限，请删减后再发送。'}
-            仅处理预览区的内容，最多 8000 字。
+            {tooLong && '内容超过上限，请删减后再发送。'}
+            {limited ? '北京百炼仅处理预览区内容，最多 3200 字节（约 1000 个汉字）。' : '仅处理预览区的内容，最多 8000 字。'}
             {allowed
               ? '确认发送后由平台模型处理，请移除个人信息。'
               : '模型未开放或额度不足，可复制提示词。'}
@@ -471,11 +473,11 @@ export function Assistant({ task, context, customPreview = false }: {
             >
               复制提示词
             </button>
-            <button type="button" disabled={!allowed || busy || !text.trim() || text.length > 8000} onClick={submit}>
+            <button type="button" disabled={!allowed || busy || !text.trim() || tooLong} onClick={submit}>
               {busy ? '正在生成…' : '确认发送 · 1 次'}
             </button>
           </div>
-          {answer && <p className="whitespace-pre-wrap">{answer}</p>}
+          {answer && <p role="status" className="whitespace-pre-wrap [overflow-wrap:anywhere]">{answer}</p>}
         </section>
       )}
     </div>

@@ -92,7 +92,7 @@ class TutorClient(pilot.Client):
         return await super().ask(role,instruction,material)
 
 
-def prepare(mode, *, trial_root=TRIAL, tag="06-I", embedding_limit=8, text_limit=12, priced_date=None, offline_root=None):
+def prepare(mode, *, trial_root=TRIAL, tag="06-I", embedding_limit=8, text_limit=12, priced_date=None, offline_root=None, personal_root=None):
     live=mode in {"trial","personal"}
     if live and (os.getenv("CAMPUS_MODEL_STOP")=="1" or
                  os.getenv("DEEPTUTOR_MODEL_RUNTIME_MODE")=="offline_test" or (mode=="trial" and pilot.current_day()!=(priced_date or pilot.PRICED_DATE))):
@@ -108,7 +108,7 @@ def prepare(mode, *, trial_root=TRIAL, tag="06-I", embedding_limit=8, text_limit
         root=offline_root or Path(mkdtemp(prefix=f"cn{tag.lower().replace('-','')}-check-",dir=folder))
         root.mkdir(parents=True,exist_ok=True)
     else:
-        root=LIBRARY
+        root=personal_root or LIBRARY
         root.mkdir(parents=True,exist_ok=True)
     temp=root/"tmp"
     temp.mkdir(exist_ok=True)

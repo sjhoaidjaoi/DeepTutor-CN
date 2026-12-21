@@ -1019,13 +1019,15 @@ export function LiveLesson({
               type="button"
               aria-expanded={settings}
               aria-label="检索范围与时间"
-              className="rounded-full p-2 hover:bg-muted"
+              title="选择北京百炼、检索范围与复习时间"
+              className={course.cloud_available ? chip : "rounded-full p-2 hover:bg-muted"}
               onClick={() => {
                 setSettings(!settings)
                 setQuizMenu(false)
               }}
             >
               <SlidersHorizontal size={16} />
+              {course.cloud_available && (cloud ? '本题用百炼' : '选择模型')}
             </button>
           </>
         }
@@ -1037,7 +1039,7 @@ export function LiveLesson({
                 displayName(links.find(s => s.id === current)!.filename) +
                 ' · ' +
                 links.find(s => s.id === current)!.page
-              : undefined
+              : course.cloud_available ? '北京百炼可用 · 在「选择模型」勾选本题使用，默认本机处理' : undefined
         }
         extra={
           <>

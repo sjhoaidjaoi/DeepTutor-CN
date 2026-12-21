@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Play, Pause, Square } from 'lucide-react'
-import { Loop } from './Loop'
+import { Loop, type Cues } from './Loop'
 import type { Question } from './domain'
 
 const clock = (s: number) =>
@@ -18,7 +18,7 @@ function audioHost(value?: string) {
   }
 }
 
-export function Listening({ q }: { q: Question }) {
+export function Listening({ q, cues }: { q: Question; cues?: Cues }) {
   const audio = useRef<HTMLAudioElement>(null)
   const speech = useRef<SpeechSynthesisUtterance | null>(null)
   const [playing, play] = useState(false)
@@ -191,7 +191,7 @@ export function Listening({ q }: { q: Question }) {
           ))}
         </select>
       </div>
-      {url && <Loop key={url} audio={audio} />}
+      {url && <Loop key={url} audio={audio} cues={cues} />}
       {url && <p className="sv-muted">播放时将从 {audioHost(url)} 加载录音。</p>}
       {error && (
         <div className="sv-muted" role="status">

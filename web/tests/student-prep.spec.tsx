@@ -86,3 +86,31 @@ it('stores personal progress separately from official status and preserves it on
   expect(screen.getByDisplayValue('已报名')).toBeTruthy()
   expect((screen.getByRole('checkbox',{name:/核对资格/}) as HTMLInputElement).checked).toBe(true)
 })
+
+it('preserves real question numbers, clears a loop when seeking and removes marks', () => {
+  const ref = createRef<HTMLAudioElement>()
+  function Player() {
+    const [points,save] = useState<Record<number,number>>({})
+    return <><audio ref={ref} /><Loop audio={ref} cues={{points,save,numbers:[2,17]}} /></>
+  }
+  render(<Player />)
+  const el=ref.current!
+  Object.defineProperty(el,'duration',{value:120})
+  fireEvent.loadedMetadata(el)
+  fireEvent.change(screen.getByLabelText('听力题号'),{target:{value:'17'}})
+  el.currentTime=30
+  fireEvent.click(screen.getByText('记录当前时间'))
+  fireEvent.change(screen.getByLabelText('听力题号'),{target:{value:'2'}})
+  expect((screen.getByText('定位这道题') as HTMLButtonElement).disabled).toBe(true)
+  el.currentTime=5
+  fireEvent.click(screen.getByText('标记起点'))
+  el.currentTime=7
+  fireEvent.click(screen.getByText('标记终点'))
+  fireEvent.change(screen.getByLabelText('听力题号'),{target:{value:'17'}})
+  fireEvent.click(screen.getByText('定位这道题'))
+  fireEvent.timeUpdate(el)
+  expect(el.currentTime).toBe(30)
+  expect(screen.queryByText('清除区间')).toBeNull()
+  fireEvent.click(screen.getByText('移除定位'))
+  expect((screen.getByText('定位这道题') as HTMLButtonElement).disabled).toBe(true)
+})

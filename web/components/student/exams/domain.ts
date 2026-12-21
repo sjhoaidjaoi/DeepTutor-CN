@@ -171,6 +171,7 @@ export type Extraction = {
 }
 export type Run = {
   extracted?: Extraction
+  audioMarks?: Record<string, Record<number, number>>
   title: string
   questions: Question[]
   start: number
