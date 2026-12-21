@@ -80,6 +80,7 @@ const areas = [
     Page: dynamic(() => import('./Growth'), { ssr: false, loading }),
   },
 ]
+const Community = dynamic(() => import('./community'), { ssr: false, loading })
 const Saved = dynamic(() => import('./Resources').then(m => m.SavedResources), { ssr: false, loading })
 
 function Desk({ inlineArea }: { inlineArea?: string }) {
@@ -102,7 +103,9 @@ function Desk({ inlineArea }: { inlineArea?: string }) {
   }, [embedded, inlineArea])
   if (embedded && !area) return null
   const active = areas.find((a) => a.key === area)
-  const Page = area === 'saved' ? Saved : active?.Page
+  const Page = area === 'community' && process.env.NEXT_PUBLIC_CN_COMMUNITY === '1'
+    ? Community
+    : area === 'saved' ? Saved : active?.Page
   const intro: Record<string, string> = {
     notes: '整理课堂笔记，回看重点',
     resources: '按课程整理教材、文件和链接',
@@ -148,7 +151,7 @@ function Desk({ inlineArea }: { inlineArea?: string }) {
           <p>{intro[area]}</p>
         </div>
       )}
-      {Page && area !== 'schedule' && <Today compact />}
+      {Page && area !== 'schedule' && area !== 'community' && <Today compact />}
       {Page ? <Page /> : <Home />}
     </div>
   )

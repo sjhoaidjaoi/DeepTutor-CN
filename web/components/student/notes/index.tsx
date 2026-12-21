@@ -7,6 +7,7 @@ import {
   ArrowUp,
   BookOpen,
   FolderPlus,
+  Send,
   Import,
   Plus,
   Search,
@@ -213,6 +214,14 @@ export default function Notes() {
           <button className="sv-primary" onClick={() => add()}>
             <Plus size={16} /> 新建笔记
           </button>
+          {process.env.NEXT_PUBLIC_CN_COMMUNITY === '1' && page && !page.trash && (
+            <button onClick={() => {
+              save({ ...state, current: page.id })
+              location.hash = 'community?view=compose&kind=note'
+            }}>
+              <Send size={15} /> 分享笔记
+            </button>
+          )}
           <button className="sv-n-folder" aria-label="新建笔记本" onClick={() => bookDialog(false)}>
             <FolderPlus size={16} /> <span>新建笔记本</span>
           </button>

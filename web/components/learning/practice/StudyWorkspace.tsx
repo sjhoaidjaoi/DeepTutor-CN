@@ -99,7 +99,10 @@ export function StudyWorkspace({ children }: { children: ReactNode }) {
         )}
         {visited && (
           <div className="home-tool-content" hidden={!studentArea}>
-            <CapabilityGate route="/learning/student">
+            <CapabilityGate
+              route="/learning/student"
+              memberTool={studentArea === 'community' || studentArea === 'notes' ? studentArea : undefined}
+            >
               <CurrentCourse.Provider value={course}>
                 <CurrentDialog.Provider value={dialog}>
                   <Student inlineArea={studentArea} />

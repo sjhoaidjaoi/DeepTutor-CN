@@ -31,6 +31,9 @@ import { scopedUrl } from '@/lib/workspace-scope'
 
 const primary = [
   [MessagesSquare, '课程对话', '/learning/practice'],
+  ...(process.env.NEXT_PUBLIC_CN_COMMUNITY === '1'
+    ? [[Users, '学习社区', '/learning/student#community'] as const]
+    : []),
   [ClipboardList, '四六级真题', '/learning/student#exams'],
   [Trophy, '竞赛发现', '/learning/student#contests'],
 ] as const

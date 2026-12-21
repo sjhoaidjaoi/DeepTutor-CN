@@ -28,6 +28,9 @@ def create_router(gate):
         return db
 
     router = APIRouter(prefix="/cn/v1/student", dependencies=[Depends(scoped)])
+    from .community import create_router as community_router
+
+    router.include_router(community_router(scoped))
     store = Depends(scoped)
 
     @router.get("/desk")

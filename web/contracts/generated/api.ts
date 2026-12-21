@@ -365,11 +365,8 @@ export interface paths {
     readonly put?: never;
     /**
      * Register
-     * @description Bootstrap-only registration.
-     *
-     *     Public endpoint that creates the *first* admin account when the user store
-     *     is empty. Once an admin exists, this endpoint is closed; further accounts
-     *     must be created by an admin via ``POST /api/auth/users``.
+     * @description Bootstrap the first account. Further accounts require an administrator
+     *     except in the opt-in, origin-checked local learning community.
      *
      *     Only available when AUTH_ENABLED=true.
      */
@@ -7442,6 +7439,24 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/api/question-notebook/practice/cn/v1/student/community": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    /** Community Read */
+    readonly get: operations["community_read_api_question_notebook_practice_cn_v1_student_community_get"];
+    readonly put?: never;
+    /** Community Action */
+    readonly post: operations["community_action_api_question_notebook_practice_cn_v1_student_community_post"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/api/question-notebook/practice/cn/v1/student/convert": {
     readonly parameters: {
       readonly query?: never;
@@ -13029,6 +13044,103 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /** Action */
+    readonly Action: {
+      /**
+       * Bio
+       * @default
+       */
+      readonly bio: string;
+      /**
+       * Body
+       * @default
+       */
+      readonly body: string;
+      /**
+       * Confirm
+       * @default false
+       */
+      readonly confirm: boolean;
+      /**
+       * Course
+       * @default
+       */
+      readonly course: string;
+      /**
+       * Enabled
+       * @default false
+       */
+      readonly enabled: boolean;
+      /**
+       * Interests
+       * @default
+       */
+      readonly interests: string;
+      /**
+       * Kind
+       * @default question
+       * @enum {string}
+       */
+      readonly kind: "question" | "note" | "experience";
+      /**
+       * Major
+       * @default
+       */
+      readonly major: string;
+      /**
+       * Nickname
+       * @default
+       */
+      readonly nickname: string;
+      /**
+       * Nonce
+       * @default
+       */
+      readonly nonce: string;
+      /**
+       * Op
+       * @enum {string}
+       */
+      readonly op:
+        | "profile"
+        | "publish"
+        | "edit"
+        | "remove"
+        | "reply"
+        | "accept"
+        | "helpful"
+        | "save"
+        | "follow"
+        | "block"
+        | "seen"
+        | "report"
+        | "moderate";
+      /**
+       * Parent
+       * @default
+       */
+      readonly parent: string;
+      /**
+       * Revision
+       * @default 0
+       */
+      readonly revision: number;
+      /**
+       * Tags
+       * @default
+       */
+      readonly tags: string;
+      /**
+       * Target
+       * @default
+       */
+      readonly target: string;
+      /**
+       * Title
+       * @default
+       */
+      readonly title: string;
+    };
     /** ActionPayload */
     readonly ActionPayload: {
       /**
@@ -22517,6 +22629,7 @@ export interface components {
   headers: never;
   pathItems: never;
 }
+export type SchemaAction = components["schemas"]["Action"];
 export type SchemaActionPayload = components["schemas"]["ActionPayload"];
 export type SchemaActiveModelUpdate =
   components["schemas"]["ActiveModelUpdate"];
@@ -39964,6 +40077,82 @@ export interface operations {
       };
     };
     readonly requestBody?: never;
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly community_read_api_question_notebook_practice_cn_v1_student_community_get: {
+    readonly parameters: {
+      readonly query?: {
+        readonly kind?: string;
+        readonly page?: number;
+        readonly q?: string;
+        readonly target?: string;
+        readonly view?: string;
+      };
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path?: never;
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody?: never;
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly community_action_api_question_notebook_practice_cn_v1_student_community_post: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path?: never;
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["Action"];
+      };
+    };
     readonly responses: {
       /** @description Successful Response */
       readonly 200: {

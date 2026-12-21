@@ -19,6 +19,18 @@ export function LockedFeatureNotice({
 }) {
   const { t } = useTranslation();
   const modelLabel = t(CAPABILITY_LABEL[capability]);
+  if (process.env.NEXT_PUBLIC_CN_COMMUNITY === "1" && capability === "llm") {
+    return (
+      <div className="col-span-full row-start-4 grid h-full w-full place-content-center gap-4 p-6 text-center">
+        <h2 className="text-xl font-semibold">当前账号未分配模型</h2>
+        <p className="text-sm text-muted-foreground">社区交流和个人笔记可以直接使用。</p>
+        <div className="flex justify-center gap-5 text-primary">
+          <a href="/learning/practice#community">进入学习社区</a>
+          <a href="/learning/practice#notes">打开我的笔记</a>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-full w-full items-center justify-center p-6">

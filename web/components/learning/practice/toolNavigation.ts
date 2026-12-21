@@ -5,6 +5,7 @@ import { createContext, useSyncExternalStore } from 'react'
 export const homePath = '/learning/practice'
 export const HomeSurface = createContext(false)
 export const toolNames = {
+  community: '学习社区',
   notes: '笔记',
   exams: '四六级真题',
   contests: '竞赛发现',
@@ -20,6 +21,7 @@ export type HomeTool = keyof typeof toolNames
 
 export function toolFromHash(hash: string): HomeTool | '' {
   const key = hash.split('?', 1)[0].slice(1)
+  if (key === 'community' && process.env.NEXT_PUBLIC_CN_COMMUNITY !== '1') return ''
   return Object.hasOwn(toolNames, key) ? (key as HomeTool) : ''
 }
 

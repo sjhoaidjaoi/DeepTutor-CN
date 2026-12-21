@@ -1,6 +1,127 @@
 {
   "components": {
     "schemas": {
+      "Action": {
+        "additionalProperties": false,
+        "properties": {
+          "bio": {
+            "default": "",
+            "maxLength": 180,
+            "title": "Bio",
+            "type": "string"
+          },
+          "body": {
+            "default": "",
+            "maxLength": 24000,
+            "title": "Body",
+            "type": "string"
+          },
+          "confirm": {
+            "default": false,
+            "title": "Confirm",
+            "type": "boolean"
+          },
+          "course": {
+            "default": "",
+            "maxLength": 40,
+            "title": "Course",
+            "type": "string"
+          },
+          "enabled": {
+            "default": false,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "interests": {
+            "default": "",
+            "maxLength": 70,
+            "title": "Interests",
+            "type": "string"
+          },
+          "kind": {
+            "default": "question",
+            "enum": [
+              "question",
+              "note",
+              "experience"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "major": {
+            "default": "",
+            "maxLength": 40,
+            "title": "Major",
+            "type": "string"
+          },
+          "nickname": {
+            "default": "",
+            "maxLength": 24,
+            "title": "Nickname",
+            "type": "string"
+          },
+          "nonce": {
+            "default": "",
+            "maxLength": 36,
+            "title": "Nonce",
+            "type": "string"
+          },
+          "op": {
+            "enum": [
+              "profile",
+              "publish",
+              "edit",
+              "remove",
+              "reply",
+              "accept",
+              "helpful",
+              "save",
+              "follow",
+              "block",
+              "seen",
+              "report",
+              "moderate"
+            ],
+            "title": "Op",
+            "type": "string"
+          },
+          "parent": {
+            "default": "",
+            "maxLength": 32,
+            "title": "Parent",
+            "type": "string"
+          },
+          "revision": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "tags": {
+            "default": "",
+            "maxLength": 60,
+            "title": "Tags",
+            "type": "string"
+          },
+          "target": {
+            "default": "",
+            "maxLength": 32,
+            "title": "Target",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "maxLength": 90,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op"
+        ],
+        "title": "Action",
+        "type": "object"
+      },
       "ActionPayload": {
         "properties": {
           "help_request_id": {
@@ -21331,7 +21452,7 @@
     },
     "/api/auth/register": {
       "post": {
-        "description": "Bootstrap-only registration.\n\nPublic endpoint that creates the *first* admin account when the user store\nis empty. Once an admin exists, this endpoint is closed; further accounts\nmust be created by an admin via ``POST /api/auth/users``.\n\nOnly available when AUTH_ENABLED=true.",
+        "description": "Bootstrap the first account. Further accounts require an administrator\nexcept in the opt-in, origin-checked local learning community.\n\nOnly available when AUTH_ENABLED=true.",
         "operationId": "register_api_auth_register_post",
         "requestBody": {
           "content": {
@@ -54743,6 +54864,196 @@
           }
         },
         "summary": "Practice",
+        "tags": [
+          "practice"
+        ]
+      }
+    },
+    "/api/question-notebook/practice/cn/v1/student/community": {
+      "get": {
+        "operationId": "community_read_api_question_notebook_practice_cn_v1_student_community_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "maxLength": 20,
+              "title": "View",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "target",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 32,
+              "title": "Target",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 12,
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 80,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 100000,
+              "minimum": 0,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Community Read",
+        "tags": [
+          "practice"
+        ]
+      },
+      "post": {
+        "operationId": "community_action_api_question_notebook_practice_cn_v1_student_community_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Action"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Community Action",
         "tags": [
           "practice"
         ]
