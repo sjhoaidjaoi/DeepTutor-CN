@@ -163,6 +163,9 @@ def list_courses(response: Response):
         if getattr(lesson_agents.provider,"personal",False):
             for course in courses:
                 course["cloud_available"] = True
+                if (get_current_user().id == "local-admin"
+                        and callable(getattr(lesson_agents.provider, "chat_reply", None))):
+                    course["dialog_model"] = lesson_agents.provider.chat_model
         libraries = _filter_materials(courses)
         return {"courses": courses, "libraries": libraries}
     except (OSError, sqlite3.Error) as exc:
@@ -523,6 +526,84 @@ def stream_lesson(response: Response, course_id: str, payload: LessonCommand, re
             yield 'data: {"type":"error","status":%d}\n\n' % status
     return StreamingResponse(frames(),media_type="text/event-stream",
                              headers={"Cache-Control":"private, no-store, no-transform","X-Accel-Buffering":"no"})
+
+
+class HomeHistory(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    ident: UUID | None = None
+    delete: bool = Field(False, strict=True)
+
+
+class HomeQuestion(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    ident: UUID
+    revision: int = Field(ge=0, strict=True)
+    question: str = Field(min_length=1, max_length=2000)
+    materials: bool = Field(False, strict=True)
+
+
+def _dialog_access(request, response):
+    from deeptutor.services.cn_study import lesson_agents
+    store = _doubts(response)
+    provider = lesson_agents.provider
+    if (get_current_user().id != "local-admin" or not callable(getattr(provider, "chat_reply", None))
+            or not getattr(provider, "personal", False) or not getattr(provider, "browser_origin", None)
+            or request.headers.get("origin") != provider.browser_origin):
+        raise HTTPException(403)
+    return store, provider
+
+
+@router.post("/cn/v1/courses/{course_id}/dialog/history")
+def dialog_history(course_id: str, payload: HomeHistory, request: Request, response: Response):
+    from deeptutor.services.cn_study import home_chat
+    store, _ = _dialog_access(request, response)
+    try:
+        return home_chat.history(store, course_id, str(payload.ident) if payload.ident else None, payload.delete)
+    except RevisionConflict as exc:
+        raise HTTPException(409) from exc
+    except LookupError as exc:
+        raise HTTPException(404) from exc
+
+
+@router.post("/cn/v1/courses/{course_id}/dialog/stream")
+async def dialog_stream(course_id: str, payload: HomeQuestion, request: Request, response: Response):
+    from deeptutor.services.cn_study import home_chat
+    store, provider = _dialog_access(request, response)
+    if len(payload.question.encode()) > 2200:
+        raise HTTPException(413)
+
+    async def frames():
+        queue = asyncio.Queue()
+
+        async def work():
+            try:
+                await asyncio.wait_for(home_chat.converse(
+                    store, course_id, provider, **payload.model_dump(mode="json"), publish=queue.put_nowait
+                ), timeout=90)
+                return
+            except RevisionConflict:
+                status = 409
+            except LookupError:
+                status = 404
+            except OverflowError:
+                status = 429
+            except Exception:
+                status = 503
+            queue.put_nowait(dict(type="error", status=status))
+
+        worker = asyncio.create_task(work())
+        try:
+            while True:
+                frame = await queue.get()
+                yield "data: " + json.dumps(frame, ensure_ascii=False) + "\n\n"
+                if frame["type"] in ("error", "final"):
+                    break
+        finally:
+            worker.cancel()
+            await asyncio.gather(worker, return_exceptions=True)
+
+    return StreamingResponse(frames(), media_type="text/event-stream",
+                             headers={"Cache-Control": "private, no-store, no-transform", "X-Accel-Buffering": "no"})
 
 
 class PracticeSummary(BaseModel):

@@ -90,6 +90,22 @@ class Client(study.Streaming, CourseClient):
             raise pilot.Stop("未知协作步骤")
         return await pilot.Client.ask(self, "协作员", instruction(stage,packet), packet)
 
+    chat_model = pilot.CHAT
+
+    async def chat_reply(self, messages, publish):
+        from scripts.cn_study_stream import decode
+        if sum(len(m["content"].encode()) for m in messages) > 3650:
+            raise ValueError("MESSAGE_LIMIT")
+        payload = dict(messages=messages, stream=True, enable_thinking=False, temperature=0.3,
+                       max_tokens=950, stream_options=dict(include_usage=True))
+        try:
+            result = await self._send("llm", payload, consume=lambda lines: decode(lines, publish))
+        except pilot.Stop as exc:
+            if "额度" in str(exc) or (self.budget.root / "STOP").exists():
+                raise OverflowError from None
+            raise
+        return result["text"]
+
     async def assist(self, task, text):
         if task not in TASKS or len(text.encode()) > 3200:
             raise ValueError
@@ -138,6 +154,10 @@ def main():
     parser.add_argument("--probe",action="store_true")
     parser.add_argument("--rehearsal",action="store_true")
     args = parser.parse_args()
+    if args.rehearsal:
+        global PORTS
+        PORTS = (19049, 19050)
+        Client.browser_origin = f"http://127.0.0.1:{PORTS[1]}"
     root, client = configure(ROOT.with_name("rehearsal-06x") if args.rehearsal or args.probe else ROOT)
     try:
         if args.probe:

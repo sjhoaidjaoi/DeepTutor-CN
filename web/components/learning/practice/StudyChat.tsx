@@ -342,7 +342,7 @@ export function StudyComposer({
                   onClick={() => chat.switchMode(!chat.team)}
                 >
                   {chat.team ? <MessageCircle size={16} /> : <Network size={16} />}
-                  {chat.team ? '教材问答' : '协作学习'}
+                  {chat.team ? (process.env.NEXT_PUBLIC_CN_DIALOG === '1' ? '返回对话' : '教材问答') : '协作学习'}
                 </button>
                 <button
                   type="button"

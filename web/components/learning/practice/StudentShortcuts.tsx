@@ -43,7 +43,7 @@ const daily = [
 ] as const
 
 const more = [
-  [MessagesSquare, '自由对话', '/chat'],
+  [MessagesSquare, '自由对话', process.env.NEXT_PUBLIC_CN_DIALOG === '1' ? '/learning/practice' : '/chat'],
   [BookOpenText, '沉浸阅读', '/learning/reading'],
   [Clapperboard, '视频学习', '/learning/watching'],
   [Target, '掌握路径', '/learning/mastery'],

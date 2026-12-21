@@ -154,6 +154,11 @@ export function SidebarShell({
 
   const startNewChat = () => {
     drawer?.close();
+    if (chatHome && !window.dispatchEvent(new Event("cn-new-dialog", { cancelable: true }))) return;
+    if (process.env.NEXT_PUBLIC_CN_DIALOG === "1") {
+      navigateTask("/learning/practice", router.push);
+      return;
+    }
     onNewChat?.();
     navigateTask("/chat", router.push);
   };

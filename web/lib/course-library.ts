@@ -9,6 +9,7 @@ export type Course = {
   team_stream_available?: boolean
   team_model_available?: boolean
   cloud_available?: boolean
+  dialog_model?: string
   streaming?: boolean
   grading_available?: boolean
   timed_attempt?: boolean

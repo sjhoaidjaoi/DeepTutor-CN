@@ -17,6 +17,7 @@ import {
 import { Plus, SlidersHorizontal, BookOpenCheck, ArrowUpRight } from 'lucide-react'
 import { useCourseDraft } from './courseBridge'
 import { StudyNext } from './StudyNext'
+import { HomeDialog } from './HomeDialog'
 
 const copy = {
   recheck: (n: number) => `有 ${n} 个已订正的知识点，建议稍后无提示复练。`,
@@ -220,6 +221,9 @@ export function LiveLesson({
   const [minutes, setMinutes] = useState(15)
   const [selected, setSelected] = useState('')
   const [cloud, setCloud] = useState(false)
+  const [textbook, setTextbook] = useState(!!desk?.question)
+  const [talking, setTalking] = useState(false)
+  const [draft, setDraft] = useState('')
   const [follow, setFollow] = useState(false)
   const chat = useStudyChat()
   const [settings, setSettings] = useState(false)
@@ -406,8 +410,8 @@ export function LiveLesson({
     task !== undefined &&
     (!task || ['ready', 'done', 'missing', 'clarify', 'cancelled'].includes(task.state))
   useEffect(() => {
-    onBlock?.(!canTeam)
-  }, [canTeam, onBlock])
+    onBlock?.(!canTeam || talking)
+  }, [canTeam, talking, onBlock])
   const preferences = (
     <>
       <select
@@ -975,6 +979,24 @@ export function LiveLesson({
     const label = task?.prompt ? copy.write : copy.answer
     const invalidTime = !Number.isInteger(minutes) || minutes < 3 || minutes > 180
     const upload = () => file.current?.click()
+    if (course.dialog_model && !textbook && task !== undefined &&
+        (!task || ['ready','done','cancelled','clarify','missing','revoked'].includes(task.state))) {
+      return (
+        <>
+          {uploadField}
+          <HomeDialog workspace={workspace} course={course} progress={progress}
+            draft={draft} setDraft={setDraft} busy={busy || talking} block={setTalking}
+            notice={error || notice} upload={upload} read={value => {
+              setQuestion(value.slice(0,500))
+              setNotice(value.length>500 ? '教材问题只带入前 500 字，请核对后发送。' : '')
+              setTextbook(true)
+              setFollow(false)
+              setCloud(false)
+              setSettings(false)
+            }} />
+        </>
+      )
+    }
     const askBox = (
       <StudyComposer
         label={copy.label}
@@ -989,6 +1011,13 @@ export function LiveLesson({
         send={() => void run('ask')}
         tools={
           <>
+            {course.dialog_model && (
+              <button type="button" className={chip} disabled={busy} onClick={() => {
+                setTextbook(false)
+                setNotice('')
+                setCloud(false)
+              }}>返回智能对话</button>
+            )}
             {!ready && !composing && (
               <button
                 type="button"

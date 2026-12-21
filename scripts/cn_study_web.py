@@ -130,7 +130,7 @@ def stop(child):
         child.wait(timeout=10)
 
 
-def serve(root,check,live, *, batch="06-H", ports=(API, WEB), trial=False, browser_script=None):
+def serve(root,check,live, *, batch="06-H", ports=(API, WEB), trial=False, browser_script=None, dist_dir=None):
     import uvicorn
     from deeptutor.services.cn_study import lesson_agents
     from deeptutor.services.llm import request_budget as rb
@@ -142,6 +142,7 @@ def serve(root,check,live, *, batch="06-H", ports=(API, WEB), trial=False, brows
         lesson_agents.provider=gate
     api_port, web_port = ports
     release = batch.lower().replace("-","")
+    dist_dir = dist_dir or f".next-cn{release}-build"
     api=f"http://{HOST}:{api_port}"
     origin=f"http://{HOST}:{web_port}"
     with ExitStack() as stack:
@@ -166,7 +167,7 @@ def serve(root,check,live, *, batch="06-H", ports=(API, WEB), trial=False, brows
             wait_until(api)
             env=os.environ|dict(HOSTNAME=HOST,PORT=str(web_port),DEEPTUTOR_API_BASE_URL=api,
                                 NEXT_PUBLIC_API_BASE=api,BACKEND_PORT=str(api_port))
-            frontend=subprocess.Popen(["node",f".next-cn{release}-build/standalone/server.js"],cwd=PROJECT/"web",
+            frontend=subprocess.Popen(["node",f"{dist_dir}/standalone/server.js"],cwd=PROJECT/"web",
                 env=env,stdout=log,stderr=log,creationflags=subprocess.CREATE_NO_WINDOW if os.name=="nt" else 0)
             stack.callback(stop,frontend)
             wait_until(origin)

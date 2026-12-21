@@ -36,7 +36,8 @@ def main(*, defense=None):
     deps = project / ".pytest_tmp" / "06v-winrt"
     if deps.is_dir():
         sys.path.append(str(deps))
-    os.environ.update(DEEPTUTOR_NEXT_DIST_DIR=f".next-cn{code}-build", NEXT_TELEMETRY_DISABLED="1")
+    dist = ".next-cn06x-dialog" if defense else f".next-cn{code}-build"
+    os.environ.update(DEEPTUTOR_NEXT_DIST_DIR=dist, NEXT_TELEMETRY_DISABLED="1")
     from scripts import cn_study_precision as s
     if not defense:
         os.environ.update(DEEPTUTOR_CN_ASSISTANT="0", DEEPTUTOR_MODEL_RUNTIME_MODE="offline_test",
@@ -79,10 +80,10 @@ def main(*, defense=None):
             for module in (lesson_agents, team_ai):
                 stack.callback(setattr, module, "provider", module.provider)
                 module.provider = client
-            print("本机答辩版 · 北京百炼已配置。仅勾选或确认后发送，注意保护个人信息。", flush=True)
+            print("本机答辩版 · 主页发送消息将使用北京百炼。资料增强默认关闭，请勿输入敏感信息。", flush=True)
         else:
             print("仅限本机，模型已关闭。请勿存放敏感信息。", flush=True)
-        s.tutor.web.serve(root, args.check, False, batch=tag, ports=ports,
+        s.tutor.web.serve(root, args.check, False, batch=tag, ports=ports, dist_dir=dist,
                           browser_script=project / "web/tests/e2e" / (
                               "student-public.cjs" if args.verify_public else "student.cjs"))
 
