@@ -20,6 +20,7 @@ export type DialogActions = {
   workspace: string
   course: Course
   hasDraft?: boolean
+  prepareQuestion?: (prompt: string) => void
   prepare: (book: string, prompt: string) => void
 }
 

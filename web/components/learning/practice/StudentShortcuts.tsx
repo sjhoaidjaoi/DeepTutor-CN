@@ -4,6 +4,7 @@ import { Tooltip } from '@/shared/ui/Tooltip'
 import { useId } from 'react'
 import { usePathname } from 'next/navigation'
 import {
+  BookOpenCheck,
   GraduationCap,
   ClipboardList,
   Trophy,
@@ -31,6 +32,9 @@ import { scopedUrl } from '@/lib/workspace-scope'
 
 const primary = [
   [MessagesSquare, '课程对话', '/learning/practice'],
+  ...(process.env.NEXT_PUBLIC_CN_CHAT_HOME === '1'
+    ? [[BookOpenCheck, '合卷自测', '/learning/practice#closebook'] as const]
+    : []),
   ...(process.env.NEXT_PUBLIC_CN_COMMUNITY === '1'
     ? [[Users, '学习社区', '/learning/student#community'] as const]
     : []),

@@ -29,6 +29,10 @@ const Student = dynamic(() => import('@/components/student/Student'), {
   ssr: false,
   loading: Loading,
 })
+const CloseBookPanel = dynamic(() => import('../closebook/CloseBookPanel'), {
+  ssr: false,
+  loading: Loading,
+})
 const Knowledge = dynamic(() => import('@/components/knowledge/KnowledgePage'), {
   ssr: false,
   loading: Loading,
@@ -38,7 +42,8 @@ const Knowledge = dynamic(() => import('@/components/knowledge/KnowledgePage'), 
  * Keep a single save queue alive once the first student tool has opened. */
 export function StudyWorkspace({ children }: { children: ReactNode }) {
   const tool = useHomeTool(homePath)
-  const studentArea = tool === 'knowledge' ? '' : tool
+  const studentArea = tool === 'knowledge' || tool === 'closebook' ? '' : tool
+  const [openedReview, setOpenedReview] = useState(false)
   const [course, publishCourse] = useState<CourseActions | null>(null)
   const [dialog, publishDialog] = useState<DialogActions | null>(null)
   const [visited, setVisited] = useState(false)
@@ -47,6 +52,7 @@ export function StudyWorkspace({ children }: { children: ReactNode }) {
 
   // Latch on the first visit so switching panels never discards pending saves.
   if (studentArea && !visited) setVisited(true)
+  if (tool === 'closebook' && !openedReview) setOpenedReview(true)
 
   // The original knowledge manager can link, replace or remove documents independently.
   const refreshMaterials = useEffectEvent(() => {
@@ -108,6 +114,16 @@ export function StudyWorkspace({ children }: { children: ReactNode }) {
                   <Student inlineArea={studentArea} />
                 </CurrentDialog.Provider>
               </CurrentCourse.Provider>
+            </CapabilityGate>
+          </div>
+        )}
+        {openedReview && (
+          <div className="home-knowledge" hidden={tool !== 'closebook'}>
+            <CapabilityGate route="/learning/student" memberTool="closebook">
+              <CloseBookPanel
+                ask={!course?.locked && !course?.busy && dialog?.workspace === course?.workspace
+                  ? dialog?.prepareQuestion : undefined}
+              />
             </CapabilityGate>
           </div>
         )}

@@ -231,6 +231,15 @@ export function HomeDialog({
     if (!publish || disabled) return
     publish({
       workspace, course, hasDraft: !!draft.trim(),
+      prepareQuestion(prompt) {
+        if (abort.current) return
+        if (draft.trim() && draft.trim() !== prompt &&
+            !window.confirm('当前有未发送的内容。替换为合卷自测问题？')) return
+        setDraft(prompt)
+        setPanel(null)
+        fail('')
+        location.hash = 'dialog'
+      },
       prepare(book, prompt) {
         if (abort.current || !courseBooks(course).some(value => value.id === book)) return
         if (prompt && draft.trim() && prompt !== draft.trim() &&
