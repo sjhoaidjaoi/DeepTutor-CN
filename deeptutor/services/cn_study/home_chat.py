@@ -15,6 +15,7 @@ _SCHEMA = """CREATE TABLE IF NOT EXISTS home_dialogs (
 )"""
 ROLES = {
     "对话": "自然地直接回应。寒暄用一两句话，不要求上传资料。可自由聊天，按用户要求写作和翻译。",
+    "写作": "按用户的体裁、语言和篇幅完成写作、修改或翻译。保留事实，不虚构经历。",
     "教学": "解释关键概念与原因，按需举例。要求练习时先讲再出可独立作答的小题。",
     "数学": "按题意列式，给出简洁可核查的关键推导和结论，注意定义域、单位与边界。",
     "编程": "指出关键问题，给最小正确代码和测试样例。不得声称已运行代码。",
@@ -27,13 +28,15 @@ ROLES = {
 def route(question):
     if re.search(r"代码|程序报错|编程|调试|python|javascript|c\+\+|\bjava\b|traceback|def\s+\w+\(", question, re.I):
         return ["编程", "核验"]
+    if re.search(r"润色|改写|翻译|作文|文案|写.{0,6}(邮件|通知|信件|短文|自我介绍|发言稿|演讲稿)", question):
+        return ["写作"]
     if re.search(r"复习计划|学习计划|时间分配|安排.{0,8}(复习|学习)|备考计划|复习规划", question):
         return ["规划", "核验"]
     if re.search(r"出.{0,6}(练习|题)|考考我|随堂测|自测题", question):
         return ["教学", "练习"]
-    if re.search(r"求导|求解|解方程|证明|积分|导数|极限|计算.{0,12}[\d=]|[\d)）]\s*[-+*/×÷^]\s*\d|[xX²]\s*[=+^]", question):
+    if re.search(r"求导|求解|解方程|证明|积分|导数|极限|求和|求值|方程组|行列式|求.{0,5}概率|计算.{0,12}[\d=]|[\d)）]\s*[-+*/×÷^]\s*\d|[xX²]\s*[=+^]", question):
         return ["数学", "核验"]
-    if re.search(r"讲解|解释|为什么|是什么|什么是|怎么理解|原理|教材|讲义", question):
+    if re.search(r"讲解|解释|为什么|是什么|什么是|怎么理解|原理|教材|讲义|知识点|课程|请教|概念|区别", question):
         return ["教学"]
     return ["对话"]
 
@@ -137,26 +140,81 @@ def messages(role, question, turns, refs, draft, preparing=False):
     return [dict(role="system", content=system), *history, dict(role="user", content=question)]
 
 
-async def converse(store, course, provider, *, ident, revision, question, materials, publish):
+class TemporaryFailure(Exception):
+    """Only transient, pre-output errors can use the approved backup."""
+
+
+def assignment(roles, role, models, default):
+    if role in ("对话", "写作"):
+        return models.get("conversation", default)
+    if role in ("数学", "编程") or (role == "核验" and roles[0] == "规划"):
+        return models.get("reasoning", default)
+    if role == "练习" and roles[0] == "教学":
+        return models.get("conversation", default)
+    return default
+
+
+def _intent(question, turns):
+    roles = route(question)
+    if turns and re.search(r"^(再算|再来|继续|上一题|上题|那如果|那换成|上面.{0,5}代码|换成.{0,8}呢|刚才的|那.{0,10}呢[？?]?$)", question):
+        prior = turns[-1]["roles"]
+        if roles == ["对话"] and all(r in ROLES for r in prior):
+            return prior
+    return roles
+
+
+async def converse(store, course, provider, *, ident, revision, question, materials, publish,
+                   strategy="qwen"):
     scope = store.owner, course
     turns, refs = await asyncio.to_thread(_prepare, store, scope, ident, revision, question, materials)
     if not materials:
-        # Never reuse an answer derived from personal documents in general mode.
         turns = [t for t in turns if not t["private"]]
-    roles = route(question)
-    if roles == ["对话"] and turns and re.search("再算|上题|那如果|上面.{0,5}代码|换成.{0,4}呢", question):
-        roles = turns[-1]["roles"]
+    roles = _intent(question, turns)
+    # The original UI had only consent for Bailian. Even if a client asks to
+    # route automatically, never move that transcript or course data to Ark.
+    restricted = materials or any(not t.get("shared", False) or t["private"] for t in turns[-4:])
+    configured = getattr(provider, "dialog_models", {})
+    shared = bool(strategy == "auto" and configured and not restricted)
+    models = configured if shared else {}
+    default = provider.chat_model
+    trace = []
+    retried = False
     draft = ""
     for i, role in enumerate(roles):
-        publish(dict(type="progress", task=dict(roles=roles, current=role)))
+        model = assignment(roles, role, models, default)
         prompt = messages(role, question, turns, refs, draft, preparing=i < len(roles)-1)
+        started = time.monotonic()
+        received = False
+
         def emit(text):
-            publish(dict(type="delta", text=text))
-        draft = await provider.chat_reply(prompt, emit if i == len(roles)-1 else lambda _: None)
+            nonlocal received
+            received = True
+            if i == len(roles)-1:
+                publish(dict(type="delta", text=text))
+
+        def announce():
+            publish(dict(type="progress", task=dict(roles=roles, current=role, model=model)))
+
+        announce()
+        previous = None
+        if model == default:
+            draft = await provider.chat_reply(prompt, emit)
+        else:
+            try:
+                draft = await provider.specialist(model, prompt, emit)
+            except TemporaryFailure:
+                if received or retried:
+                    raise
+                retried = True
+                previous, model = model, default
+                announce()
+                draft = await provider.chat_reply(prompt, emit)
         if not draft.strip():
             raise ValueError
-    result = dict(question=question, answer=draft, refs=refs, roles=roles,
+        trace.append(dict(role=role, model=model, fallback_from=previous,
+                          elapsed_ms=round((time.monotonic()-started)*1000)))
+    result = dict(question=question, answer=draft, refs=refs, roles=roles, trace=trace, shared=shared,
                   private=bool(refs or any(t["private"] for t in turns[-4:])),
-                  searched=materials, model=provider.chat_model)
+                  searched=materials, model=trace[-1]["model"])
     await asyncio.to_thread(_commit, store, scope, ident, revision, result)
     publish(dict(type="final", task=result))

@@ -10,6 +10,7 @@ export type Course = {
   team_model_available?: boolean
   cloud_available?: boolean
   dialog_model?: string
+  dialog_models?: { conversation?: string; reasoning?: string }
   streaming?: boolean
   grading_available?: boolean
   timed_attempt?: boolean

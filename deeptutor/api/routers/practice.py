@@ -166,6 +166,7 @@ def list_courses(response: Response):
                 if (get_current_user().id == "local-admin"
                         and callable(getattr(lesson_agents.provider, "chat_reply", None))):
                     course["dialog_model"] = lesson_agents.provider.chat_model
+                    course["dialog_models"] = getattr(lesson_agents.provider, "dialog_models", {})
         libraries = _filter_materials(courses)
         return {"courses": courses, "libraries": libraries}
     except (OSError, sqlite3.Error) as exc:
@@ -540,6 +541,7 @@ class HomeQuestion(BaseModel):
     revision: int = Field(ge=0, strict=True)
     question: str = Field(min_length=1, max_length=2000)
     materials: bool = Field(False, strict=True)
+    strategy: Literal["auto", "qwen"] = "qwen"
 
 
 def _dialog_access(request, response):

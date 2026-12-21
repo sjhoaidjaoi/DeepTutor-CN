@@ -46,10 +46,10 @@ def test_route(question, role):
     assert home_chat.route(question) == role
 
 
-def run(store, provider, question="你好", revision=0, materials=False):
+def run(store, provider, question="你好", revision=0, materials=False, strategy="qwen"):
     frames = []
     asyncio.run(home_chat.converse(store, "first", provider, ident="a", revision=revision,
-                                   question=question, materials=materials, publish=frames.append))
+                                   question=question, materials=materials, strategy=strategy, publish=frames.append))
     return frames
 
 
@@ -123,6 +123,7 @@ def test_endpoint_guards_and_stream(store, monkeypatch):
         assert client.post("stream",json={**body,"question":"字"*800}).status_code == 413
         assert client.post("stream",json={**body,"question":" "}).status_code == 422
         assert client.post("stream",json={**body,"model":"attacker"}).status_code == 422
+        assert client.post("stream",json={**body,"strategy":"custom"}).status_code == 422
         response = client.post("stream",json=body)
         frames = [json.loads(line[6:]) for line in response.text.splitlines() if line]
         assert [f["type"] for f in frames] == ["progress","delta","delta","final"]
@@ -130,3 +131,90 @@ def test_endpoint_guards_and_stream(store, monkeypatch):
         user.id = "learner"
         assert client.post("history",json={}).status_code == 403
         assert len(provider.calls) == 1
+
+
+class Multiple(Provider):
+    dialog_models = {"conversation": "talk", "reasoning": "logic"}
+
+    async def specialist(self, model, messages, publish):
+        self.calls.append(messages)
+        publish(model)
+        return model
+
+
+@pytest.mark.parametrize("question,expected", [
+    ("你好", ["talk"]),
+    ("翻译一篇短文", ["talk"]),
+    ("讲解向量", ["fake"]),
+    ("请讲解并出一道练习题", ["fake", "talk"]),
+    ("解方程 3x+6=12", ["logic", "fake"]),
+    ("写 Python 代码", ["logic", "fake"]),
+    ("给我复习计划", ["fake", "logic"]),
+])
+def test_models_by_role(store, question, expected):
+    provider = Multiple()
+    frames = run(store, provider, question, strategy="auto")
+    result = frames[-1]["task"]
+    assert [f["task"]["model"] for f in frames if f["type"]=="progress"] == expected
+    assert [s["model"] for s in result["trace"]] == expected
+    assert result["model"] == expected[-1]
+    assert all(not s["fallback_from"] for s in result["trace"])
+    assert "".join(f["text"] for f in frames if f["type"]=="delta") == result["answer"]
+    assert result == home_chat.history(store, "first", "a")["turns"][0]
+    if len(expected) > 1:
+        assert "候选草稿" in provider.calls[-1][0]["content"]
+
+
+def test_adaptive_followup_and_legacy_privacy(store):
+    provider = Multiple()
+    run(store, provider, "解方程 3x+6=12", strategy="auto")
+    result = run(store, provider, "那换成15呢", 1, strategy="auto")[-1]["task"]
+    assert result["trace"][0]["model"] == "logic"
+    assert provider.calls[-1][1]["content"] == "解方程 3x+6=12"
+    assert not run(store, provider, "保留在原服务", 2)[-1]["task"]["shared"]
+    assert run(store, provider, "你好", 3, strategy="auto")[-1]["task"]["model"] == "fake"
+
+
+def test_private_turn_isolated_from_ark(store, monkeypatch):
+    provider = Multiple()
+    row = dict(ref="ref", digest="d", filename="test.md", page=2, quote="飞船的临时暗号是紫藤")
+    monkeypatch.setattr(home_chat.course_files, "passages", lambda *_: [row])
+    monkeypatch.setattr(home_chat.live_study, "_valid_ref", lambda *_: True)
+    result = run(store, provider, "飞船的临时暗号", materials=True, strategy="auto")[-1]["task"]
+    assert result["model"] == "fake" and result["private"] and not result["shared"]
+    assert run(store, provider, "你好", 1, strategy="auto")[-1]["task"]["model"] == "talk"
+    assert len(provider.calls[-1]) == 2 and "飞船" not in str(provider.calls[-1])
+
+
+@pytest.mark.parametrize("partial", [False, True])
+def test_only_failover_before_output(store, partial):
+    provider = Multiple()
+
+    async def failure(model, messages, publish):
+        if partial:
+            publish("半句")
+        raise home_chat.TemporaryFailure
+
+    provider.specialist = failure
+    if partial:
+        with pytest.raises(home_chat.TemporaryFailure):
+            run(store, provider, strategy="auto")
+        assert not provider.calls
+        assert not home_chat.history(store, "first")["items"]
+    else:
+        result = run(store, provider, strategy="auto")[-1]["task"]
+        assert len(provider.calls) == 1
+        assert result["model"] == "fake" and result["trace"][0]["fallback_from"] == "talk"
+
+
+@pytest.mark.parametrize("error", [OverflowError, ValueError, asyncio.CancelledError])
+def test_never_retry_unapproved_failures(store, error):
+    provider = Multiple()
+
+    async def failure(*args):
+        raise error
+
+    provider.specialist = failure
+    with pytest.raises(error):
+        run(store, provider, strategy="auto")
+    assert not provider.calls and not home_chat.history(store, "first")["items"]

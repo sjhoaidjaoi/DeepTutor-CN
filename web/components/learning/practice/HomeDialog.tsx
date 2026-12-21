@@ -33,13 +33,15 @@ type Turn = {
   answer: string
   model: string
   roles: string[]
+  trace?: { role: string; model: string; fallback_from?: string | null; elapsed_ms: number }[]
+  shared?: boolean
   searched: boolean
   private: boolean
   refs: { filename: string; page: number; quote: string }[]
 }
 type Item = { id: string; title: string }
 type Snapshot = { items: Item[]; revision: number; turns: Turn[] }
-type Step = { current: string; roles: string[] }
+type Step = { current: string; roles: string[]; model?: string }
 type Props = {
   workspace: string
   course: Course
@@ -63,7 +65,16 @@ export function chatError(e: unknown) {
   return '模型未完成回复，请检查网络后重试。也可以使用仅教材模式。'
 }
 
+function modelName(id: string) {
+  if (id.startsWith('doubao-')) return '豆包'
+  if (id.startsWith('deepseek-')) return 'DeepSeek'
+  if (id.startsWith('qwen')) return '通义千问'
+  return id
+}
+
 function Reply({ turn }: { turn: Turn }) {
+  const models = turn.trace?.map(t => modelName(t.model)) ?? []
+  const switched = turn.trace?.some(t => t.fallback_from)
   return (
     <>
       <Student>{turn.question}</Student>
@@ -72,9 +83,24 @@ function Reply({ turn }: { turn: Turn }) {
         <span className="rounded-lg bg-primary/10 px-2 py-1 text-primary">
           {turn.roles.join(' → ')}
         </span>
-        {turn.model}
+        <span>{models.length ? models.join(' → ') : turn.model}</span>
+        {new Set(models).size > 1 && (
+          <span>{turn.roles.includes('核验') ? '跨模型复核' : '跨模型协作'}</span>
+        )}
+        {switched && <span>已切换备用模型</span>}
         {turn.refs.length ? ' · 课程资料增强' : turn.searched ? ' · 未匹配新资料' : ' · 通用知识'}
       </p>
+      {!!turn.trace?.length && (
+        <details className="mb-3 text-xs text-muted-foreground">
+          <summary className="cursor-pointer">模型调用详情</summary>
+          {turn.trace.map((t, i) => (
+            <p key={i} className="mt-1 break-words">
+              {t.role} · {t.fallback_from && modelName(t.fallback_from) + ' 暂时不可用，切换至 '}
+              {t.model} · {(t.elapsed_ms / 1000).toFixed(2)} 秒
+            </p>
+          ))}
+        </details>
+      )}
       <div className="space-y-3 leading-7 [&_ol]:list-decimal [&_ul]:list-disc [&_ol]:pl-5 [&_ul]:pl-5 [&_li]:mb-1 [&_pre]:overflow-x-auto [&_pre]:rounded-xl [&_pre]:bg-muted [&_pre]:p-4 [&_table]:block [&_table]:overflow-x-auto [&_td]:border [&_td]:p-2 [&_th]:border [&_th]:p-2 [&_.katex-display]:overflow-x-auto">
         <ReactMarkdown
           skipHtml
@@ -125,6 +151,7 @@ export function HomeDialog({
   const [turns, setTurns] = useState<Turn[]>([])
   const [items, setItems] = useState<Item[]>([])
   const [panel, setPanel] = useState<'history' | 'settings' | null>(null)
+  const [qwenOnly, setQwenOnly] = useState(false)
   const [smart, setSmart] = useState(true)
   const [materials, setMaterials] = useState(false)
   const [error, fail] = useState('')
@@ -139,6 +166,12 @@ export function HomeDialog({
   const field = useRef<HTMLTextAreaElement>(null)
   const available = course.links.filter(s => !s.unavailable)
   const enhanced = smart && materials && !!available.length
+  const multi = !!(course.dialog_models?.conversation || course.dialog_models?.reasoning)
+  const restricted = turns
+    .filter(t => !t.private)
+    .slice(-4)
+    .some(t => !t.shared)
+  const auto = multi && !qwenOnly && !enhanced && !restricted
   const tooLong = new TextEncoder().encode(draft.trim()).length > 2200
   const disabled = busy || loading
   const selected = enhanced ? '智能 · 资料已开' : smart ? '智能模式' : '通用模式'
@@ -254,7 +287,7 @@ export function HomeDialog({
       const turn = await streamLesson<Turn & Step>(
         workspace,
         path,
-        { ident, revision, question: text, materials: enhanced },
+        { ident, revision, question: text, materials: enhanced, strategy: auto ? 'auto' : 'qwen' },
         controller.signal,
         value => {
           if (sequence.current === ticket) setStage(value)
@@ -418,6 +451,37 @@ export function HomeDialog({
               仅教材模式
             </button>
           </div>
+          {multi && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                className={chip}
+                aria-pressed={auto}
+                disabled={disabled || enhanced || restricted}
+                onClick={() => setQwenOnly(false)}
+              >
+                自动调度
+              </button>
+              <button
+                type="button"
+                className={chip}
+                aria-pressed={!auto}
+                disabled={disabled}
+                onClick={() => setQwenOnly(true)}
+              >
+                仅用通义千问
+              </button>
+              <p className="text-xs text-muted-foreground">
+                {enhanced
+                  ? '课程资料只交给通义千问。'
+                  : restricted
+                    ? '此对话保留通义模式，新对话可开启自动调度。'
+                    : auto
+                      ? '按任务调用豆包、DeepSeek 或通义千问。'
+                      : '本次仅使用北京百炼。'}
+              </p>
+            </div>
+          )}
           {smart && (
             <label className="flex items-center gap-2">
               <input
@@ -484,11 +548,11 @@ export function HomeDialog({
           tools={tools}
           extra={extra}
           caption={
-            '北京百炼 · ' +
-            course.dialog_model +
-            ' · 发送问题及最近 4 轮节选' +
-            (enhanced ? '和匹配片段' : '，不发送教材') +
-            ' · 每题 1–2 次调用'
+            auto
+              ? '多模型自动调度 · 方舟与百炼按需接收问题和最近 4 轮节选 · 最多 3 次调用'
+              : '仅通义千问 · 北京百炼接收问题及最近 4 轮节选' +
+                (enhanced ? '和匹配片段' : '，不发送教材') +
+                ' · 每题 1–2 次调用'
           }
         />
       }
@@ -566,7 +630,13 @@ export function HomeDialog({
           <Student>{pending}</Student>
           <Tutor />
           <p role="status" className="text-xs text-primary">
-            {stage ? stage.roles.join(' → ') + ' · ' + stage.current + '处理中' : '正在分析问题…'}
+            {stage
+              ? stage.roles.join(' → ') +
+                ' · ' +
+                stage.current +
+                '处理中' +
+                (stage.model ? ' · ' + modelName(stage.model) : '')
+              : '正在分析问题…'}
           </p>
           <div className="whitespace-pre-wrap leading-7" data-live-text="true">
             {partial}

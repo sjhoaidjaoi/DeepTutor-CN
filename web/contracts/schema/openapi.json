@@ -6638,6 +6638,15 @@
             "minimum": 0.0,
             "title": "Revision",
             "type": "integer"
+          },
+          "strategy": {
+            "default": "qwen",
+            "enum": [
+              "auto",
+              "qwen"
+            ],
+            "title": "Strategy",
+            "type": "string"
           }
         },
         "required": [

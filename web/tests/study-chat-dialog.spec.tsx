@@ -18,12 +18,19 @@ const course = {
 const read = vi.fn()
 const answer = { question: '你好', answer: '欢迎提问', roles: ['对话'], refs: [], model: 'test' }
 const stream = vi.mocked(streamLesson)
-function Demo() {
+function Demo({ multi = false }: { multi?: boolean }) {
   const [draft, setDraft] = useState('')
   const [busy, block] = useState(false)
   return (
     <HomeDialog
-      course={course}
+      course={
+        multi
+          ? {
+              ...course,
+              dialog_models: { conversation: 'doubao-test', reasoning: 'deepseek-test' },
+            }
+          : course
+      }
       workspace="w"
       draft={draft}
       setDraft={setDraft}
@@ -91,4 +98,45 @@ it('recovers draft on limit and avoids double submit', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('模型额度')
   expect(screen.getByLabelText('向课程提问')).toHaveValue('需要答案')
   expect(stream).toHaveBeenCalledTimes(1)
+})
+
+it('automatically requests multiple models and shows the actual audit trail', async () => {
+  stream.mockResolvedValue({
+    ...answer,
+    shared: true,
+    roles: ['数学', '核验'],
+    model: 'qwen-test',
+    trace: [
+      { role: '数学', model: 'deepseek-test', elapsed_ms: 1100 },
+      { role: '核验', model: 'qwen-test', elapsed_ms: 800 },
+    ],
+  })
+  render(<Demo multi />)
+  await ask('解方程')
+  await screen.findByText('跨模型复核')
+  expect(stream.mock.calls[0][2]).toMatchObject({ strategy: 'auto', materials: false })
+  expect(screen.getByText('DeepSeek → 通义千问')).toBeInTheDocument()
+  expect(screen.getByText(/deepseek-test/)).toHaveTextContent('1.10 秒')
+  fireEvent.click(screen.getByLabelText('对话模式'))
+  fireEvent.click(screen.getByRole('checkbox'))
+  await ask('答案')
+  expect(stream.mock.calls[1][2]).toMatchObject({ strategy: 'qwen', materials: true })
+})
+
+it('locks a single-provider chat and shows recovery without a fictitious model', async () => {
+  stream.mockResolvedValue({
+    ...answer,
+    model: 'qwen-test',
+    trace: [{ role: '对话', model: 'qwen-test', fallback_from: 'doubao-test', elapsed_ms: 1750 }],
+  })
+  render(<Demo multi />)
+  await waitFor(() => expect(screen.getByLabelText('对话模式')).toBeEnabled())
+  fireEvent.click(screen.getByLabelText('对话模式'))
+  fireEvent.click(screen.getByRole('button', { name: '仅用通义千问' }))
+  await ask('不切换')
+  expect(stream.mock.calls[0][2]).toMatchObject({ strategy: 'qwen' })
+  await screen.findByText('已切换备用模型')
+  fireEvent.click(screen.getByLabelText('对话模式'))
+  expect(screen.getByRole('button', { name: '自动调度' })).toBeDisabled()
+  expect(screen.queryByText('跨模型复核')).toBeNull()
 })

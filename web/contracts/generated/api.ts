@@ -16114,6 +16114,12 @@ export interface components {
       readonly question: string;
       /** Revision */
       readonly revision: number;
+      /**
+       * Strategy
+       * @default qwen
+       * @enum {string}
+       */
+      readonly strategy: "auto" | "qwen";
     };
     /** HTTPValidationError */
     readonly HTTPValidationError: {

@@ -8,6 +8,7 @@ from pathlib import Path
 import sqlite3
 from threading import Lock
 
+from scripts import cn_study_ark as ark
 from scripts import cn_study_precision as study
 from scripts.cn_study_long import CourseClient
 
@@ -40,22 +41,49 @@ class Budget(pilot.Budget):
         super().__init__(root)
         self.lock = Lock()
 
-    def reserve(self, kind):
+    def reserve(self, kind, model=None):
         limit, cost = pilot.LIMITS[kind]
+        if model:
+            if kind != "llm" or model not in ark.RATES:
+                raise pilot.Stop("未登记模型")
+            incoming, outgoing = ark.RATES[model]
+            cost = 4000 * incoming + 1000 * outgoing
         with self.lock, closing(sqlite3.connect(self.path)) as db, db:
             db.execute("BEGIN IMMEDIATE")
             n, total = db.execute("SELECT count(*) FILTER(WHERE kind=?), coalesce(sum(reserved),0) FROM calls",
                                   (kind,)).fetchone()
             if (self.root / "STOP").exists() or n >= limit or total + cost > pilot.CEILING:
                 raise pilot.Stop("已停止或当日额度已用完")
-            return db.execute("INSERT INTO calls(kind,reserved) VALUES (?,?)", (kind,cost)).lastrowid
+            ticket = db.execute("INSERT INTO calls(kind,reserved) VALUES (?,?)", (kind,cost)).lastrowid
+            if model:
+                db.execute("CREATE TABLE IF NOT EXISTS ark_calls(ticket INTEGER PRIMARY KEY,model TEXT NOT NULL)")
+                db.execute("INSERT INTO ark_calls VALUES(?,?)", (ticket,model))
+            return ticket
+
+    def finish_ark(self, ticket, model, prompt, output):
+        incoming, outgoing = ark.RATES[model]
+        actual = incoming*prompt + outgoing*output
+        if type(prompt) is not int or type(output) is not int or not (0 < prompt <= 4000 and 0 < output <= 1000):
+            raise pilot.Stop("方舟用量无效")
+        with closing(sqlite3.connect(self.path)) as db, db:
+            changed = db.execute(
+                "UPDATE calls SET input=?, output=?, actual=? WHERE ticket=? AND kind='llm' "
+                "AND actual IS NULL AND reserved>=? AND ticket IN (SELECT ticket FROM ark_calls WHERE model=?)",
+                (prompt, output, actual, ticket, actual, model))
+            if changed.rowcount != 1:
+                raise pilot.Stop("模型或结算记录不符")
 
 
 class Client(study.Streaming, CourseClient):
     source = "cn06x-defense"
     browser_origin = f"http://127.0.0.1:{PORTS[1]}"
 
-    def __init__(self, root, key):
+    def __init__(self, root, key, connection=None):
+        self.ark = connection
+        enabled = connection.models if connection else ()
+        self.dialog_models = {role: name for role, name in (
+            ("conversation", ark.DOUBAO), ("reasoning", ark.DEEPSEEK)
+        ) if name in enabled}
         self.home = root.resolve()
         self.priced_date = pilot.current_day()
         self.budget = Budget(self.home / "sessions" / self.priced_date)
@@ -91,6 +119,16 @@ class Client(study.Streaming, CourseClient):
         return await pilot.Client.ask(self, "协作员", instruction(stage,packet), packet)
 
     chat_model = pilot.CHAT
+
+    async def specialist(self, model, messages, publish):
+        async with self.slots:
+            try:
+                return await ark.reply(self, model, messages, publish)
+            except pilot.Stop as exc:
+                if "额度" in str(exc) or (self.budget.root / "STOP").exists():
+                    raise OverflowError from None
+                print("方舟请求未完成",model,type(exc).__name__,flush=True)
+                raise
 
     async def chat_reply(self, messages, publish):
         from scripts.cn_study_stream import decode
@@ -137,7 +175,9 @@ def configure(home=ROOT):
                       tiers={"北京百炼":dict(daily=40,models={k:pilot.CHAT for k in TASKS})})))
     from deeptutor.services.llm import request_budget as rb
     rb.budget_path().parent.mkdir(exist_ok=True,parents=True)
-    client = Client(root, key)
+    client = Client(root, key, ark.connection())
+    # Do not leave Ark credentials in processes launched by the service.
+    os.environ.pop("ARK_API_KEY", None)
     client.check_budget(rb)
     return root, client
 
