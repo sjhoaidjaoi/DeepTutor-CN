@@ -1,0 +1,314 @@
+.material-tabs {
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 3vw, 36px);
+  border-bottom: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: 14px;
+}
+.material-tabs a,
+.material-action,
+.study-templates a,
+.plan-course h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.material-tabs a {
+  padding: 9px 2px 13px;
+  font-weight: 550;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition:
+    color 0.14s,
+    border-color 0.14s;
+}
+.material-tabs a[aria-current] {
+  border-color: currentColor;
+}
+.material-tabs a:is([aria-current], :hover),
+.material-action,
+.study-templates a {
+  color: var(--primary);
+}
+.material-knowledge {
+  display: flex;
+  flex-direction: column;
+}
+.material-knowledge .material-tabs {
+  padding: 26px var(--tool-pad) 0;
+  background: var(--studio-desk);
+}
+.material-kb-content {
+  min-height: 0;
+  flex: 1;
+}
+.sv .sv-body > .saved-materials {
+  grid-template-columns: minmax(0, 1fr);
+}
+.course-shelf {
+  container: shelf / inline-size;
+}
+.shelf-top,
+.shelf-index,
+.plan-course,
+.route-count,
+.shelf-list > li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.shelf-top {
+  margin-top: 24px;
+}
+.shelf-top .sv-row,
+.shelf-file,
+.shelf-index label,
+.shelf-actions {
+  min-width: 0;
+  max-width: 100%;
+}
+.shelf-top select {
+  font-weight: 600;
+  max-width: min(340px, 100%);
+  text-overflow: ellipsis;
+}
+.shelf-hint,
+.shelf-file p,
+.material-task p,
+.shelf-empty p,
+.plan-course p,
+.route-count {
+  color: var(--muted-foreground);
+  font-size: 13px;
+  margin-top: 7px;
+}
+.shelf-status {
+  padding: 10px 14px;
+  margin-top: 12px;
+  border-left: 2px solid var(--primary);
+  background: var(--studio-wash);
+}
+.shelf-index {
+  margin: 30px 0 14px;
+}
+.shelf-index h2 {
+  font-size: 17px;
+}
+.shelf-index h2 span {
+  font-size: 14px;
+  font-weight: 450;
+  margin-left: 3px;
+  color: var(--muted-foreground);
+}
+.shelf-index label {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.shelf-index label svg {
+  position: absolute;
+  left: 11px;
+  color: var(--muted-foreground);
+}
+.shelf-index label input {
+  padding-left: 34px;
+  font-size: 13px;
+  width: 236px;
+}
+.shelf-list,
+.shelf-empty {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--studio-md);
+  padding: 0 clamp(12px, 2cqw, 24px);
+}
+.shelf-list > li {
+  padding-block: 20px;
+}
+.shelf-list > li + li {
+  border-top: 1px solid var(--border);
+}
+.shelf-file,
+.shelf-actions {
+  display: flex;
+  align-items: center;
+}
+.shelf-file {
+  flex: 1 1 215px;
+  gap: 13px;
+}
+.shelf-file > svg {
+  background: var(--studio-wash);
+  color: var(--primary);
+  border-radius: 8px;
+  padding: 10px;
+  flex: none;
+  width: 42px;
+  height: 46px;
+}
+.shelf-file h3,
+.shelf-empty h3 {
+  font-size: 15px;
+  font-weight: 600;
+}
+.shelf-file p {
+  margin-top: 2px;
+}
+.shelf-actions {
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.shelf-actions button {
+  border-color: transparent;
+  background: transparent;
+  padding-inline: 10px;
+}
+.shelf-actions button:first-child,
+.shelf-actions button:enabled:is([aria-expanded='true'], :hover) {
+  background: var(--studio-wash);
+  color: var(--primary);
+}
+.shelf-actions button:enabled:hover {
+  border-color: var(--studio-edge);
+}
+.shelf-empty {
+  text-align: center;
+  padding: 50px 20px;
+}
+.shelf-empty svg {
+  margin: 0 auto 16px;
+  color: var(--primary);
+}
+.material-task {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  padding: 18px 0 0;
+  border-top: 1px dashed var(--border);
+}
+.material-task label {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  font-size: 13px;
+}
+.material-task label:first-child {
+  flex: 1 1 270px;
+}
+.material-task p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.plan-course .sv-row {
+  margin: 0;
+  gap: 20px;
+}
+.route-count {
+  justify-content: flex-start;
+}
+.route-count progress {
+  width: min(45%, 230px);
+  height: 8px;
+  accent-color: var(--primary);
+}
+.route-list .route-step {
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+.route-list .route-step:has(:checked) {
+  color: var(--primary);
+}
+.route-step input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+}
+.study-templates .sv-row a {
+  padding: 5px 6px;
+}
+@container workspace (min-width: 990px) {
+  .sv-stack .study-templates {
+    display: grid;
+    grid-template-columns: 1fr 1.15fr;
+    gap: 14px 36px;
+    align-items: start;
+  }
+  .sv-stack .study-templates > h2:first-child {
+    grid-area: 1/1;
+  }
+  .sv-stack .study-templates > h2 + div {
+    grid-area: 2/1;
+    margin: 0;
+  }
+  .sv-stack .study-templates > h2 ~ h2 {
+    grid-area: 1/2;
+  }
+  .sv-stack .study-templates > h2 ~ h2 + div {
+    grid-area: 2/2;
+  }
+  .sv-stack .study-templates > p {
+    grid-area: 3/1/4/-1;
+  }
+  .sv .sv-stack .study-templates > h2:not(:first-child) {
+    margin-top: 0;
+  }
+}
+.study-templates a:hover,
+.material-action:hover {
+  text-decoration: underline;
+}
+.sv-stack .study-templates > h2:not(:first-child) {
+  margin-top: 24px;
+}
+@container shelf (max-width: 646px) {
+  .shelf-index {
+    margin: 22px 0 12px;
+  }
+  .shelf-index label {
+    width: 100%;
+  }
+  .shelf-index label input {
+    width: 100%;
+  }
+  .shelf-file {
+    flex-basis: 100%;
+  }
+  .shelf-actions {
+    justify-content: space-between;
+    width: 100%;
+  }
+  .shelf-actions button {
+    padding-inline: 5px;
+    min-height: 38px;
+    gap: 4px;
+  }
+}
+@container shelf (max-width: 360px) {
+  .shelf-actions button svg {
+    display: none;
+  }
+  .shelf-top .sv-row {
+    width: 100%;
+  }
+  .shelf-top select {
+    flex: 1;
+  }
+  .shelf-top button {
+    padding-inline: 7px;
+  }
+}
+@media (max-width: 600px) {
+  .material-tabs a {
+    font-size: 13px;
+    gap: 5px;
+  }
+  .material-knowledge .material-tabs {
+    padding-top: 14px;
+  }
+}

@@ -28,7 +28,10 @@ it('uses same-document destinations and follows back/forward for the scoped tool
   await waitFor(() => expect(exams.getAttribute('aria-current')).toBe('page'))
   expect(notes.hasAttribute('aria-current')).toBe(false)
   expect(location.search).toBe('?dt_workspace=one')
-  expect(screen.getByRole('link', { name: '知识库' }).getAttribute('href')).toBe('#knowledge')
+  expect(screen.getByRole('link', { name: '我的资料' }).getAttribute('href')).toBe('#resources')
+  expect(screen.getByRole('link', { name: '学习规划' }).getAttribute('href')).toBe('#planning')
+  expect(toolFromHash('#knowledge')).toBe('knowledge')
+  expect(toolFromHash('#saved')).toBe('saved')
 })
 
 it('keeps the exam and schedule subviews in the same workspace', async () => {

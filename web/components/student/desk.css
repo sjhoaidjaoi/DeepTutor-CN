@@ -255,18 +255,17 @@ main.sv {
   border-radius: var(--studio-md);
 }
 @media (min-width: 980px) {
-  .sv [data-area='resources'] > .sv-stack,
   .sv [data-area='tools'] > .sv-stack {
     grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
     align-items: start;
   }
-  .sv [data-area='resources'] .sv-stack > section:first-child {
+  .sv [data-area='tools'] .sv-stack > .study-templates {
     grid-column: 1 / -1;
   }
-  .sv [data-area='tools'] .sv-stack > section:first-child {
+  .sv [data-area='tools'] .sv-stack > .study-templates + section {
     grid-row: span 2;
   }
-  .sv [data-area='tools'] .sv-stack > section:first-child textarea {
+  .sv [data-area='tools'] .sv-stack > .study-templates + section textarea {
     min-height: 225px;
   }
   .sv [data-area='tools'] .sv-stack > section:last-child {

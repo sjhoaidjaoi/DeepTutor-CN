@@ -9,6 +9,7 @@ import {
   Trophy,
   CalendarDays,
   Library,
+  CalendarClock,
   Shapes,
   ChartNoAxesCombined,
   Settings,
@@ -56,9 +57,15 @@ const areas = [
   },
   {
     key: 'resources',
-    name: '资源库',
+    name: '我的资料',
     Icon: Library,
     Page: dynamic(() => import('./Resources'), { ssr: false, loading }),
+  },
+  {
+    key: 'planning',
+    name: '学习规划',
+    Icon: CalendarClock,
+    Page: dynamic(() => import('./LearningPlan'), { ssr: false, loading }),
   },
   {
     key: 'tools',
@@ -73,6 +80,8 @@ const areas = [
     Page: dynamic(() => import('./Growth'), { ssr: false, loading }),
   },
 ]
+const Saved = dynamic(() => import('./Resources').then(m => m.SavedResources), { ssr: false, loading })
+
 function Desk({ inlineArea }: { inlineArea?: string }) {
   const [legacyArea, select] = useState('')
   const embedded = inlineArea !== undefined
@@ -93,11 +102,12 @@ function Desk({ inlineArea }: { inlineArea?: string }) {
   }, [embedded, inlineArea])
   if (embedded && !area) return null
   const active = areas.find((a) => a.key === area)
-  const Page = active?.Page
+  const Page = area === 'saved' ? Saved : active?.Page
   const intro: Record<string, string> = {
     notes: '整理课堂笔记，回看重点',
-    resources: '按课程整理文件、链接和学习路线',
-    tools: '处理文档、计算绩点、整理引用和复习单词',
+    resources: '按课程整理教材、文件和链接',
+    planning: '按学习路线打卡，安排课程复习',
+    tools: '使用模板和网站，处理文档、计算绩点、整理引用和复习单词',
     schedule: '查看近期安排，添加课程与考试',
     growth: '记录学习经历，跟踪学时与成绩',
   }

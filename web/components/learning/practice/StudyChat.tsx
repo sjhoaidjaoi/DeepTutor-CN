@@ -10,6 +10,7 @@ import {
   type ReactNode,
   type Ref,
 } from 'react'
+import { HomeSurface } from './toolNavigation'
 import { StudentShortcuts } from './StudentShortcuts'
 import Image from 'next/image'
 import {
@@ -63,6 +64,7 @@ export function StudyFrame({
   empty?: ReactNode
   blocked: boolean
 }) {
+  const inline = useContext(HomeSurface)
   const [team, switchMode] = useState(false)
   const modal = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -156,6 +158,13 @@ export function StudyFrame({
         <div className="flex max-h-[86dvh] flex-col">
           <div className="flex items-center border-b border-border px-5 py-3">
             <h2 className="mr-auto text-base font-semibold">{panel && panels[panel]}</h2>
+            {inline && (panel === 'materials' || panel === 'training') && (
+              <a className="mr-2 text-sm text-primary hover:underline"
+                href={panel === 'materials' ? '#resources' : '#planning'}
+                onClick={() => setPanel(null)}>
+                {panel === 'materials' ? '我的资料' : '学习规划'}
+              </a>
+            )}
             <button
               type="button"
               aria-label="关闭面板"

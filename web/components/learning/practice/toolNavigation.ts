@@ -9,10 +9,12 @@ export const toolNames = {
   exams: '四六级真题',
   contests: '竞赛发现',
   schedule: '课表',
-  resources: '资源库',
+  resources: '我的资料',
+  saved: '我的资料',
+  planning: '学习规划',
   tools: '工具箱',
   growth: '成长档案',
-  knowledge: '知识库',
+  knowledge: '我的资料',
 } as const
 export type HomeTool = keyof typeof toolNames
 

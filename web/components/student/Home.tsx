@@ -34,7 +34,7 @@ import { Today } from './Schedule'
 
 const links = [
   [MessagesSquare, '自由对话', '/chat'],
-  [Database, '知识库', '/knowledge-bases'],
+  [Database, '我的资料', process.env.NEXT_PUBLIC_CN_CHAT_HOME === '1' ? '/learning/practice#resources' : '/knowledge-bases'],
   [BookOpenText, '沉浸阅读', '/learning/reading'],
   [Target, '掌握路径', '/learning/mastery'],
   [LibraryBig, '书架', '/learning/books'],

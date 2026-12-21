@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Assistant, convert, download, extract, word, useSection, useStudentTime } from './shared'
 import { citation, tex } from './growth-data'
 import { Gpa } from './Growth'
+import StudyTemplates from './StudyTemplates'
 type Card = { term: string; meaning: string; due: number; level: number }
 const vocab = [
   'assess 评估',
@@ -98,6 +99,7 @@ function Words() {
     </section>
   )
 }
+
 export default function Tools() {
   const [text, edit] = useState(''),
     [ref, cite] = useState(''),
@@ -126,6 +128,7 @@ export default function Tools() {
   }
   return (
     <div className="sv-stack">
+      <StudyTemplates />
       <section className="sv-card">
         <h2>文档工具</h2>
         <p className="sv-muted">

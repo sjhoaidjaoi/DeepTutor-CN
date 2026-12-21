@@ -1,6 +1,7 @@
 'use client'
 
-import { useCallback, useEffect, useId, useState, useRef } from 'react'
+import { PublishCourse } from './materialActions'
+import { useContext, useCallback, useEffect, useId, useState, useRef } from 'react'
 import { StudyFrame, Welcome, displayName, chip, type Panel } from './StudyChat'
 import type { ReactNode } from 'react'
 import Image from 'next/image'
@@ -151,6 +152,40 @@ function CatalogPanel({ extras, workspace, doubts, refresh, selection, select }:
       cancelled = true
     }
   }, [currentId, workspace, catalog, update])
+  const publish = useContext(PublishCourse)
+  const locked = !!(latest?.active || timed)
+  const home = !!extras
+  useEffect(() => {
+    if (!publish || !home) return
+    publish({
+      workspace, current, courses: catalog?.courses ?? [], locked, busy: busy || blocked,
+      pick(id) {
+        const next = catalog?.courses.find(c => c.id === id && !c.archived)
+        if (!next || blocked || busy || locked) return
+        select?.({ course: next.course, term: next.term })
+        setSelected(id)
+        setForm('')
+        setError('')
+      },
+      async reload() {
+        const request = ++seq.current
+        const result = await study<Catalog>(workspace, 'courses')
+        if (seq.current !== request) throw new Error('409')
+        setCatalog(result)
+        return result
+      },
+      open(target, source) {
+        if (blocked || busy || (locked && target !== 'training')) return
+        if (source) {
+          if (locked || !current?.links.some(link => !link.unavailable && link.id === source.id)) return
+          training.current?.chooseReference(source.id, { goal: source.goal, minutes: source.minutes })
+        }
+        location.hash = 'dialog'
+        setPanel(target)
+      },
+    })
+    return () => publish(null)
+  }, [publish, home, catalog, current, locked, blocked, busy, select, workspace])
   function record(session: Session) {
     if (!currentId) return
     setUpdate({
@@ -436,7 +471,6 @@ function CatalogPanel({ extras, workspace, doubts, refresh, selection, select }:
     </>
   )
   if (extras) {
-    const locked = !!(latest?.active || timed)
     return (
       <StudyFrame
         panel={panel}

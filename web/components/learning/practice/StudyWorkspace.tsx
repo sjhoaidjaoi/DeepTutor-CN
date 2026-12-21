@@ -1,11 +1,20 @@
 'use client'
 
 import dynamic from 'next/dynamic'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import { ArrowLeft, ChevronRight } from 'lucide-react'
 import CapabilityGate from '@/components/access/CapabilityGate'
 import { StudentShortcuts } from './StudentShortcuts'
 import { homePath, HomeSurface, toolNames, useHomeTool } from './toolNavigation'
+import {
+  CurrentCourse,
+  CurrentDialog,
+  PublishCourse,
+  PublishDialog,
+  type DialogActions,
+  type CourseActions,
+} from './materialActions'
+import { MaterialTabs } from './MaterialTabs'
 import './workspace.css'
 
 function Loading() {
@@ -16,7 +25,10 @@ function Loading() {
   )
 }
 
-const Student = dynamic(() => import('@/components/student/Student'), { ssr: false, loading: Loading })
+const Student = dynamic(() => import('@/components/student/Student'), {
+  ssr: false,
+  loading: Loading,
+})
 const Knowledge = dynamic(() => import('@/components/knowledge/KnowledgePage'), {
   ssr: false,
   loading: Loading,
@@ -27,6 +39,8 @@ const Knowledge = dynamic(() => import('@/components/knowledge/KnowledgePage'), 
 export function StudyWorkspace({ children }: { children: ReactNode }) {
   const tool = useHomeTool(homePath)
   const studentArea = tool === 'knowledge' ? '' : tool
+  const [course, publishCourse] = useState<CourseActions | null>(null)
+  const [dialog, publishDialog] = useState<DialogActions | null>(null)
   const [visited, setVisited] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
   const previous = useRef(tool)
@@ -34,10 +48,22 @@ export function StudyWorkspace({ children }: { children: ReactNode }) {
   // Latch on the first visit so switching panels never discards pending saves.
   if (studentArea && !visited) setVisited(true)
 
+  // The original knowledge manager can link, replace or remove documents independently.
+  const refreshMaterials = useEffectEvent(() => {
+    if (course && !course.busy)
+      void course.reload().catch(() => {
+        // Keep the last working catalog. The normal window-focus refresh will retry.
+      })
+  })
+
   useEffect(() => {
+    if (previous.current === 'knowledge' && tool !== 'knowledge') refreshMaterials()
     if (tool) heading.current?.focus({ preventScroll: true })
     else if (previous.current) {
-      document.querySelector<HTMLElement>('[aria-label="向课程提问"]')?.focus({ preventScroll: true })
+      if (!document.querySelector('dialog[open]'))
+        document
+          .querySelector<HTMLElement>('[aria-label="向课程提问"]')
+          ?.focus({ preventScroll: true })
     }
     previous.current = tool
   }, [tool])
@@ -53,7 +79,9 @@ export function StudyWorkspace({ children }: { children: ReactNode }) {
   return (
     <HomeSurface.Provider value>
       <div className="home-lesson" hidden={!!tool} inert={!!tool}>
-        {children}
+        <PublishCourse.Provider value={publishCourse}>
+          <PublishDialog.Provider value={publishDialog}>{children}</PublishDialog.Provider>
+        </PublishCourse.Provider>
       </div>
       <div className="home-tool-frame" hidden={!tool} data-tool={tool}>
         {tool && (
@@ -72,15 +100,24 @@ export function StudyWorkspace({ children }: { children: ReactNode }) {
         {visited && (
           <div className="home-tool-content" hidden={!studentArea}>
             <CapabilityGate route="/learning/student">
-              <Student inlineArea={studentArea} />
+              <CurrentCourse.Provider value={course}>
+                <CurrentDialog.Provider value={dialog}>
+                  <Student inlineArea={studentArea} />
+                </CurrentDialog.Provider>
+              </CurrentCourse.Provider>
             </CapabilityGate>
           </div>
         )}
         {tool === 'knowledge' && (
-          <div className="home-knowledge">
-            <CapabilityGate route="/knowledge-bases">
-              <Knowledge embedded />
-            </CapabilityGate>
+          <div className="home-knowledge material-knowledge">
+            <MaterialTabs active="knowledge" />
+            <div className="material-kb-content">
+              <CapabilityGate route="/knowledge-bases">
+                <CurrentCourse.Provider value={course}>
+                  <Knowledge embedded />
+                </CurrentCourse.Provider>
+              </CapabilityGate>
+            </div>
           </div>
         )}
       </div>

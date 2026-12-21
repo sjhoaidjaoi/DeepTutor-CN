@@ -158,7 +158,7 @@ export async function uploadLesson(scope: string, course: Course, file: File) {
   body.append('file', file)
   const res = await apiFetch(target, { method: 'POST', body })
   if (!res.ok) throw new Error(String(res.status))
-  return res.json() as Promise<{ pages: number; added: number }>
+  return res.json() as Promise<{ pages: number; added: number; filename: string; kb: string }>
 }
 
 export async function study<T>(scope: string, path: string, body?: object): Promise<T> {

@@ -12,7 +12,7 @@ import {
   Library,
   Shapes,
   ChartNoAxesCombined,
-  Database,
+  CalendarClock,
   BookOpenText,
   Target,
   LibraryBig,
@@ -38,8 +38,8 @@ const primary = [
 const daily = [
   [NotebookPen, '笔记', '/learning/student#notes'],
   [CalendarDays, '课表', '/learning/student#schedule'],
-  [Database, '知识库', '/knowledge-bases'],
-  [Library, '资源库', '/learning/student#resources'],
+  [Library, '我的资料', '/learning/student#resources'],
+  [CalendarClock, '学习规划', '/learning/student#planning'],
   [Shapes, '工具箱', '/learning/student#tools'],
   [ChartNoAxesCombined, '成长档案', '/learning/student#growth'],
 ] as const
@@ -78,9 +78,10 @@ export function StudentShortcuts({
   const id = useId()
   function links(list: ReadonlyArray<readonly [typeof GraduationCap, string, string]>, small = false) {
     return list.map(([Icon, title, path]) => {
-      const tool = path === '/knowledge-bases' ? 'knowledge' : path.split('#')[1]
+      const tool = path.split('#')[1]
       const inline = onHome && (tool || path === homePath)
-      const current = inline ? (tool ?? '') === active : path === pathname
+      const selected = active === 'knowledge' || active === 'saved' ? 'resources' : active
+      const current = inline ? (tool ?? '') === selected : path === pathname
       const link = (
         <a
           key={path}
@@ -91,7 +92,7 @@ export function StudentShortcuts({
             if (header) event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover?.()
             close?.()
           }}
-          href={inline ? '#' + (tool ?? 'dialog') : scopedUrl(path)}
+          href={inline ? '#' + (tool ?? 'dialog') : scopedUrl(tool && process.env.NEXT_PUBLIC_CN_CHAT_HOME === '1' ? homePath + '#' + tool : path)}
           className={
             compact
               ? 'dt-nav-icon shrink-0'

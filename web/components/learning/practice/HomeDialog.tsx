@@ -1,7 +1,8 @@
 'use client'
 
 import { Tooltip } from '@/shared/ui/Tooltip'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { PublishDialog } from './materialActions'
+import { useContext, useCallback, useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkMath from 'remark-math'
 import remarkGfm from 'remark-gfm'
@@ -213,7 +214,7 @@ export function HomeDialog({
   const books = courseBooks(course)
   const bound = books.filter(book => bookIds.includes(book.id))
   const selected = bound.map(book => book.id)
-  function bind(ids: string[]) {
+  const bind = useCallback((ids: string[]) => {
     setBookIds(ids)
     try {
       if (ids.length) window.sessionStorage.setItem(key + '.books', JSON.stringify(ids))
@@ -221,10 +222,28 @@ export function HomeDialog({
     } catch {
       /* Selection still works without browser storage. */
     }
-  }
+  }, [key])
   const added = /^(已解析 \d+ 处文字|资料已关联)/.test(notice)
   const tooLong = new TextEncoder().encode(draft.trim()).length > 2200
   const disabled = busy || loading
+  const publish = useContext(PublishDialog)
+  useEffect(() => {
+    if (!publish || disabled) return
+    publish({
+      workspace, course, hasDraft: !!draft.trim(),
+      prepare(book, prompt) {
+        if (abort.current || !courseBooks(course).some(value => value.id === book)) return
+        if (prompt && draft.trim() && prompt !== draft.trim() &&
+            !window.confirm('当前有未发送的内容。替换为新的学习任务？')) return
+        bind([book])
+        if (prompt) setDraft(prompt)
+        setPanel(null)
+        fail('')
+        location.hash = 'dialog'
+      },
+    })
+    return () => publish(null)
+  }, [publish, disabled, workspace, course, draft, bind, setDraft])
 
   const remember = useCallback(
     (value: string) => {

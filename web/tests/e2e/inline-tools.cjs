@@ -11,10 +11,10 @@ const screenshots = process.argv[3]
 const cases = [
   ['notes', '笔记', '.sv-n-grid'],
   ['schedule', '课表', '.sv-stack form'],
-  ['resources', '资源库', '.sv-stack form'],
+  ['resources', '我的资料', '.course-shelf'],
   ['tools', '工具箱', '.sv-stack textarea'],
   ['growth', '成长档案', '.sv-metrics'],
-  ['knowledge', '知识库', '.home-knowledge #knowledge-bases-panel'],
+  ['planning', '学习规划', '.route-list'],
   ['contests', '竞赛发现', '[data-area="contests"] h2'],
   ['exams', '四六级真题', '.cet-reader,.cet-gallery,.pub'],
 ]
@@ -32,14 +32,14 @@ async function main() {
     ]) {
       const page = await browser.newPage({ viewport: { width, height }, locale: 'zh-CN' })
       const errors = []
-      page.on('pageerror', (err) => errors.push(err.message))
-      page.on('console', (msg) => {
+      page.on('pageerror', err => errors.push(err.message))
+      page.on('console', msg => {
         if (msg.type() === 'error') errors.push(msg.text().slice(0, 110))
       })
       page.setDefaultTimeout(14000)
-      const btn = (name) => page.getByRole('button', { name, exact: true }).first()
+      const btn = name => page.getByRole('button', { name, exact: true }).first()
       const draft = page.getByRole('textbox', { name: '向课程提问' })
-      const screenshot = async (id) => {
+      const screenshot = async id => {
         await page.evaluate(() => document.fonts.ready)
         const overflow = await page.evaluate(() =>
           [
@@ -48,8 +48,8 @@ async function main() {
               '.home-tool-frame, .sv-body, .sv-n-grid, .sv-n-head, .sv-n-paper, .home-tool-bar'
             ),
           ]
-            .filter((el) => el.clientWidth && el.scrollWidth > el.clientWidth + 2)
-            .map((el) => el.className || el.nodeName)
+            .filter(el => el.clientWidth && el.scrollWidth > el.clientWidth + 2)
+            .map(el => el.className || el.nodeName)
         )
         assert.deepEqual(overflow, [], id + ' ' + width + ' ' + overflow.join(', '))
         if (screenshots)
@@ -73,11 +73,37 @@ async function main() {
         await page.waitForTimeout(280)
         assert.equal(new URL(page.url()).pathname, initial.pathname)
         assert.equal(new URL(page.url()).search, initial.search)
-        assert.equal(await handle.evaluate((el) => el.isConnected), true)
+        assert.equal(await handle.evaluate(el => el.isConnected), true)
         assert.equal(await page.locator('.sv-head:visible').count(), 0)
         assert.equal(await page.locator('[data-study-tools]:visible').count(), 0)
-        assert.equal(await sidemenu.locator('[aria-current="page"]').getAttribute('aria-label'), title)
+        assert.equal(
+          await sidemenu.locator('[aria-current="page"]').getAttribute('aria-label'),
+          title
+        )
         await screenshot(id)
+        if (id === 'resources') {
+          const tabs = page.getByRole('navigation', { name: '我的资料' })
+          await tabs.getByRole('link', { name: '知识库' }).click()
+          await page.locator('.home-knowledge #knowledge-bases-panel').waitFor()
+          await screenshot('knowledge')
+          const updated = page.waitForResponse(
+            r => new URL(r.url()).pathname.endsWith('/cn/v1/courses') && r.ok()
+          )
+          await tabs.getByRole('link', { name: '收藏' }).click()
+          await updated
+          await page.locator('.saved-materials form').waitFor()
+          await screenshot('saved')
+          assert.equal(
+            await sidemenu.locator('[aria-current="page"]').getAttribute('aria-label'),
+            title
+          )
+          assert.equal(new URL(page.url()).pathname, initial.pathname)
+          assert.equal(await handle.evaluate(el => el.isConnected), true)
+        }
+        if (id === 'tools') {
+          await page.getByRole('heading', { name: '常用模板' }).waitFor()
+          await page.getByRole('heading', { name: '网站导航' }).waitFor()
+        }
         if (id === 'notes') {
           const toggle = btn('目录')
           if (await toggle.isVisible()) {
@@ -99,7 +125,7 @@ async function main() {
       }
       await page.getByRole('link', { name: '返回课程对话' }).click()
       assert.equal(await draft.inputValue(), '浏览器检查草稿，不发送')
-      assert.equal(await handle.evaluate((el) => el.isConnected), true)
+      assert.equal(await handle.evaluate(el => el.isConnected), true)
       await btn('学习工具').click()
       await page
         .locator('[data-study-tools]:visible')
@@ -115,7 +141,7 @@ async function main() {
     await browser.close()
   }
 }
-main().catch((err) => {
+main().catch(err => {
   console.error(err)
   process.exitCode = 1
 })
