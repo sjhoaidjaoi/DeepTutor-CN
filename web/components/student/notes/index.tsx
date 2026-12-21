@@ -14,6 +14,8 @@ import {
   Trash2,
   Pin,
   FileText,
+  PanelLeft,
+  Files,
 } from 'lucide-react'
 import { useSection } from '../shared'
 import {
@@ -43,6 +45,7 @@ export default function Notes() {
   const [dialog, setDialog] = useState<'add' | 'edit' | null>(null)
   const [title, setTitle] = useState('')
   const [parent, setParent] = useState('')
+  const [compactList, showList] = useState(false)
   const [focus, setFocus] = useState(false)
   const [message, setMessage] = useState('')
   const file = useRef<HTMLInputElement>(null)
@@ -123,6 +126,7 @@ export default function Notes() {
       ) {
         reset()
         setBook(item.book)
+        showList(false)
         requestAnimationFrame(() =>
           document.querySelector<HTMLInputElement>('[aria-label="笔记标题"]')?.focus()
         )
@@ -203,14 +207,17 @@ export default function Notes() {
       )}
       {!focus && (
         <div className="sv-row sv-n-head">
+          <button className="sv-n-toggle" aria-expanded={compactList} onClick={() => showList(!compactList)}>
+            <PanelLeft size={16} /> 目录
+          </button>
           <button className="sv-primary" onClick={() => add()}>
             <Plus size={16} /> 新建笔记
           </button>
-          <button onClick={() => bookDialog(false)}>
-            <FolderPlus size={16} /> 新建笔记本
+          <button className="sv-n-folder" aria-label="新建笔记本" onClick={() => bookDialog(false)}>
+            <FolderPlus size={16} /> <span>新建笔记本</span>
           </button>
-          <button onClick={() => file.current?.click()}>
-            <Import size={15} /> 导入 Markdown
+          <button aria-label="导入 Markdown" onClick={() => file.current?.click()}>
+            <Import size={15} /> <span>导入 Markdown</span>
           </button>
           <input
             type="file"
@@ -231,7 +238,10 @@ export default function Notes() {
               aria-label="搜索笔记"
               placeholder="搜索标题、正文或 #标签"
               value={query}
-              onChange={e => setQuery(e.target.value)}
+              onChange={e => {
+                setQuery(e.target.value)
+                showList(!!e.target.value)
+              }}
             />
           </label>
         </div>
@@ -287,12 +297,12 @@ export default function Notes() {
           )}
         </form>
       )}
-      <div className="sv-n-grid">
+      <div className="sv-n-grid" data-list-open={compactList}>
         {!focus && (
           <aside className="sv-card sv-n-shelf" aria-label="笔记导航">
             <nav aria-label="笔记范围">
               <button aria-pressed={filter === 'all' && !book} onClick={reset}>
-                全部
+                <Files size={13} /> 全部
               </button>
               <button
                 aria-pressed={filter === 'star'}
@@ -397,7 +407,9 @@ export default function Notes() {
                       e.preventDefault()
                       drop(p.id, 'page')
                     }}
-                    onClick={() => save({ ...state, current: p.id })}
+                    onClick={() => {
+                      if (save({ ...state, current: p.id })) showList(false)
+                    }}
                   >
                     {p.pinned ? <Pin size={15} /> : <FileText size={15} />}
                     <span>{nameOf(p)}</span>

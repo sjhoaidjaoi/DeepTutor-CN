@@ -73,10 +73,16 @@ const areas = [
     Page: dynamic(() => import('./Growth'), { ssr: false, loading }),
   },
 ]
-function Desk() {
-  const [area, select] = useState('')
+function Desk({ inlineArea }: { inlineArea?: string }) {
+  const [legacyArea, select] = useState('')
+  const embedded = inlineArea !== undefined
+  const area = inlineArea ?? legacyArea
   const top = useRef<HTMLDivElement>(null)
   useEffect(() => {
+    if (embedded) {
+      if (top.current) top.current.scrollTop = 0
+      return
+    }
     const update = () => {
       select(location.hash.slice(1).split('?')[0])
       if (top.current) top.current.scrollTop = 0
@@ -84,8 +90,9 @@ function Desk() {
     update()
     window.addEventListener('hashchange', update)
     return () => window.removeEventListener('hashchange', update)
-  }, [])
-  const active = areas.find(a => a.key === area)
+  }, [embedded, inlineArea])
+  if (embedded && !area) return null
+  const active = areas.find((a) => a.key === area)
   const Page = active?.Page
   const intro: Record<string, string> = {
     notes: '整理课堂笔记，回看重点',
@@ -96,44 +103,35 @@ function Desk() {
   }
   return (
     <div className="sv-body" data-area={area} ref={top}>
-      <header className="sv-head">
-        <a
-          href={
-            process.env.NEXT_PUBLIC_CN_CHAT_HOME === '1' ? scopedUrl('/learning/practice') : '#home'
-          }
-          className="sv-brand"
-          aria-current={!Page ? 'page' : undefined}
-          aria-label="DeepTutor 学生首页"
-        >
-          <Image src="/brand/color-logo.png" width={32} height={32} alt="" priority />
-          DeepTutor
-        </a>
-        <nav aria-label="学习工具">
-          <a href={scopedUrl('/learning/practice')}>
-            <MessagesSquare size={16} />
-            课程对话
+      {!embedded && (
+        <header className="sv-head">
+          <a
+            href={
+              process.env.NEXT_PUBLIC_CN_CHAT_HOME === '1' ? scopedUrl('/learning/practice') : '#home'
+            }
+            className="sv-brand"
+            aria-current={!Page ? 'page' : undefined}
+            aria-label="DeepTutor 学生首页"
+          >
+            <Image src="/brand/color-logo.png" width={32} height={32} alt="" priority />
+            DeepTutor
           </a>
-          {areas.map(({ key, name, Icon }) => (
-            <a key={key} href={'#' + key} aria-current={area === key ? 'page' : undefined}>
-              <Icon size={16} />
-              {name}
+          <nav aria-label="学习工具">
+            <a href={scopedUrl('/learning/practice')}>
+              <MessagesSquare size={16} />
+              课程对话
             </a>
-          ))}
-        </nav>
-        <div className="sv-actions">
-          {area !== 'contests' && (
-            <ContestWatch
-              open={() => {
-                location.hash = 'contests'
-              }}
-            />
-          )}
-          <a href={scopedUrl('/settings')} aria-label="设置">
-            <Settings size={18} />
-          </a>
-        </div>
-      </header>
-      {active && intro[area] && (
+            {areas.map(({ key, name, Icon }) => (
+              <a key={key} href={'#' + key} aria-current={area === key ? 'page' : undefined}>
+                <Icon size={16} />
+                {name}
+              </a>
+            ))}
+          </nav>
+          <DeskActions area={area} />
+        </header>
+      )}
+      {!embedded && active && intro[area] && (
         <div className="sv-intro">
           <active.Icon size={25} strokeWidth={1.7} aria-hidden="true" />
           <h1>{active.name}</h1>
@@ -145,9 +143,36 @@ function Desk() {
     </div>
   )
 }
-export default function Student() {
+function DeskActions({ area }: { area: string }) {
+  return (
+    <div className="sv-actions">
+      {area !== 'contests' && (
+        <ContestWatch
+          open={() => {
+            location.hash = 'contests'
+          }}
+        />
+      )}
+      <a href={scopedUrl('/settings')} aria-label="设置">
+        <Settings size={18} />
+      </a>
+    </div>
+  )
+}
+
+export default function Student({ inlineArea }: { inlineArea?: string } = {}) {
   const search = useSearchParams()
   const scope = workspaceIdOf(new URLSearchParams(search.toString())) ?? activeWorkspaceId()
+  if (inlineArea !== undefined) {
+    return (
+      <section className="sv sv-inline" aria-label="学习工具区" hidden={!inlineArea}>
+        <StudentProvider key={scope}>
+          {inlineArea && <DeskActions area={inlineArea} />}
+          <Desk inlineArea={inlineArea} />
+        </StudentProvider>
+      </section>
+    )
+  }
   return (
     <main className="sv" aria-label="学生中心">
       <StudentProvider key={scope}>

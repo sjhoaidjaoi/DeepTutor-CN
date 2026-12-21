@@ -1,0 +1,121 @@
+// Local browser regression. Never submits a question, edits a note or answers an exam.
+const { chromium } = require('playwright')
+const assert = require('node:assert/strict')
+const path = require('node:path')
+const fs = require('node:fs/promises')
+
+const origin = new URL(process.argv[2] || 'http://127.0.0.1:19048/')
+assert.equal(origin.hostname, '127.0.0.1')
+assert.equal(origin.protocol, 'http:')
+const screenshots = process.argv[3]
+const cases = [
+  ['notes', '笔记', '.sv-n-grid'],
+  ['schedule', '课表', '.sv-stack form'],
+  ['resources', '资源库', '.sv-stack form'],
+  ['tools', '工具箱', '.sv-stack textarea'],
+  ['growth', '成长档案', '.sv-metrics'],
+  ['knowledge', '知识库', '.home-knowledge #knowledge-bases-panel'],
+  ['contests', '竞赛发现', '[data-area="contests"] h2'],
+  ['exams', '四六级真题', '.cet-reader,.cet-gallery,.pub'],
+]
+
+async function main() {
+  if (screenshots) await fs.mkdir(screenshots, { recursive: true })
+  const browser = await chromium.launch({ channel: 'chrome' })
+  try {
+    for (const [width, height] of [
+      [1440, 945],
+      [1280, 720],
+      [820, 1024],
+      [390, 844],
+      [320, 640],
+    ]) {
+      const page = await browser.newPage({ viewport: { width, height }, locale: 'zh-CN' })
+      const errors = []
+      page.on('pageerror', (err) => errors.push(err.message))
+      page.on('console', (msg) => {
+        if (msg.type() === 'error') errors.push(msg.text().slice(0, 110))
+      })
+      page.setDefaultTimeout(14000)
+      const btn = (name) => page.getByRole('button', { name, exact: true }).first()
+      const draft = page.getByRole('textbox', { name: '向课程提问' })
+      const screenshot = async (id) => {
+        await page.evaluate(() => document.fonts.ready)
+        const overflow = await page.evaluate(() =>
+          [
+            document.documentElement,
+            ...document.querySelectorAll(
+              '.home-tool-frame, .sv-body, .sv-n-grid, .sv-n-head, .sv-n-paper, .home-tool-bar'
+            ),
+          ]
+            .filter((el) => el.clientWidth && el.scrollWidth > el.clientWidth + 2)
+            .map((el) => el.className || el.nodeName)
+        )
+        assert.deepEqual(overflow, [], id + ' ' + width + ' ' + overflow.join(', '))
+        if (screenshots)
+          await page.screenshot({
+            path: path.join(screenshots, width + '-' + id + '.png'),
+            animations: 'disabled',
+          })
+      }
+      await page.goto(new URL('/learning/practice?dt_workspace=', origin).href)
+      await draft.fill('浏览器检查草稿，不发送')
+      const initial = new URL(page.url())
+      const handle = await draft.elementHandle()
+      const sidemenu = page.locator('[data-desktop-sidebar] nav[aria-label="常用学习工具"]')
+      for (const [id, title, ready] of cases) {
+        if (width < 768) await btn('学习工具').click()
+        const menu = width < 768 ? page.locator('[data-study-tools]:visible') : sidemenu
+        await menu.getByRole('link', { name: title, exact: true }).click()
+        await page.locator('.home-tool-frame[data-tool="' + id + '"]').waitFor()
+        await page.locator(ready).first().waitFor()
+        await page.mouse.move(width - 8, height - 8)
+        await page.waitForTimeout(280)
+        assert.equal(new URL(page.url()).pathname, initial.pathname)
+        assert.equal(new URL(page.url()).search, initial.search)
+        assert.equal(await handle.evaluate((el) => el.isConnected), true)
+        assert.equal(await page.locator('.sv-head:visible').count(), 0)
+        assert.equal(await page.locator('[data-study-tools]:visible').count(), 0)
+        assert.equal(await sidemenu.locator('[aria-current="page"]').getAttribute('aria-label'), title)
+        await screenshot(id)
+        if (id === 'notes') {
+          const toggle = btn('目录')
+          if (await toggle.isVisible()) {
+            await toggle.click()
+            await page.locator('.sv-n-shelf').waitFor()
+            await screenshot('shelf')
+            await toggle.click()
+          }
+          if (await btn('专注写作').isVisible()) {
+            await btn('专注写作').click()
+            await btn('退出专注').click()
+          }
+          await page.goBack()
+          assert.equal(await draft.inputValue(), '浏览器检查草稿，不发送')
+          await page.goForward()
+          await page.locator('.sv-n-grid').waitFor()
+        }
+        console.log('ok', width, title)
+      }
+      await page.getByRole('link', { name: '返回课程对话' }).click()
+      assert.equal(await draft.inputValue(), '浏览器检查草稿，不发送')
+      assert.equal(await handle.evaluate((el) => el.isConnected), true)
+      await btn('学习工具').click()
+      await page
+        .locator('[data-study-tools]:visible')
+        .getByRole('link', { name: '笔记', exact: true })
+        .click()
+      await page.locator('.sv-n-grid').waitFor()
+      await page.reload()
+      await page.locator('.home-tool-frame .sv-n-grid').waitFor()
+      assert.deepEqual(errors, [])
+      await page.close()
+    }
+  } finally {
+    await browser.close()
+  }
+}
+main().catch((err) => {
+  console.error(err)
+  process.exitCode = 1
+})

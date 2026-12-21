@@ -1,0 +1,38 @@
+'use client'
+
+import { createContext, useSyncExternalStore } from 'react'
+
+export const homePath = '/learning/practice'
+export const HomeSurface = createContext(false)
+export const toolNames = {
+  notes: '笔记',
+  exams: '四六级真题',
+  contests: '竞赛发现',
+  schedule: '课表',
+  resources: '资源库',
+  tools: '工具箱',
+  growth: '成长档案',
+  knowledge: '知识库',
+} as const
+export type HomeTool = keyof typeof toolNames
+
+export function toolFromHash(hash: string): HomeTool | '' {
+  const key = hash.split('?', 1)[0].slice(1)
+  return Object.hasOwn(toolNames, key) ? (key as HomeTool) : ''
+}
+
+function observe(change: () => void) {
+  window.addEventListener('hashchange', change)
+  window.addEventListener('popstate', change)
+  return () => {
+    window.removeEventListener('hashchange', change)
+    window.removeEventListener('popstate', change)
+  }
+}
+const current = () => toolFromHash(window.location.hash)
+const none = () => '' as const
+
+export function useHomeTool(pathname: string | null) {
+  const enabled = process.env.NEXT_PUBLIC_CN_CHAT_HOME === '1' && pathname === homePath
+  return useSyncExternalStore(observe, enabled ? current : none, none)
+}

@@ -15,10 +15,14 @@ import { RequireCapability } from "./RequireCapability";
  */
 export default function CapabilityGate({
   children,
+  route,
 }: {
   children: React.ReactNode;
+  /** An embedded page must pass its own route's module and capability checks. */
+  route?: "/learning/student" | "/knowledge-bases";
 }) {
-  const pathname = usePathname() ?? "";
+  const currentPath = usePathname();
+  const pathname = route ?? currentPath ?? "";
   const capability = capabilityForPath(pathname);
   const { modules, error, reload } = useModules();
   const { t } = useTranslation();

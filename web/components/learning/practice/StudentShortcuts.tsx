@@ -26,6 +26,7 @@ import {
   FolderOpen,
   ChevronDown,
 } from 'lucide-react'
+import { homePath, useHomeTool } from './toolNavigation'
 import { scopedUrl } from '@/lib/workspace-scope'
 
 const primary = [
@@ -72,19 +73,25 @@ export function StudentShortcuts({
   close?: () => void
 }) {
   const pathname = usePathname()
+  const active = useHomeTool(pathname)
+  const onHome = pathname === homePath && process.env.NEXT_PUBLIC_CN_CHAT_HOME === '1'
   const id = useId()
-  function links(
-    list: ReadonlyArray<readonly [typeof GraduationCap, string, string]>,
-    small = false
-  ) {
-    return list.map(([Icon, title, path]) => (
-      <Tooltip inlineAnchor label={title} key={path}>
+  function links(list: ReadonlyArray<readonly [typeof GraduationCap, string, string]>, small = false) {
+    return list.map(([Icon, title, path]) => {
+      const tool = path === '/knowledge-bases' ? 'knowledge' : path.split('#')[1]
+      const inline = onHome && (tool || path === homePath)
+      const current = inline ? (tool ?? '') === active : path === pathname
+      const link = (
         <a
+          key={path}
           aria-label={title}
-
-          aria-current={pathname === path ? 'page' : undefined}
-          onClick={close}
-          href={scopedUrl(path)}
+          aria-current={current ? 'page' : undefined}
+          onClick={(event) => {
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+            if (header) event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover?.()
+            close?.()
+          }}
+          href={inline ? '#' + (tool ?? 'dialog') : scopedUrl(path)}
           className={
             compact
               ? 'dt-nav-icon shrink-0'
@@ -97,8 +104,15 @@ export function StudentShortcuts({
           <Icon size={small ? 15 : 17} strokeWidth={1.75} className="shrink-0" />
           {!compact && <span className="truncate">{title}</span>}
         </a>
-      </Tooltip>
-    ))
+      )
+      return compact ? (
+        <Tooltip inlineAnchor label={title} key={path}>
+          {link}
+        </Tooltip>
+      ) : (
+        link
+      )
+    })
   }
   if (header)
     return (
@@ -136,13 +150,15 @@ export function StudentShortcuts({
       aria-label="常用学习工具"
       className={
         compact
-          ? 'flex flex-col items-center'
+          ? 'study-rail flex min-h-0 flex-col items-center overflow-y-auto'
           : 'study-nav mx-2 mb-1 max-h-[40dvh] shrink-0 overflow-y-auto border-b pb-2'
       }
     >
       {!compact && <div className="study-nav-heading">学习空间</div>}
       {links(primary)}
-      {!compact && (
+      {compact ? (
+        links(daily, true)
+      ) : (
         <>
           <div className="study-nav-heading">常用工具</div>
           <div className="grid grid-cols-2">{links(daily, true)}</div>

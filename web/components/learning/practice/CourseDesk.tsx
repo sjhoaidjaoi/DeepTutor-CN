@@ -16,6 +16,7 @@ import { BookOpen, GraduationCap, X } from 'lucide-react'
 import { activeWorkspaceId, scopedUrl } from '@/lib/workspace-scope'
 import { apiFetch } from '@/lib/api'
 
+import { useHomeTool } from './toolNavigation'
 import { Launcher, DraftContext, TeamContext, type Draft, type Handoff } from './courseBridge'
 
 const Panel = dynamic(() => import('./CourseQuestions').then(m => m.CourseQuestions), {
@@ -174,6 +175,7 @@ function DeskDialog({ draft, close }: { draft: Draft; close: () => void }) {
 
 export function CourseDesk({ children }: { children: ReactNode }) {
   const pathname = usePathname()
+  const tool = useHomeTool(pathname)
   const router = useRouter()
   const [pending, setPending] = useState<Handoff | null>(null)
   useEffect(() => {
@@ -203,7 +205,7 @@ export function CourseDesk({ children }: { children: ReactNode }) {
     }
   }, [])
   const open =
-    enabled && pathname !== '/learning/practice'
+    enabled && (pathname !== '/learning/practice' || tool === 'knowledge')
       ? (data: Omit<Draft, 'workspace'>) => setDraft({ ...data, workspace: activeWorkspaceId() })
       : null
   return (

@@ -1,7 +1,8 @@
 'use client'
 
 import { Tooltip } from '@/shared/ui/Tooltip'
-import { useEffect, useState } from 'react'
+import { HomeSurface } from './toolNavigation'
+import { useContext, useEffect, useState } from 'react'
 import { CalendarClock, FilePenLine, NotebookPen, PlayCircle } from 'lucide-react'
 import { study, type CourseProgress } from '@/lib/course-library'
 import { scopedUrl } from '@/lib/workspace-scope'
@@ -33,6 +34,7 @@ export function StudyNext({
   progress?: CourseProgress
   training?: () => void
 }) {
+  const inline = useContext(HomeSurface)
   const [loaded, setLoaded] = useState<{ workspace: string; summary: Summary }>()
   useEffect(() => {
     let sequence = 0
@@ -49,15 +51,20 @@ export function StudyNext({
     }
     refresh()
     window.addEventListener('focus', refresh)
+    function resume() {
+      if (!location.hash || location.hash === '#dialog') refresh()
+    }
+    if (inline) window.addEventListener('hashchange', resume)
     return () => {
       sequence++
       window.removeEventListener('focus', refresh)
+      window.removeEventListener('hashchange', resume)
     }
-  }, [workspace])
+  }, [workspace, inline])
   const label = training && planLabel(progress)
   const summary = loaded?.workspace === workspace ? loaded.summary : undefined
   const { drafts = 0, revisions = 0, deadline } = summary ?? {}
-  const link = (hash: string) => scopedUrl('/learning/student#' + hash, workspace)
+  const link = (hash: string) => inline ? '#' + hash : scopedUrl('/learning/student#' + hash, workspace)
   const due = deadline && Number.isFinite(Date.parse(deadline.at)) ? deadline : null
   if (!label && !drafts && !revisions && !due) return null
   return (

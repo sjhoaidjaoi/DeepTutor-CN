@@ -39,7 +39,7 @@
   border-radius: var(--studio-sm);
   color: var(--studio-ink);
 }
-.study-nav > [data-inline-hint] > a {
+.study-nav > a {
   min-height: 41px;
   padding: 9px 12px;
   gap: 12px;
@@ -139,7 +139,7 @@ nav.dt-page-bar {
   .study-nav-heading {
     padding-block: 5px;
   }
-  .study-nav > [data-inline-hint] > a,
+  .study-nav > a,
   .study-nav .grid a {
     min-height: 33px;
     padding-block: 6px;
