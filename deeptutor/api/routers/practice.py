@@ -10,7 +10,7 @@ from fastapi.responses import StreamingResponse
 import os
 import sqlite3
 import time
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 import zipfile
 
@@ -543,6 +543,10 @@ class HomeQuestion(BaseModel):
     materials: bool = Field(False, strict=True)
     strategy: Literal["auto", "qwen"] = "qwen"
     explain: bool = Field(False, strict=True)
+    # Omitted only by clients predating per-document binding. [] means no retrieval.
+    textbook_ids: list[Annotated[str, Field(min_length=1, max_length=100)]] | None = Field(
+        None, max_length=1080
+    )
 
 
 def _dialog_access(request, response):

@@ -6652,6 +6652,23 @@
             ],
             "title": "Strategy",
             "type": "string"
+          },
+          "textbook_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 1080,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Textbook Ids"
           }
         },
         "required": [

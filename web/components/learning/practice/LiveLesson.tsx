@@ -46,7 +46,7 @@ const copy = {
   title: '教材问答与自测',
   follow: '追问上一个问题（包含最近三轮提问及简短结论）',
   consent:
-    '仅本题使用北京百炼。发送本题、勾选的追问上下文、最多 6 段候选原文及教学结果。最多 2 次文本、1 次向量，预留 0.03325 元。请勿发送敏感资料。',
+    '允许本次自测在线辅助。发送本题、勾选的追问上下文、最多 6 段候选原文及教学结果。最多 2 次文本、1 次向量，预留 0.03325 元。请勿发送敏感资料。',
   previous: '承接问题',
   pitfall: '易错点',
   upload: '上传课程资料',
@@ -1048,7 +1048,7 @@ export function LiveLesson({
               type="button"
               aria-expanded={settings}
               aria-label="检索范围与时间"
-              title="选择北京百炼、检索范围与复习时间"
+              title="自测设置与检索范围"
               className={course.cloud_available ? chip : "rounded-full p-2 hover:bg-muted"}
               onClick={() => {
                 setSettings(!settings)
@@ -1056,7 +1056,7 @@ export function LiveLesson({
               }}
             >
               <SlidersHorizontal size={16} />
-              {course.cloud_available && (cloud ? '本题用百炼' : '选择模型')}
+              {course.cloud_available && '自测设置'}
             </button>
           </>
         }
@@ -1068,7 +1068,7 @@ export function LiveLesson({
                 displayName(links.find(s => s.id === current)!.filename) +
                 ' · ' +
                 links.find(s => s.id === current)!.page
-              : course.cloud_available ? '北京百炼可用 · 在「选择模型」勾选本题使用，默认本机处理' : undefined
+              : course.cloud_available ? '自测默认在本机处理，可在「自测设置」调整检索范围' : undefined
         }
         extra={
           <>

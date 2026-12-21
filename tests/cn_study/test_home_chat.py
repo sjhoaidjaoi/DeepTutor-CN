@@ -331,3 +331,73 @@ def test_guide_programming_instruction_and_privacy(store):
     t = run(store, p, "Python 判断奇偶", strategy="auto",explain=True)[-1]["task"]
     assert len(p.calls) == 3 and "边界情况" in p.calls[-1][0]["content"]
     assert t["answer"] == p.solution and "guide" in t
+
+
+@pytest.fixture
+def linked_books(store,monkeypatch):
+    opened = []
+    records = [
+        ("a1", "first", "bookA.md", 1, "矩阵乘法满足结合律。"),
+        ("a2", "first", "bookA.md", 2, "链式法则即外层导数乘以内层导数。"),
+        ("b", "first", "bookB.md", 1, "链式法则在蓝色例子中的应用。"),
+        ("foreign", "second", "bookC.md", 1, "第二门课的隐藏讲义。"),
+    ]
+    with store.write() as db:
+        for ident, course, doc, page, body in records:
+            db.execute("INSERT INTO citations VALUES(?,?,?,?,?,?,?,?)",
+                       (store.owner,ident,course,"kb",doc,page,doc,""))
+            db.execute("INSERT INTO lesson_pages VALUES(?,?,?,?)",(store.owner,ident,doc,body))
+
+    def read(kb,doc,*args):
+        opened.append(doc)
+        return None,".md",b"fixture",doc
+
+    monkeypatch.setattr(home_chat.course_files.sources,"_read",read)
+    monkeypatch.setattr(home_chat.course_files.sources,"validate_citation",lambda *_: None)
+    return opened
+
+
+def smart(store, provider, ids, question, revision=0):
+    frames = []
+    asyncio.run(home_chat.converse(store,"first",provider,ident="session",revision=revision,
+                                  question=question,materials=False,textbook_ids=ids,publish=frames.append))
+    return frames[-1]["task"]
+
+
+def test_bound_document_includes_other_pages_only_and_falls_back(store,linked_books):
+    p = Multiple()
+    t = smart(store, p, ["a1"], "请解释链式法则")
+    assert t["model"]=="fake" and t["private"] and t["searched"]
+    assert [r["ref"] for r in t["refs"]] == ["a2"]
+    assert "优先依据下列教材" in p.calls[0][0]["content"]
+    assert set(linked_books)=={"bookA.md"}
+    miss = smart(store,p,["a1"],"熊猫最常吃什么食物",1)
+    assert miss["searched"] and not miss["refs"] and "通用知识" in p.calls[-1][0]["content"]
+    assert "外层导数" not in str(p.calls[-1]) and len(p.calls[-1])==2
+    other = smart(store,p,["b"],"请解释链式法则",2)
+    assert {r["ref"] for r in other["refs"]}=={"b"}
+    assert "外层导数" not in str(p.calls[-1]) and "蓝色" in str(p.calls[-1])
+    unbound = smart(store,p,[],"你好",3)
+    assert unbound["model"]=="talk" and not unbound["searched"]
+    assert "链式法则" not in str(p.calls[-1]) and len(p.calls[-1])==2
+
+
+def test_selected_books_combined_without_off_course_material(store,linked_books):
+    p = Multiple()
+    t = smart(store,p,["a1","b"],"请解释链式法则")
+    assert {r["ref"] for r in t["refs"]} == {"a2","b"}
+    assert set(linked_books)=={"bookA.md","bookB.md"}
+
+
+@pytest.mark.parametrize("selection", [["foreign"],["unknown"],["a1","foreign"]])
+def test_rejects_bad_scope_before_access(store,linked_books,selection):
+    p = Multiple()
+    with pytest.raises(RevisionConflict):
+        smart(store,p,selection,"你好")
+    assert not linked_books and not p.calls
+
+
+def test_no_binding_uses_server_routing_and_guide(store,linked_books):
+    t = smart(store,GuideProvider(),[],"请解方程 3x+6=12")
+    assert [r["model"] for r in t["trace"]] == ["logic","fake","talk"]
+    assert t["guide"] == GUIDE and not linked_books and not t["refs"]

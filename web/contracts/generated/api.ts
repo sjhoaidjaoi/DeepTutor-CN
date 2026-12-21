@@ -16125,6 +16125,8 @@ export interface components {
        * @enum {string}
        */
       readonly strategy: "auto" | "qwen";
+      /** Textbook Ids */
+      readonly textbook_ids?: readonly string[] | null;
     };
     /** HTTPValidationError */
     readonly HTTPValidationError: {

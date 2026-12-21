@@ -8,8 +8,8 @@ import rehypeKatex from 'rehype-katex'
 import 'katex/dist/katex.min.css'
 import {
   BookOpenCheck,
-  ChevronDown,
-  FileUp,
+  BookOpen,
+  X,
   History,
   MessageCirclePlus,
   Square,
@@ -27,6 +27,7 @@ import {
   useStudyChat,
 } from './StudyChat'
 import { StudyNext } from './StudyNext'
+import { TextbookMenu, courseBooks } from './TextbookMenu'
 
 type Turn = {
   question: string
@@ -59,12 +60,12 @@ type Props = {
 
 export function chatError(e: unknown) {
   const code = e instanceof Error ? e.message : ''
-  if (code === '409') return '练习进行中、资料已变更或对话已在别处更新。请结束练习或重新打开对话。'
-  if (code === '429') return '模型额度已用完或暂停。你可以切到仅教材模式继续学习。'
+  if (code === '409') return '练习或对话状态已变更。请结束进行中的练习，或刷新后检查教材绑定。'
+  if (code === '429') return '模型额度已用完或暂停。你可以继续使用教材自测。'
   if (code === '403') return '此入口未启用在线对话，请使用答辩版首页。'
   if (code === '404') return '这段对话已不可用，请新建对话。'
   if (code === '413') return '内容太长，请分段发送。'
-  return '模型未完成回复，请检查网络后重试。也可以使用仅教材模式。'
+  return '模型未完成回复，请检查网络后重试。也可以使用教材自测。'
 }
 
 function modelName(id: string) {
@@ -81,34 +82,46 @@ function Reply({ turn }: { turn: Turn }) {
     <>
       <Student>{turn.question}</Student>
       <Tutor />
-      <p className="mb-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-        <span className="rounded-lg bg-primary/10 px-2 py-1 text-primary">
-          {turn.roles.join(' → ')}
-        </span>
-        <span>{models.length ? models.join(' → ') : turn.model}</span>
-        {new Set(models).size > 1 && (
-          <span>{turn.roles.includes('核验') ? '跨模型复核' : '跨模型协作'}</span>
-        )}
+      <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+        {turn.refs.length ? (
+          <span className="inline-flex items-center gap-1 text-primary">
+            <BookOpen size={13} />
+            已参考教材 · {turn.refs.length} 处
+          </span>
+        ) : turn.searched ? (
+          <span>教材未匹配 · 通用回答</span>
+        ) : null}
         {switched && <span>已切换备用模型</span>}
-        {turn.refs.length ? ' · 课程资料增强' : turn.searched ? ' · 未匹配新资料' : ' · 通用知识'}
-      </p>
-      {!!turn.trace?.length && (
-        <details className="mb-3 text-xs text-muted-foreground">
-          <summary className="cursor-pointer">模型调用详情</summary>
-          {turn.trace.map((t, i) => (
-            <p key={i} className="mt-1 break-words">
-              {t.role} · {t.fallback_from && modelName(t.fallback_from) + ' 暂时不可用，切换至 '}
-              {t.model} · {(t.elapsed_ms / 1000).toFixed(2)} 秒
-            </p>
-          ))}
-        </details>
-      )}
+        {turn.trace?.length ? (
+          <details className="min-w-0">
+            <summary className="cursor-pointer hover:text-foreground">
+              {turn.roles.join(' → ')} · 协作详情
+            </summary>
+            <div className="my-2 space-y-1.5 border-l border-border pl-3">
+              <p>
+                {models.join(' → ')}
+                {new Set(models).size > 1 &&
+                  (turn.roles.includes('核验') ? ' · 跨模型复核' : ' · 跨模型协作')}
+              </p>
+              {turn.trace.map((t, i) => (
+                <p key={i} className="break-words">
+                  {t.role} ·{' '}
+                  {t.fallback_from && modelName(t.fallback_from) + ' 暂时不可用，切换至 '}
+                  {t.model} · {(t.elapsed_ms / 1000).toFixed(2)} 秒
+                </p>
+              ))}
+            </div>
+          </details>
+        ) : (
+          <span>{turn.roles.join(' → ')}</span>
+        )}
+      </div>
       {turn.guide && (
         <section
           aria-label="通俗讲解"
           className="mb-4 space-y-1 border-l-2 border-primary/60 pl-4 leading-7"
         >
-          <p className="text-xs font-medium text-primary">先这样理解 · 豆包</p>
+          <p className="text-xs font-medium text-primary">先这样理解</p>
           <p>{turn.guide.intuition}</p>
           <p>{turn.guide.why}</p>
         </section>
@@ -181,10 +194,8 @@ export function HomeDialog({
   const [turns, setTurns] = useState<Turn[]>([])
   const [items, setItems] = useState<Item[]>([])
   const [panel, setPanel] = useState<'history' | 'settings' | null>(null)
-  const [explain, setExplain] = useState(true)
-  const [qwenOnly, setQwenOnly] = useState(false)
-  const [smart, setSmart] = useState(true)
-  const [materials, setMaterials] = useState(false)
+  const [bookIds, setBookIds] = useState<string[]>([])
+  const showBooks = useCallback((open: boolean) => setPanel(open ? 'settings' : null), [])
   const [error, fail] = useState('')
   const [loading, setLoading] = useState(true)
   const [pending, setPending] = useState('')
@@ -195,18 +206,21 @@ export function HomeDialog({
   const abort = useRef<AbortController | null>(null)
   const sequence = useRef(0)
   const field = useRef<HTMLTextAreaElement>(null)
-  const available = course.links.filter(s => !s.unavailable)
-  const enhanced = smart && materials && !!available.length
-  const multi = !!(course.dialog_models?.conversation || course.dialog_models?.reasoning)
-  const restricted = turns
-    .filter(t => !t.private)
-    .slice(-4)
-    .some(t => !t.shared)
-  const auto = multi && !qwenOnly && !enhanced && !restricted
-  const canExplain = auto && !!course.dialog_models?.conversation
+  const books = courseBooks(course)
+  const bound = books.filter(book => bookIds.includes(book.id))
+  const selected = bound.map(book => book.id)
+  function bind(ids: string[]) {
+    setBookIds(ids)
+    try {
+      if (ids.length) window.sessionStorage.setItem(key + '.books', JSON.stringify(ids))
+      else window.sessionStorage.removeItem(key + '.books')
+    } catch {
+      /* Selection still works without browser storage. */
+    }
+  }
+  const added = /^(已解析 \d+ 处文字|资料已关联)/.test(notice)
   const tooLong = new TextEncoder().encode(draft.trim()).length > 2200
   const disabled = busy || loading
-  const selected = enhanced ? '智能 · 资料已开' : smart ? '智能模式' : '通用模式'
 
   const remember = useCallback(
     (value: string) => {
@@ -257,15 +271,19 @@ export function HomeDialog({
     [workspace, path, remember]
   )
 
-  // Only a thread identifier lives in the tab. The server owns the scoped messages.
+  // Store only identifiers for this course and tab. The server owns messages and access checks.
   useEffect(() => {
     let previous = ''
+    let linked: string[] = []
     try {
       previous = window.sessionStorage.getItem(key) ?? ''
+      const ids: unknown = JSON.parse(window.sessionStorage.getItem(key + '.books') ?? '[]')
+      if (Array.isArray(ids)) linked = ids.filter(id => typeof id === 'string')
     } catch {
       /* private tab */
     }
     const timer = window.setTimeout(() => {
+      setBookIds(linked)
       if (previous) void restore(previous)
       else setLoading(false)
     }, 0)
@@ -286,8 +304,6 @@ export function HomeDialog({
     setPanel(null)
     setTurns([])
     setRevision(0)
-    setMaterials(false)
-    setSmart(true)
     setRemove('')
     fail('')
     field.current?.focus()
@@ -323,9 +339,7 @@ export function HomeDialog({
           ident,
           revision,
           question: text,
-          materials: enhanced,
-          strategy: auto ? 'auto' : 'qwen',
-          explain: canExplain && explain,
+          textbook_ids: selected,
         },
         controller.signal,
         value => {
@@ -356,29 +370,15 @@ export function HomeDialog({
   }
 
   const tools = (
-    <>
-      <button
-        type="button"
-        className={chip}
-        disabled={disabled}
-        onClick={() => setPanel(panel === 'settings' ? null : 'settings')}
-        aria-expanded={panel === 'settings'}
-        aria-label="对话模式"
-      >
-        {selected}
-        <ChevronDown size={14} />
-      </button>
-      <button
-        type="button"
-        className={chip}
-        disabled={disabled}
-        onClick={upload}
-        aria-label="上传讲义"
-        title="上传讲义"
-      >
-        <FileUp size={16} />
-      </button>
-    </>
+    <TextbookMenu
+      books={books}
+      selected={selected}
+      change={bind}
+      upload={upload}
+      disabled={disabled}
+      open={panel === 'settings' && !disabled}
+      toggle={showBooks}
+    />
   )
   const bar = (
     <div className="flex flex-wrap items-center gap-1 pb-1 text-xs text-muted-foreground">
@@ -413,7 +413,7 @@ export function HomeDialog({
         onClick={() => read(draft)}
       >
         <BookOpenCheck size={15} />
-        仅教材 · 自测
+        教材自测
       </button>
       {pending && (
         <button type="button" className={chip} onClick={() => abort.current?.abort()}>
@@ -440,7 +440,6 @@ export function HomeDialog({
                 disabled={disabled}
                 onClick={() => {
                   setDraft('')
-                  setMaterials(false)
                   void restore(item.id)
                 }}
               >
@@ -462,114 +461,46 @@ export function HomeDialog({
           ))}
         </section>
       )}
-      {panel === 'settings' && (
-        <section className="space-y-2 rounded-2xl border border-border p-3 text-sm">
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              disabled={disabled}
-              className={chip}
-              aria-pressed={smart}
-              onClick={() => setSmart(true)}
-            >
-              智能模式
-            </button>
-            <button
-              type="button"
-              disabled={disabled}
-              className={chip}
-              aria-pressed={!smart}
-              onClick={() => {
-                setSmart(false)
-                setMaterials(false)
-              }}
-            >
-              通用模式
-            </button>
-            <button type="button" disabled={disabled} className={chip} onClick={() => read(draft)}>
-              仅教材模式
-            </button>
-          </div>
-          {multi && (
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                className={chip}
-                aria-pressed={auto}
-                disabled={disabled || enhanced || restricted}
-                onClick={() => setQwenOnly(false)}
-              >
-                自动调度
-              </button>
-              <button
-                type="button"
-                className={chip}
-                aria-pressed={!auto}
-                disabled={disabled}
-                onClick={() => setQwenOnly(true)}
-              >
-                仅用通义千问
-              </button>
-              {canExplain && (
-                <button
-                  type="button"
-                  className={chip}
-                  aria-pressed={explain}
-                  disabled={disabled}
-                  onClick={() => setExplain(!explain)}
-                >
-                  通俗讲解 · {explain ? '开' : '关'}
-                </button>
-              )}
-              <p className="text-xs text-muted-foreground">
-                {enhanced
-                  ? '课程资料只交给通义千问。'
-                  : restricted
-                    ? '此对话保留通义模式，新对话可开启自动调度。'
-                    : auto
-                      ? canExplain && explain
-                        ? '解题或讲概念时，豆包会根据完整解答补充思路和自查问题。'
-                        : '按任务分配模型，直接展示解答。'
-                      : '本次仅使用北京百炼。'}
-              </p>
-            </div>
-          )}
-          {smart && (
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={enhanced}
-                disabled={disabled || !available.length}
-                onChange={e => setMaterials(e.target.checked)}
-              />
-              结合当前课程资料（已关联 {available.length} 处）
-            </label>
-          )}
-          <p className="text-xs leading-5 text-muted-foreground">
-            {smart
-              ? '开启后，匹配时发送最多两段课程原文。未匹配时仍可用通用知识回答。'
-              : '不检索课程资料，不带入资料增强产生的回答。'}
-            仅教材模式保留原文依据、练习与批改。
-          </p>
-        </section>
-      )}
-      {notice && (
+      {notice && !added && (
         <p role="status" className="text-xs">
           {notice}
-          {available.length > 0 && !enhanced && notice.includes('关联') && (
-            <button
-              type="button"
-              className={chip}
-              disabled={disabled}
-              onClick={() => {
-                setSmart(true)
-                setMaterials(true)
-              }}
-            >
-              用课程资料增强
-            </button>
-          )}
         </p>
+      )}
+      {added && !bound.length && (
+        <button
+          type="button"
+          className="px-2 text-xs text-primary"
+          disabled={disabled}
+          onClick={() => showBooks(true)}
+        >
+          资料已添加，点击绑定教材
+        </button>
+      )}
+      {bound.length > 0 && (
+        <div className="flex items-center gap-1 px-1 text-xs">
+          <button
+            type="button"
+            disabled={disabled}
+            className="inline-flex min-w-0 max-w-[80%] items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1.5 text-primary"
+            onClick={() => showBooks(true)}
+            aria-label="管理已绑定教材"
+          >
+            <BookOpen size={14} className="shrink-0" />
+            <span className="truncate">
+              {bound.length === 1 ? bound[0].name : '已绑定 ' + bound.length + ' 本教材'}
+            </span>
+          </button>
+          <button
+            type="button"
+            className="rounded-full p-1 text-muted-foreground hover:bg-muted"
+            disabled={disabled}
+            aria-label="解除全部教材绑定"
+            title="解除全部教材绑定"
+            onClick={() => bind([])}
+          >
+            <X size={14} />
+          </button>
+        </div>
       )}
       {(error || tooLong) && (
         <p role="alert" className="text-sm text-destructive">
@@ -600,11 +531,9 @@ export function HomeDialog({
           tools={tools}
           extra={extra}
           caption={
-            auto
-              ? '多模型自动调度 · 方舟与百炼按需接收问题和最近 4 轮节选 · 最多 3 次调用'
-              : '仅通义千问 · 北京百炼接收问题及最近 4 轮节选' +
-                (enhanced ? '和匹配片段' : '，不发送教材') +
-                ' · 每题 1–2 次调用'
+            bound.length
+              ? '教材优先 · 按需发送相关片段和对话节选'
+              : '按需发送问题和最近 4 轮对话节选'
           }
         />
       }
@@ -612,7 +541,11 @@ export function HomeDialog({
       {!turns.length && !pending && (
         <Welcome
           title="今天想聊点什么？"
-          subtitle="可以直接聊天、解题或写代码，也可以结合课程资料深入学习。"
+          subtitle={
+            bound.length
+              ? '我会先查找已绑定的教材，再用通用知识补充。'
+              : '直接提问，或在「智能模式」中绑定教材。'
+          }
         >
           <div className="flex flex-wrap justify-center gap-2">
             {['讲解一个知识点，再出一道练习题', '帮我安排 30 分钟的复习计划'].map((v, i) => (
@@ -638,19 +571,6 @@ export function HomeDialog({
               独立复测
             </button>
           </div>
-          {available.length > 0 && (
-            <button
-              type="button"
-              className="max-w-full truncate text-xs text-muted-foreground hover:text-primary"
-              disabled={disabled}
-              onClick={() => {
-                setSmart(true)
-                setPanel('settings')
-              }}
-            >
-              {displayName(available[0].filename)} · {enhanced ? '已开启资料增强' : '可选资料增强'}
-            </button>
-          )}
           <StudyNext
             workspace={workspace}
             progress={progress}
@@ -682,13 +602,7 @@ export function HomeDialog({
           <Student>{pending}</Student>
           <Tutor />
           <p role="status" className="text-xs text-primary">
-            {stage
-              ? stage.roles.join(' → ') +
-                ' · ' +
-                stage.current +
-                '处理中' +
-                (stage.model ? ' · ' + modelName(stage.model) : '')
-              : '正在分析问题…'}
+            {stage ? stage.roles.join(' → ') + ' · ' + stage.current + '处理中' : '正在分析问题…'}
           </p>
           <div className="whitespace-pre-wrap leading-7" data-live-text="true">
             {partial}
