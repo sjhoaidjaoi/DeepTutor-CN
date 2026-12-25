@@ -27,6 +27,7 @@ export function useSidebarDrawer() {
   return useContext(SidebarDrawerContext);
 }
 
+import { StudyWorkspace } from "@/components/learning/practice/StudyWorkspace";
 import { CourseDesk } from "@/components/learning/practice/CourseDesk";
 
 interface AppShellProps {
@@ -92,6 +93,17 @@ export default function AppShell({ sidebar, pageBar, children, homeHref = "/" }:
     )
   }
 
+  const surface = (
+    <>
+      {pageBar}
+      <div className="min-h-0 flex-1 overflow-hidden">
+        <Suspense fallback={<div aria-busy="true" className="h-full bg-[var(--background)]" />}>
+          {children}
+        </Suspense>
+      </div>
+    </>
+  );
+
   return (
     <CourseDesk><SidebarDrawerContext.Provider value={{ close }}>
       {/* dvh, not vh: iOS Safari's 100vh includes the retracted address bar, so
@@ -135,17 +147,17 @@ export default function AppShell({ sidebar, pageBar, children, homeHref = "/" }:
             </button>
             <Link href={homeHref} className="flex items-center gap-1.5">
               <Image
-                src="/brand/color-logo.png"
-                alt="DeepTutor"
+                src="/brand/zhiling-logo.svg"
+                alt="知翎"
                 width={20}
                 height={20}
                 className="h-5 w-5"
               />
               <Image
-                src="/brand/color-word.png"
-                alt="DeepTutor"
+                src="/brand/zhiling-word.svg"
+                alt="知翎"
                 width={1200}
-                height={310}
+                height={600}
                 className="h-[18px] w-auto"
               />
             </Link>
@@ -154,12 +166,9 @@ export default function AppShell({ sidebar, pageBar, children, homeHref = "/" }:
           {/* The bar and the page share slots: a page header hands its
               actions up into the bar (see PageChrome). */}
           <PageChromeProvider>
-            {pageBar}
-            <div className="min-h-0 flex-1 overflow-hidden">
-              <Suspense fallback={<div aria-busy="true" className="h-full bg-[var(--background)]" />}>
-                {children}
-              </Suspense>
-            </div>
+            {process.env.NEXT_PUBLIC_CN_CHAT_HOME === "1" && pathname === "/learning/practice"
+              ? <StudyWorkspace>{surface}</StudyWorkspace>
+              : surface}
           </PageChromeProvider>
         </main>
       </div>

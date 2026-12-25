@@ -1,5 +1,6 @@
 'use client'
 
+import { Tooltip } from '@/shared/ui/Tooltip'
 import {
   createContext,
   useContext,
@@ -15,6 +16,7 @@ import { BookOpen, GraduationCap, X } from 'lucide-react'
 import { activeWorkspaceId, scopedUrl } from '@/lib/workspace-scope'
 import { apiFetch } from '@/lib/api'
 
+import { useHomeTool } from './toolNavigation'
 import { Launcher, DraftContext, TeamContext, type Draft, type Handoff } from './courseBridge'
 
 const Panel = dynamic(() => import('./CourseQuestions').then(m => m.CourseQuestions), {
@@ -76,16 +78,22 @@ export function StudentButton({ compact, onOpen }: { compact?: boolean; onOpen?:
   const open = useContext(Launcher)
   if (!open) return null
   return (
-    <a
-      href={scopedUrl('/learning/student')}
-      aria-label="学生中心"
-      title="学生中心"
-      onClick={onOpen}
-      className={compact ? 'dt-nav-icon shrink-0' : 'mx-2 mb-1 inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground'}
-    >
-      <GraduationCap size={16} />
-      {!compact && <span>学生中心</span>}
-    </a>
+    <Tooltip inlineAnchor label="学生中心">
+      <a
+        href={scopedUrl('/learning/student')}
+        aria-label="学生中心"
+
+        onClick={onOpen}
+        className={
+          compact
+            ? 'dt-nav-icon shrink-0'
+            : 'mx-2 mb-1 inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground'
+        }
+      >
+        <GraduationCap size={16} />
+        {!compact && <span>学生中心</span>}
+      </a>
+    </Tooltip>
   )
 }
 
@@ -104,23 +112,25 @@ export function CourseButton({
   if (!open) return null
   const label = readDraft ? labels.chat : library ? labels.library : labels.title
   return (
-    <button
-      type="button"
-      title={label}
-      aria-label={label}
-      className={
-        compact
-          ? 'dt-nav-icon shrink-0'
-          : 'mx-2 mb-1 inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground'
-      }
-      onClick={() => {
-        onOpen?.()
-        open({ question: readDraft?.().trim(), library })
-      }}
-    >
-      <BookOpen size={16} />
-      {!compact && <span>{label}</span>}
-    </button>
+    <Tooltip inlineAnchor label={label}>
+      <button
+        type="button"
+
+        aria-label={label}
+        className={
+          compact
+            ? 'dt-nav-icon shrink-0'
+            : 'mx-2 mb-1 inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground'
+        }
+        onClick={() => {
+          onOpen?.()
+          open({ question: readDraft?.().trim(), library })
+        }}
+      >
+        <BookOpen size={16} />
+        {!compact && <span>{label}</span>}
+      </button>
+    </Tooltip>
   )
 }
 
@@ -165,6 +175,7 @@ function DeskDialog({ draft, close }: { draft: Draft; close: () => void }) {
 
 export function CourseDesk({ children }: { children: ReactNode }) {
   const pathname = usePathname()
+  const tool = useHomeTool(pathname)
   const router = useRouter()
   const [pending, setPending] = useState<Handoff | null>(null)
   useEffect(() => {
@@ -194,7 +205,7 @@ export function CourseDesk({ children }: { children: ReactNode }) {
     }
   }, [])
   const open =
-    enabled && pathname !== '/learning/practice'
+    enabled && (pathname !== '/learning/practice' || tool === 'knowledge')
       ? (data: Omit<Draft, 'workspace'>) => setDraft({ ...data, workspace: activeWorkspaceId() })
       : null
   return (

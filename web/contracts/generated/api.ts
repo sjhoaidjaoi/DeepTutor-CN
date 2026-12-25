@@ -365,11 +365,8 @@ export interface paths {
     readonly put?: never;
     /**
      * Register
-     * @description Bootstrap-only registration.
-     *
-     *     Public endpoint that creates the *first* admin account when the user store
-     *     is empty. Once an admin exists, this endpoint is closed; further accounts
-     *     must be created by an admin via ``POST /api/auth/users``.
+     * @description Bootstrap the first account. Further accounts require an administrator
+     *     except in the opt-in, origin-checked local learning community.
      *
      *     Only available when AUTH_ENABLED=true.
      */
@@ -7131,6 +7128,40 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/api/question-notebook/practice/cn/v1/courses/{course_id}/dialog/history": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /** Dialog History */
+    readonly post: operations["dialog_history_api_question_notebook_practice_cn_v1_courses__course_id__dialog_history_post"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/api/question-notebook/practice/cn/v1/courses/{course_id}/dialog/stream": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /** Dialog Stream */
+    readonly post: operations["dialog_stream_api_question_notebook_practice_cn_v1_courses__course_id__dialog_stream_post"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/api/question-notebook/practice/cn/v1/courses/{course_id}/lesson": {
     readonly parameters: {
       readonly query?: never;
@@ -7408,6 +7439,24 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/api/question-notebook/practice/cn/v1/student/community": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    /** Community Read */
+    readonly get: operations["community_read_api_question_notebook_practice_cn_v1_student_community_get"];
+    readonly put?: never;
+    /** Community Action */
+    readonly post: operations["community_action_api_question_notebook_practice_cn_v1_student_community_post"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/api/question-notebook/practice/cn/v1/student/convert": {
     readonly parameters: {
       readonly query?: never;
@@ -7459,6 +7508,23 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/api/question-notebook/practice/cn/v1/student/next": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    /** Next Steps */
+    readonly get: operations["next_steps_api_question_notebook_practice_cn_v1_student_next_get"];
+    readonly put?: never;
+    readonly post?: never;
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/api/question-notebook/practice/cn/v1/student/save": {
     readonly parameters: {
       readonly query?: never;
@@ -7488,6 +7554,23 @@ export interface paths {
     readonly put?: never;
     /** Change Team */
     readonly post: operations["change_team_api_question_notebook_practice_cn_v1_student_teams_post"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/api/question-notebook/practice/cn/v1/study-trends": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /** Study Trends */
+    readonly post: operations["study_trends_api_question_notebook_practice_cn_v1_study_trends_post"];
     readonly delete?: never;
     readonly options?: never;
     readonly head?: never;
@@ -12961,6 +13044,103 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /** Action */
+    readonly Action: {
+      /**
+       * Bio
+       * @default
+       */
+      readonly bio: string;
+      /**
+       * Body
+       * @default
+       */
+      readonly body: string;
+      /**
+       * Confirm
+       * @default false
+       */
+      readonly confirm: boolean;
+      /**
+       * Course
+       * @default
+       */
+      readonly course: string;
+      /**
+       * Enabled
+       * @default false
+       */
+      readonly enabled: boolean;
+      /**
+       * Interests
+       * @default
+       */
+      readonly interests: string;
+      /**
+       * Kind
+       * @default question
+       * @enum {string}
+       */
+      readonly kind: "question" | "note" | "experience";
+      /**
+       * Major
+       * @default
+       */
+      readonly major: string;
+      /**
+       * Nickname
+       * @default
+       */
+      readonly nickname: string;
+      /**
+       * Nonce
+       * @default
+       */
+      readonly nonce: string;
+      /**
+       * Op
+       * @enum {string}
+       */
+      readonly op:
+        | "profile"
+        | "publish"
+        | "edit"
+        | "remove"
+        | "reply"
+        | "accept"
+        | "helpful"
+        | "save"
+        | "follow"
+        | "block"
+        | "seen"
+        | "report"
+        | "moderate";
+      /**
+       * Parent
+       * @default
+       */
+      readonly parent: string;
+      /**
+       * Revision
+       * @default 0
+       */
+      readonly revision: number;
+      /**
+       * Tags
+       * @default
+       */
+      readonly tags: string;
+      /**
+       * Target
+       * @default
+       */
+      readonly target: string;
+      /**
+       * Title
+       * @default
+       */
+      readonly title: string;
+    };
     /** ActionPayload */
     readonly ActionPayload: {
       /**
@@ -16019,6 +16199,46 @@ export interface components {
       readonly allowed_surfaces: readonly string[];
       /** Extensions */
       readonly extensions: readonly string[];
+    };
+    /** HomeHistory */
+    readonly HomeHistory: {
+      /**
+       * Delete
+       * @default false
+       */
+      readonly delete: boolean;
+      /** Ident */
+      readonly ident?: string | null;
+    };
+    /** HomeQuestion */
+    readonly HomeQuestion: {
+      /**
+       * Explain
+       * @default false
+       */
+      readonly explain: boolean;
+      /**
+       * Ident
+       * Format: uuid
+       */
+      readonly ident: string;
+      /**
+       * Materials
+       * @default false
+       */
+      readonly materials: boolean;
+      /** Question */
+      readonly question: string;
+      /** Revision */
+      readonly revision: number;
+      /**
+       * Strategy
+       * @default qwen
+       * @enum {string}
+       */
+      readonly strategy: "auto" | "qwen";
+      /** Textbook Ids */
+      readonly textbook_ids?: readonly string[] | null;
     };
     /** HTTPValidationError */
     readonly HTTPValidationError: {
@@ -20267,6 +20487,13 @@ export interface components {
         readonly [key: string]: string;
       } | null;
     };
+    /** TrendSelection */
+    readonly TrendSelection: {
+      /** Ids */
+      readonly ids: readonly string[];
+      /** Minutes */
+      readonly minutes: number;
+    };
     /** TriggeredCostAlert */
     readonly TriggeredCostAlert: {
       /** Alert Limit */
@@ -22402,6 +22629,7 @@ export interface components {
   headers: never;
   pathItems: never;
 }
+export type SchemaAction = components["schemas"]["Action"];
 export type SchemaActionPayload = components["schemas"]["ActionPayload"];
 export type SchemaActiveModelUpdate =
   components["schemas"]["ActiveModelUpdate"];
@@ -22695,6 +22923,8 @@ export type SchemaGuardianMaterialsPayload =
   components["schemas"]["GuardianMaterialsPayload"];
 export type SchemaGuardianRestrictionsPayload =
   components["schemas"]["GuardianRestrictionsPayload"];
+export type SchemaHomeHistory = components["schemas"]["HomeHistory"];
+export type SchemaHomeQuestion = components["schemas"]["HomeQuestion"];
 export type SchemaHttpValidationError =
   components["schemas"]["HTTPValidationError"];
 export type SchemaImaConfigUpdate = components["schemas"]["ImaConfigUpdate"];
@@ -23046,6 +23276,7 @@ export type SchemaTopicSourceRequest =
   components["schemas"]["TopicSourceRequest"];
 export type SchemaTourCompletePayload =
   components["schemas"]["TourCompletePayload"];
+export type SchemaTrendSelection = components["schemas"]["TrendSelection"];
 export type SchemaTriggeredCostAlert =
   components["schemas"]["TriggeredCostAlert"];
 export type SchemaTtsRequest = components["schemas"]["TTSRequest"];
@@ -39123,6 +39354,84 @@ export interface operations {
       };
     };
   };
+  readonly dialog_history_api_question_notebook_practice_cn_v1_courses__course_id__dialog_history_post: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path: {
+        readonly course_id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["HomeHistory"];
+      };
+    };
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly dialog_stream_api_question_notebook_practice_cn_v1_courses__course_id__dialog_stream_post: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path: {
+        readonly course_id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["HomeQuestion"];
+      };
+    };
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   readonly latest_lesson_api_question_notebook_practice_cn_v1_courses__course_id__lesson_get: {
     readonly parameters: {
       readonly query?: never;
@@ -39789,6 +40098,82 @@ export interface operations {
       };
     };
   };
+  readonly community_read_api_question_notebook_practice_cn_v1_student_community_get: {
+    readonly parameters: {
+      readonly query?: {
+        readonly kind?: string;
+        readonly page?: number;
+        readonly q?: string;
+        readonly target?: string;
+        readonly view?: string;
+      };
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path?: never;
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody?: never;
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly community_action_api_question_notebook_practice_cn_v1_student_community_post: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path?: never;
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["Action"];
+      };
+    };
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   readonly convert_api_question_notebook_practice_cn_v1_student_convert_post: {
     readonly parameters: {
       readonly query?: never;
@@ -39868,6 +40253,39 @@ export interface operations {
       readonly path: {
         readonly area: "exams" | "contests";
       };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody?: never;
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly next_steps_api_question_notebook_practice_cn_v1_student_next_get: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path?: never;
       readonly cookie?: {
         readonly dt_token?: string | null;
       };
@@ -39974,6 +40392,43 @@ export interface operations {
     readonly requestBody: {
       readonly content: {
         readonly "application/json": components["schemas"]["Team"];
+      };
+    };
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly study_trends_api_question_notebook_practice_cn_v1_study_trends_post: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path?: never;
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["TrendSelection"];
       };
     };
     readonly responses: {

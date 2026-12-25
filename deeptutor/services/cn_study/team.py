@@ -12,6 +12,7 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 from . import course_files, disciplines, evidence, personal, formula_check, lesson_agents, live_study, planner, training
+from . import plan_evidence, seminar
 from .agent_runtime import collaborate
 from .execution import has_active_attempt
 from .store import RevisionConflict
@@ -42,6 +43,9 @@ def roles(question, code):
         chosen.append("teacher")
     if re.search(r"练习|出题|自测|出一道题", question):
         chosen.append("practice")
+    if ("teacher" not in chosen and
+            re.search(r"Dijkstra|迪杰斯特拉|原子更新|超额选课", question, re.I)):
+        chosen.append("teacher")
     return chosen or ["teacher"]
 
 
@@ -68,7 +72,7 @@ def _memory(db, scope, now):
     status, goals = evidence.summarize(records, training.ALL_TASKS)
     independent = training.independent_passes(records)
     gaps = training._corrections(training.Execution(db, scope, now), records, valid)
-    attempts = recent = 0
+    attempts = recent = prior = helped = 0
     episodes = {}
     seen = set()
     for at, raw in db.execute(
@@ -81,7 +85,12 @@ def _memory(db, scope, now):
                 row.get("sources", [row["source"]]) + row.get("parent_refs", [])):
             continue
         attempts += 1
-        recent += int(now-at <= 7*training.DAY)
+        age = now - at
+        recent += int(age <= 7*training.DAY)
+        prior += int(7*training.DAY < age <= 14*training.DAY)
+        helped += int(age <= 7*training.DAY and (
+            not row["correct"] or row.get("helped") or row.get("round", 1) > 1
+        ))
         key = row.get("focus")
         if key not in LABELS or at <= independent.get(key,-1) <= now:
             continue
@@ -127,10 +136,61 @@ def _memory(db, scope, now):
                     and independent.get(r["focus"], -1) < r["at"]
                     and any("待核对" in text for text in r["native"].values())), None)
     next_review={goal:state["next_ms"] for goal,state in goals.items() if state.get("next_ms")}
-    return dict(next_review=next_review,recalls=recalls,attempts=attempts, recent=recent, weak=weak, due=due, recurring=recurring, independent=independent,
+    return dict(prior=prior, helped=helped, next_review=next_review,recalls=recalls,attempts=attempts, recent=recent, weak=weak, due=due, recurring=recurring, independent=independent,
                 sessions=len(runs), revisit=revisit,
                 pending=sum(v=="pending_review" for v in status.values()),
                 ready=training._ready(records))
+
+
+def trends(store, ids, minutes):
+    """Read a bounded learning window. No lesson text, new exposures or attempt writes."""
+    if not 1 <= len(ids) <= 12 or len(set(ids)) != len(ids) or not 3 <= minutes <= 180:
+        raise ValueError
+    now = time_ns() // 1_000_000
+    rows = []
+    pool = {}
+    with store.read() as db:
+        _guard_independent(db, store.owner)
+        for order, cid in enumerate(ids):
+            if not db.execute("SELECT 1 FROM courses WHERE owner=? AND id=? AND archived=0",
+                              (store.owner, cid)).fetchone():
+                raise LookupError
+            _guard(db, store.owner, cid)
+            mem = _memory(db, (store.owner, cid), now)
+            weak = sorted(mem["weak"], key=lambda k: (-mem["weak"][k], k))
+            if not any((weak, mem["attempts"], mem["due"], mem["sessions"], mem["pending"])):
+                continue
+            due = mem["due"]
+            repeat = mem["recurring"]
+            recall = len(mem["recalls"])
+            weight = 1 + min(3, mem["helped"]) + min(3, len(repeat)) + max(mem["weak"].values(), default=0)
+            if due:
+                reason = "复测已到期，开始前再检查资格"
+            elif recall:
+                reason = "先订正最近的原文自测"
+            elif repeat:
+                reason = "反复需要帮助，换一道题尝试"
+            elif weak or mem["helped"]:
+                reason = "先回忆再核对上次卡住的步骤"
+            elif mem["revisit"]:
+                reason = "核对协作结果与教材"
+            else:
+                reason = "合上教材复述本课要点"
+            pool[cid] = planner.Candidate(cid, "recall", 3, weight + 2*bool(recall),
+                                          due=bool(due), focus=bool(due), order=order)
+            rows.append(dict(id=cid, recent=mem["recent"], prior=mem["prior"], helped=mem["helped"],
+                             sessions=mem["sessions"], due=len(due), corrections=recall,
+                             weak=[LABELS[k] for k in weak[:3]], recurring=len(repeat), reason=reason))
+    selected = planner.solve(pool, minutes)["plan"] if pool else []
+    allocation = {cid: 3 for cid in selected}
+    if selected:
+        for _ in range(minutes - 3 * len(selected)):
+            cid = max(selected, key=lambda k: pool[k].gain / allocation[k])
+            allocation[cid] += 1
+    for row in rows:
+        row["minutes"] = allocation.get(row["id"], 0)
+    rows.sort(key=lambda r: (not r["minutes"], -pool[r["id"]].gain))
+    return dict(courses=rows, budget=minutes)
 
 
 def _snapshot(store, ids):
@@ -149,7 +209,7 @@ def _snapshot(store, ids):
 def textbook_hits(question,rows,*,distinct=True):
     """Restore nearby explanatory sentences without crossing a citation boundary."""
     from .precision import candidates
-    found=candidates(question,rows)
+    found=plan_evidence.prioritize(question, candidates(question,rows))
     positions={}
     def identity(row):
         return row["ref"],row.get("section"),row["quote"]
@@ -185,6 +245,12 @@ def textbook_hits(question,rows,*,distinct=True):
 
 
 def _rank(courses, question):
+    if questions := seminar.parts(question):
+        return seminar.gather(questions, courses, _rank_single)
+    return _rank_single(courses, question)
+
+
+def _rank_single(courses, question):
     from .precision import inference
     if inference(question,[],condition_pair) is not None:
         # A bridge may share no words with either endpoint. Collect only rules
@@ -197,7 +263,10 @@ def _rank(courses, question):
     hits = []
     for course in courses:
         rows=course["rows"]
-        found = textbook_hits(question,rows) if len(rows)>=100 else lesson_agents.search(question,rows)[:2]
+        if len(rows) >= 100:
+            found = textbook_hits(question, rows)
+        else:
+            found = plan_evidence.prioritize(question, lesson_agents.search(question, rows))[:2]
         for row in found:
             hits.append(dict(row, course_id=course["id"], course=course["course"]))
     return hits
@@ -315,6 +384,8 @@ def condition_pair(quote):
 
 
 def specialize(role, question, code, sources):
+    if role in ("teacher", "practice") and seminar.parts(question):
+        return seminar.branch(role, question, sources)
     if role == "code":
         text,status = _code_review(code)
         return dict(text=text,status=status,steps=[])
@@ -352,6 +423,10 @@ def specialize(role, question, code, sources):
                         steps=[f"作答后展开教材依据 {i} 核对。仅供自测，不计入独立复测。"])
         return dict(text="材料不足以生成填空题，请补充定义或例子。", status="missing", steps=[])
     from .precision import inference
+    from .worked_cases import explain
+    worked = explain(question, sources)
+    if worked is not None:
+        return worked
     proof=inference(question,sources,condition_pair)
     if proof is not None:
         return proof
@@ -382,12 +457,38 @@ def specialize(role, question, code, sources):
                 steps=[],status="done")
 
 
+def _conflicts(sources):
+    return personal.conflicts(sources) or plan_evidence.conflict_pair(sources)
+
+
 def _verify(branches, question, sources):
-    conflict = personal.conflicts(sources)
+    from .worked_cases import explain
+    conflict = _conflicts(sources)
+    worked = explain(question, sources) if sources and not conflict and any(
+        branch["role"] == "teacher" for branch in branches
+    ) else None
     for branch in branches:
-        if conflict and branch["role"] != "code":
+        separate = branch["role"] in ("teacher", "practice") and seminar.parts(question)
+        if conflict and branch["role"] != "code" and not separate:
+            for key in ("units", "drills", "answer", "evidence"):
+                branch.pop(key, None)
             refs = [str(sources.index(s)+1) for s in conflict]
-            branch.update(status="missing", text=f"材料 {refs[0]} 和 {refs[1]} 的说法冲突，已暂停结论。请核对前提并选择合适的教材。",steps=[])
+            branch.update(status="missing", verified=False, text=f"材料 {refs[0]} 和 {refs[1]} 的说法冲突，已暂停结论。请核对前提并选择合适的教材。",steps=[])
+        elif separate:
+            role = branch["role"]
+            checked = seminar.branch(role, question, sources)
+            changed = any(branch.get(k) != v for k, v in checked.items())
+            branch.clear()
+            branch.update(checked, role=role, capability=ROUTES[role])
+            if changed and checked["status"] == "done":
+                branch["status"] = "recovered"
+        elif branch["role"] == "teacher" and worked is not None:
+            repaired = any(branch.get(field) != worked[field] for field in ("text", "steps"))
+            for field in ("answer", "evidence", "verified"):
+                branch.pop(field, None)
+            branch.update(worked)
+            if repaired and worked["status"] == "done":
+                branch["status"] = "recovered"
         elif branch["role"] == "teacher" and "evidence" in branch:
             from .precision import inference
             verified=inference(question,sources,condition_pair)
@@ -411,24 +512,29 @@ def _verify(branches, question, sources):
     return branches
 
 
-def _schedule(courses, minutes, sources, repair_courses=()):
-    pool, summaries = {}, []
+def _schedule(courses, minutes, sources, repair_courses=(), question=""):
+    pool, summaries, bindings = {}, [], {}
+    conflicts = {s["course_id"] for s in _conflicts(sources)}
     shown = set(lesson_agents.exposures(dict(source=sources[0],sources=sources))) if sources else set()
     focused = {s["course_id"] for s in sources}
     for i, c in enumerate(courses):
         cid, mem = c["id"],c["memory"]
         weight = max(mem["weak"].values(),default=0)
         priority = sorted(mem["weak"],key=lambda k:-mem["weak"][k])
-        topics = [s for s in sources if s["course_id"] == cid]
+        indexed = [(n,s) for n,s in enumerate(sources,1) if s["course_id"] == cid]
+        topics = [s for _,s in indexed]
         due = [k for k in mem["due"] if training.ALL_TASKS[k][0] not in shown]
-        related = {disciplines.match(t["quote"]) for t in topics}
+        related = {disciplines.match(t["quote"]) for t in topics} - {None}
         priority.sort(key=lambda k:k not in related)
         matched=next((k for k in priority if k in related),None)
         key = matched or next((disciplines.match(t["quote"]) for t in topics if disciplines.match(t["quote"])),None)
+        advice = plan_evidence.advise(question, indexed, key, cid in conflicts)
         # Material linked to a new subject takes precedence over an unrelated
         # past gap in the same course. Never pair a new source with that old goal.
         if topics:
-            weight=max((mem["weak"][k] for k in priority if k in related),default=0)
+            key = advice.focus
+            related = {key} if key else set()
+            weight = mem["weak"].get(key, 0)
             if len(focused)==1 and len(courses)>1:
                 weight+=3
             due=[k for k in due if k in related]
@@ -441,22 +547,30 @@ def _schedule(courses, minutes, sources, repair_courses=()):
         if donors:
             weight+=1
         recurring=[LABELS[k] for k in priority if k in mem.get("recurring",{})]
-        local_goals = lesson_agents.exposures(dict(source=topics[0],sources=topics)) if topics else []
-        goal = training.ALL_TASKS[key][0] if key else next(iter(local_goals), "")
-        action = "回忆教材要点并自测" if topics else "整理问题并补充材料"
-        if key:
+        goal = training.ALL_TASKS[key][0] if key else advice.goal
+        action = advice.title
+        if key and not action:
             prerequisites = [p for p in training.ALL_TASKS[key][2] if p not in mem["ready"]]
             action = ("先复习"+LABELS[prerequisites[0]]+"，再练习" if prerequisites else "独立回忆") + LABELS[key]
-        reason="本次目标有教材依据" if topics else "参考历史学习情况"
+        reason=advice.gap or "本次目标有教材依据"
+        if not topics and key:
+            action="按历史记录复习"+LABELS[key]+"，补充本课材料后核对"
+            reason="参考历史学习情况，未找到本次教材依据"
+        primary = sources[advice.evidence[0] - 1] if advice.evidence else {}
+        bindings[cid] = dict(
+            topic=advice.topic or LABELS[key], evidence=list(advice.evidence),
+            ref=primary.get("ref", ""), goal=goal, focus=key, gap=advice.gap,
+        )
         if key in mem.get("recurring",{}):
             reason=f"近 90 天内有 {mem['recurring'][key]} 次作答需要帮助或订正"
-        if donors:
+        if donors and not advice.title:
             action="换用本课例题，迁移练习"+LABELS[key]
             reason="关联已选课程的薄弱点，未转移掌握成绩"
         elif key in due:
             reason="已到复测时间，开始前仍须重新核验资格"
-        pending=any(focus in related if focus else any(row["ref"]==ref for row in topics)
-                    for focus,ref in mem.get("recalls",()))
+        relevant_refs = {sources[n-1].get("ref") for n in advice.evidence}
+        pending = any(focus in related if focus else ref in relevant_refs
+                      for focus, ref in mem.get("recalls", ()))
         if pending:
             weight+=2
             reason="最近的原文自测仍需订正，未改变独立成绩"
@@ -475,7 +589,7 @@ def _schedule(courses, minutes, sources, repair_courses=()):
     assigned=set()
     for item in summaries:
         focus=item["focus"]
-        if focus and (focus,item["action"]) in assigned:
+        if focus and focus in disciplines.TASKS and (focus,item["action"]) in assigned:
             for variant in ("用不同题设检查{}的适用条件","对比两门课中{}的用法","用反例解释{}的适用边界"):
                 proposed=variant.format(LABELS[focus])
                 if (focus,proposed) not in assigned:
@@ -489,7 +603,8 @@ def _schedule(courses, minutes, sources, repair_courses=()):
         allocated[winner]+=1
     index = {r["course_id"]:r for r in summaries}
     return dict(memory=summaries,
-                plan=[dict(course_id=k,course=index[k]["course"],minutes=allocated[k],title=index[k]["action"])
+                plan=[dict(course_id=k,course=index[k]["course"],minutes=allocated[k],
+                           title=index[k]["action"],**bindings[k])
                       for k in selected],
                 deferred=[r["course"] for r in summaries if r["course_id"] not in selected])
 
@@ -508,6 +623,9 @@ async def _dispatch(courses, question, code, minutes, use_model=False, *, native
 
     sources = ranked if ranked is not None else await step("knowledge",_rank,courses,question)
     selected = roles(question,code)
+    local_lesson = bool(seminar.parts(question)) and not native and not use_model
+    if local_lesson:
+        selected = ["teacher", "practice"] + [s for s in selected if s in ("code", "research")]
 
     async def branch(role):
         try:
@@ -519,7 +637,7 @@ async def _dispatch(courses, question, code, minutes, use_model=False, *, native
 
     from . import team_ai
     client = team_ai.provider
-    if getattr(client, "personal", False) and not use_model:
+    if local_lesson or (getattr(client, "personal", False) and not use_model):
         client = None
     from .precision import inference
     proof = "teacher" in selected and inference(question,[],condition_pair) is not None
@@ -538,7 +656,7 @@ async def _dispatch(courses, question, code, minutes, use_model=False, *, native
         coordination = await native_team.dispatch(client,task,trace,checked,question,code,sources,emit)
     # Only one additional wave. Never retry on conflicting evidence, and
     # do not count a sequential replan as parallel execution.
-    if (sources and "teacher" not in selected and not personal.conflicts(sources)
+    if (sources and "teacher" not in selected and not _conflicts(sources)
             and any(b["role"] == "solve" and b["status"] == "missing" for b in checked)):
         follow_up = await branch("teacher")
         follow_up["steps"].insert(0, "题设不足，先回到教材理解原理，再补充条件。")
@@ -554,7 +672,25 @@ async def _dispatch(courses, question, code, minutes, use_model=False, *, native
                 repair_courses.update(sources[c["ref"]-1]["course_id"] for c in _calculations(question,sources))
             else:
                 repair_courses.update(s["course_id"] for s in sources)
-    plan = await step("planner",_schedule,courses,minutes,sources,repair_courses)
+    plan = await step("planner",_schedule,courses,minutes,sources,repair_courses,question)
+    if local_lesson:
+        units = next((b.get("units", []) for b in checked if b["role"] == "teacher"), [])
+        by_course = {row["course_id"]: row for row in plan["plan"]}
+        for summary in plan["memory"]:
+            # Bind only verified subquestions in this course, including in the saved history.
+            cid = summary["course_id"]
+            used = [(i, ref) for i, unit in enumerate(units, 1) if unit["ok"]
+                    for ref in unit["refs"] if sources[ref - 1]["course_id"] == cid]
+            refs = list(dict.fromkeys(ref for _, ref in used))
+            targets = "、".join(dict.fromkeys(str(i) for i, _ in used))
+            action = (f"不看答案重做第 {targets} 问，再按教材逐步核对" if used
+                      else "补充本课对应条件后再练习" if units else "请把提问拆为每批至多六问")
+            summary.update(action=action, goal="", focus=None, transfer_from=[], recall_pending=False,
+                           reason="仅安排有本课依据的分问" if used else "缺少可核对的结论")
+            if cid in by_course:
+                by_course[cid].update(title=action, topic="分问复练" if used else "材料待补充",
+                                      evidence=refs, ref=sources[refs[0]-1]["ref"] if used else "",
+                                      goal="", focus=None, gap="" if used else summary["reason"])
     return dict(**plan,branches=checked,trace=trace,sources=sources,coordination=coordination,
                 parallel=any(len(group)>1 for group in coordination["waves"]))
 
@@ -577,6 +713,8 @@ def exposed_goals(data):
     # Never persist its prose, nor infer mastery from it.
     rows=list(data["sources"])
     for branch in data.get("branches",[]):
+        for unit in branch.get("units", ()):
+            rows.extend(dict(quote=t) for t in [unit["answer"], *unit["steps"]])
         rows.extend(dict(quote=t) for t in [branch.get("text",""),*branch.get("steps",[]),
                                           branch.get("native",{}).get("text","")] if t)
     return lesson_agents.exposures(dict(source=rows[0],sources=rows)) if rows else []

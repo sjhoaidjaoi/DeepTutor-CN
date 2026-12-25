@@ -395,7 +395,7 @@ export const bank: Question[] = [...items, ...written].map(
     difficulty,
     transcript,
     kind: transcript ? '听力' : chapter === '翻译' ? '翻译' : chapter === '写作' ? '写作' : '单选',
-    source: 'DeepTutor-CN 原创模拟题',
+    source: '知翎 原创模拟题',
   })
 )
 export const groups: Record<string, string[]> = {

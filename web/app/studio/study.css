@@ -1,0 +1,455 @@
+/* Shared question, teaching and collaboration surfaces. */
+[data-study] > header {
+  padding: 10px clamp(12px, 2vw, 28px);
+  min-height: 60px;
+  color: var(--studio-ink);
+}
+[data-study] > header > [data-inline-hint] > button,
+.study-draft button:not(.study-send) {
+  border-radius: var(--studio-sm);
+}
+[data-study] > header select {
+  font-size: 14px;
+}
+[data-study] > header > [data-inline-hint] > button:hover,
+.study-draft button:not(.study-send):hover {
+  color: var(--primary);
+  background: var(--studio-wash);
+}
+[data-study] > dialog {
+  border-radius: var(--studio-lg);
+  box-shadow: var(--studio-raised);
+}
+[data-study] > dialog::backdrop {
+  background: rgb(0 0 0 / 30%);
+}
+[data-study] > dialog > div > div:first-child {
+  padding: 15px 20px;
+  background: var(--studio-desk);
+}
+[data-study] dialog :is(button, input:not([type='radio'], [type='checkbox']), textarea, select) {
+  border-radius: var(--studio-sm);
+}
+[data-study] dialog :is(h3, h4) {
+  letter-spacing: -0.01em;
+}
+[data-study] dialog [role='alert'],
+.study-draft [role='alert'] {
+  background: color-mix(in srgb, var(--destructive) 7%, var(--card));
+  color: var(--destructive);
+  padding: 8px 12px;
+  border-radius: var(--studio-sm);
+}
+[data-study] [data-study-tools] {
+  border-radius: var(--studio-md);
+  box-shadow: var(--studio-raised);
+}
+.study-pane > div:first-child > div,
+.study-pane > div:nth-child(2) {
+  max-width: var(--studio-reading);
+}
+.study-question {
+  background: var(--studio-wash);
+  border-radius: 15px 15px 3px 15px;
+  padding: 12px 17px;
+}
+.study-tutor {
+  font-size: 16px;
+  letter-spacing: -0.025em;
+}
+.study-response {
+  line-height: 1.9;
+}
+.study-response :is(h1, h2, h3, h4) {
+  font-size: 1.12em;
+  font-weight: 650;
+  line-height: 1.5;
+  margin-top: 1.35em;
+}
+.study-response table {
+  font-size: 14px;
+}
+.study-response th {
+  background: var(--secondary);
+}
+.study-response blockquote {
+  padding-left: 16px;
+  border-left: 3px solid var(--studio-edge);
+  color: var(--studio-ink);
+}
+.study-response a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.study-draft .dt-composer-surface {
+  padding: 12px;
+}
+.study-draft .dt-composer-surface > textarea {
+  padding: 5px 8px;
+  margin-bottom: 12px;
+}
+.study-draft .dt-composer-surface button {
+  min-height: var(--studio-control);
+}
+.study-draft .dt-composer-surface button[aria-expanded] {
+  background: var(--studio-wash);
+  color: var(--primary);
+}
+.study-draft .study-send {
+  height: 38px;
+  min-width: 38px;
+  border-radius: var(--studio-md);
+}
+.study-send:disabled {
+  opacity: 0.54;
+}
+.study-draft .study-send:not(:disabled):hover {
+  box-shadow: 0 0 0 3px var(--studio-wash);
+}
+.study-draft button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.study-thread-bar {
+  padding-bottom: 0;
+}
+.study-pane[data-landing] {
+  overflow-y: auto;
+  padding: 12px 0 clamp(32px, 9vh, 108px);
+}
+.study-pane[data-landing] > div:first-child {
+  flex: none;
+  overflow: visible;
+  margin-top: auto;
+}
+.study-pane[data-landing] > div:first-child > div {
+  padding-block: 0;
+}
+.study-pane[data-landing] > div:nth-child(2) {
+  max-height: none;
+  overflow: visible;
+  padding-block: 0;
+}
+.campus-welcome {
+  position: relative;
+  isolation: isolate;
+  min-height: clamp(154px, 20vh, 195px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 13px;
+  padding-inline: 6px 45%;
+}
+.campus-welcome::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: -1;
+  width: 53%;
+  background: url('/brand/campus.svg') right bottom / contain no-repeat;
+}
+.theme-snow .campus-welcome::before {
+  filter: grayscale(1) sepia(0.22) hue-rotate(175deg) saturate(1.9);
+  opacity: 0.83;
+}
+.theme-snow .campus-signature {
+  color: var(--foreground);
+}
+:is(.dark, .theme-glass) .campus-welcome::before {
+  opacity: 0.85;
+  filter: saturate(0.72) brightness(0.91);
+}
+.campus-signature {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--primary);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.045em;
+}
+.campus-welcome h1 {
+  font-size: clamp(28px, 3vw, 36px);
+  font-weight: 680;
+  letter-spacing: -0.045em;
+  line-height: 1.25;
+}
+.campus-welcome p {
+  line-height: 1.6;
+}
+.study-suggestions {
+  width: 100%;
+  max-width: var(--studio-reading);
+  margin: 24px auto auto;
+  padding-inline: 24px;
+}
+.study-quick {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.study-quick > button {
+  --task: var(--primary);
+  padding: 15px 14px;
+  gap: 12px;
+  border-radius: var(--studio-md);
+  justify-content: start;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.study-quick > button:nth-child(2) {
+  --task: var(--studio-copper);
+}
+.study-quick > button:last-child {
+  --task: var(--studio-blue);
+}
+.study-quick > button:hover {
+  background: var(--card);
+  border-color: color-mix(in srgb, var(--task) 44%, var(--border));
+  box-shadow: var(--studio-shadow);
+}
+.study-quick > button > svg:first-child {
+  flex: none;
+  padding: 9px;
+  width: 38px;
+  height: 38px;
+  color: var(--task);
+  background: color-mix(in srgb, var(--task) 10%, var(--card));
+  border-radius: 9px;
+}
+.study-quick > button > svg:last-child {
+  width: 16px;
+  height: 16px;
+  margin-left: auto;
+  color: var(--muted-foreground);
+  transition: translate 0.15s;
+}
+.study-quick > button:hover > svg:last-child {
+  color: var(--task);
+  translate: 1px -1px;
+}
+.study-quick small {
+  display: block;
+  color: var(--muted-foreground);
+  font-weight: 400;
+  font-size: 12px;
+  margin-top: 4px;
+}
+.study-suggestions > nav {
+  margin-top: 18px;
+  border: 0;
+  padding: 0;
+}
+.study-suggestions > nav > * {
+  color: var(--primary);
+  font-size: 13px;
+}
+@media (max-width: 990px) {
+  .study-quick > button {
+    padding: 11px;
+    gap: 8px;
+  }
+  .study-quick > button > svg:last-child {
+    display: none;
+  }
+}
+@media (max-width: 639px) {
+  .study-pane[data-landing] {
+    padding: 0 0 24px;
+  }
+  .campus-welcome {
+    min-height: 146px;
+    padding: 0 0 7px 4px;
+    gap: 10px;
+  }
+  .campus-welcome h1 {
+    font-size: clamp(23px, 6.2vw, 28px);
+  }
+  .campus-welcome::before {
+    width: 48%;
+    background-position: right 42%;
+  }
+  .campus-welcome p {
+    font-size: 13px;
+  }
+  .campus-signature {
+    font-size: 16px;
+  }
+  .campus-signature img {
+    width: 23px;
+  }
+  .study-draft .dt-composer-surface {
+    padding: 8px;
+  }
+  .study-draft .dt-composer-surface button {
+    padding-inline: 7px;
+  }
+  .study-draft .dt-composer-surface button[aria-expanded] {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .study-suggestions {
+    padding-inline: 12px;
+    margin-top: 16px;
+  }
+  .study-quick {
+    gap: 7px;
+  }
+  .study-quick > button {
+    flex-direction: column;
+    padding: 13px 0;
+    font-size: 13px;
+  }
+  .study-quick small {
+    display: none;
+  }
+  .study-quick > button > svg:first-child {
+    width: 32px;
+    height: 32px;
+    padding: 6px;
+  }
+  [data-study] > header > [data-inline-hint] > button {
+    min-width: 34px;
+    min-height: 36px;
+    padding: 7px;
+  }
+}
+@media (max-height: 720px) {
+  .study-pane[data-landing] {
+    padding-block: 0 12px;
+  }
+  .campus-welcome {
+    min-height: 133px;
+    gap: 7px;
+  }
+  .campus-welcome::before {
+    background-position: right center;
+  }
+  .study-suggestions {
+    margin-top: 12px;
+  }
+}
+
+/* A single toolbar when the breadcrumb has no extra page actions. */
+@media (min-width: 768px) {
+  main:has(> .dt-page-bar + div [data-study]) {
+    position: relative;
+  }
+  main > .dt-page-bar:has(+ div [data-study]):has(.dt-page-bar-actions:empty) {
+    position: absolute;
+    z-index: 4;
+    top: 0;
+    left: 0;
+    height: 60px;
+    padding: 0 9px 0 18px;
+    border: none;
+    background: transparent;
+  }
+  .dt-page-bar:has(.dt-page-bar-actions:empty) + div [data-study] > header {
+    padding-left: 112px;
+  }
+  [data-study] > header {
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+  }
+  [data-study] > header > div:first-child::before {
+    content: '';
+    width: 1px;
+    height: 16px;
+    background: var(--input);
+  }
+  [data-study] [data-study-tools] {
+    top: 55px;
+  }
+}
+@media (max-width: 380px) {
+  .campus-welcome::before {
+    width: 42%;
+    background-position-y: 38%;
+  }
+  .study-draft .dt-composer-surface button:not(.study-send) {
+    padding-inline: 5px;
+  }
+}
+
+/* The sidebar can be resized independently of the browser window. */
+.study-toolbar {
+  container: study-tools / inline-size;
+}
+.study-pane {
+  container: study-pane / inline-size;
+}
+@container study-tools (max-width: 585px) {
+  .study-toolbar > [data-inline-hint] > button span,
+  .study-toolbar > [data-inline-hint] > button svg + span + svg {
+    display: none;
+  }
+  [data-study] .study-toolbar > [data-inline-hint] > button {
+    min-width: 36px;
+    padding-inline: 8px;
+  }
+  .study-toolbar > div select {
+    text-overflow: ellipsis;
+  }
+}
+@container study-pane (max-width: 630px) {
+  .study-quick small,
+  .study-quick > button > svg:last-child {
+    display: none;
+  }
+  .study-quick > button {
+    flex-direction: column;
+    font-size: 13px;
+  }
+  .campus-welcome::before {
+    background-position-y: 33%;
+    width: 45%;
+  }
+  .campus-welcome {
+    padding-right: 0;
+  }
+  .study-draft .dt-composer-surface button > span.hidden {
+    display: none;
+  }
+}
+@container study-pane (min-width: 381px) and (max-width: 630px) {
+  .campus-welcome::before {
+    bottom: 30px;
+    background-position-y: 48%;
+  }
+}
+@container study-pane (max-width: 380px) {
+  .campus-welcome::before {
+    width: 42%;
+    bottom: 22px;
+  }
+  .campus-welcome h1 {
+    font-size: 22px;
+  }
+  .study-draft .dt-composer-surface > textarea {
+    font-size: 16px;
+  }
+}
+.study-welcome > img {
+  width: 42px;
+  height: 42px;
+}
+.study-welcome h1 {
+  font-size: var(--studio-title);
+  letter-spacing: -0.03em;
+}
+.study-welcome button,
+.study-pane article > button {
+  border-radius: var(--studio-sm);
+}
+.study-pane
+  :is(input, select, textarea):not(.dt-composer-surface *, [type='checkbox'], [type='radio']) {
+  border-radius: var(--studio-sm);
+  border-color: var(--input);
+}
+.study-pane :where(details[open]) > summary {
+  color: var(--primary);
+}

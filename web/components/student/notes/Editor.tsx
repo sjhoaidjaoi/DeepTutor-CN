@@ -1,5 +1,6 @@
 'use client'
 
+import { Tooltip } from '@/shared/ui/Tooltip'
 import dynamic from 'next/dynamic'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -83,7 +84,10 @@ export default function Editor({
   open,
   openLink,
 }: Props) {
-  const [mode, modeTo] = useState<(typeof modes)[number]>(p.trash ? '阅读' : '双栏')
+  const richSafe = !/!\[|<\/?[a-zA-Z]|\$|\[\[|```mermaid|asset\//.test(p.body)
+  const [mode, modeTo] = useState<(typeof modes)[number]>(
+    p.trash ? '阅读' : richSafe ? '富文本' : '源码'
+  )
   const [panel, setPanel] = useState('')
   const [selection, setSelection] = useState('')
   const [error, warn] = useState('')
@@ -115,7 +119,6 @@ export default function Editor({
         : [],
     [state.pages, p.title, p.id]
   )
-  const richSafe = !/!\[|<\/?[a-zA-Z]|\$|\[\[|```mermaid|asset\//.test(p.body)
   const name = nameOf(p).replace(/[\\/:*?"<>|]/g, '_')
   function switchMode(value: (typeof modes)[number]) {
     if (value === '富文本' && !richSafe) {
@@ -205,68 +208,88 @@ export default function Editor({
           ))}
         </select>
         {!p.trash && (
-          <>
-            <button
-              title="置顶"
-              aria-label="置顶"
-              aria-pressed={p.pinned}
-              onClick={() => patch({ ...p, pinned: !p.pinned })}
-            >
-              <Pin size={15} />
-            </button>
-            <button title="收藏" aria-label="收藏" aria-pressed={p.star} onClick={onStar}>
-              <Star size={16} fill={p.star ? 'currentColor' : 'none'} />
-            </button>
-            <button
-              title="历史版本"
-              aria-label="历史版本"
-              aria-expanded={panel === 'versions'}
-              onClick={() => tools('versions')}
-            >
-              <History size={16} />
-            </button>
-            <button
-              title="目录与双链"
-              aria-label="目录与双链"
-              aria-expanded={panel === 'toc'}
-              onClick={() => tools('toc')}
-            >
-              <ListTree size={17} />
-            </button>
-          </>
+          <nav aria-label="写作模式">
+            {modes.map(m => (
+              <button key={m} aria-pressed={m === mode} onClick={() => switchMode(m)}>
+                {m}
+              </button>
+            ))}
+          </nav>
         )}
-        <button
-          title="导出与打印"
-          aria-label="导出与打印"
-          aria-expanded={panel === 'export'}
-          onClick={() => tools('export')}
-        >
-          <Download size={16} />
-        </button>
-        <button
-          title={focus ? '退出专注' : '专注写作'}
-          aria-label={focus ? '退出专注' : '专注写作'}
-          onClick={toggle}
-        >
-          {focus ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
-        </button>
-        {!p.trash ? (
-          <button title="移入回收站" aria-label="移入回收站" onClick={onTrash}>
-            <Trash2 size={15} />
+        <Tooltip inlineAnchor label={focus ? '退出专注' : '专注写作'}>
+          <button aria-label={focus ? '退出专注' : '专注写作'} onClick={toggle}>
+            {focus ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
           </button>
-        ) : (
-          <>
-            <button onClick={onTrash}>恢复笔记</button>
-            <button
-              onClick={() => {
-                if (window.confirm('永久删除这篇笔记、历史版本和关联图片？此操作无法撤销。'))
-                  onDelete()
-              }}
-            >
-              永久删除
-            </button>
-          </>
-        )}
+        </Tooltip>
+        <details className="note-options">
+          <summary>更多</summary>
+          <div className="sv-row">
+            {!p.trash && (
+              <>
+                <Tooltip inlineAnchor label="置顶">
+                  <button
+                    aria-label="置顶"
+                    aria-pressed={p.pinned}
+                    onClick={() => patch({ ...p, pinned: !p.pinned })}
+                  >
+                    <Pin size={15} />
+                  </button>
+                </Tooltip>
+                <Tooltip inlineAnchor label="收藏">
+                  <button aria-label="收藏" aria-pressed={p.star} onClick={onStar}>
+                    <Star size={16} fill={p.star ? 'currentColor' : 'none'} />
+                  </button>
+                </Tooltip>
+                <Tooltip inlineAnchor label="历史版本">
+                  <button
+                    aria-label="历史版本"
+                    aria-expanded={panel === 'versions'}
+                    onClick={() => tools('versions')}
+                  >
+                    <History size={16} />
+                  </button>
+                </Tooltip>
+                <Tooltip inlineAnchor label="目录与双链">
+                  <button
+                    aria-label="目录与双链"
+                    aria-expanded={panel === 'toc'}
+                    onClick={() => tools('toc')}
+                  >
+                    <ListTree size={17} />
+                  </button>
+                </Tooltip>
+              </>
+            )}
+            <Tooltip inlineAnchor label="导出与打印">
+              <button
+                aria-label="导出与打印"
+                aria-expanded={panel === 'export'}
+                onClick={() => tools('export')}
+              >
+                <Download size={16} />
+              </button>
+            </Tooltip>
+            {!p.trash ? (
+              <Tooltip inlineAnchor label="移入回收站">
+                <button aria-label="移入回收站" onClick={onTrash}>
+                  <Trash2 size={15} />
+                </button>
+              </Tooltip>
+            ) : (
+              <>
+                <button onClick={onTrash}>恢复笔记</button>
+                <button
+                  onClick={() => {
+                    if (window.confirm('永久删除这篇笔记、历史版本和关联图片？此操作无法撤销。'))
+                      onDelete()
+                  }}
+                >
+                  永久删除
+                </button>
+              </>
+            )}
+          </div>
+        </details>
       </div>
       {error && (
         <p className="sv-n-message" role="alert">
@@ -419,50 +442,46 @@ export default function Editor({
           maxLength={160}
           onChange={e => patch(change(p, { tags: e.target.value }))}
         />
-        {!p.trash && (
-          <nav aria-label="写作模式">
-            {modes.map(m => (
-              <button key={m} aria-pressed={m === mode} onClick={() => switchMode(m)}>
-                {m}
-              </button>
-            ))}
-          </nav>
-        )}
       </div>
       {source && !p.trash && (
-        <div className="sv-row sv-n-format">
-          {actions.map(([Icon, label, a, b, c]) => (
-            <button
-              key={label}
-              aria-label={label}
-              title={label}
-              onMouseDown={e => e.preventDefault()}
-              onClick={() => insert(a, b, c)}
-            >
-              <Icon size={16} />
-            </button>
-          ))}
-          <button
-            title="插入图片"
-            aria-label="插入图片"
-            disabled={loading}
-            onClick={() => upload.current?.click()}
-          >
-            <ImagePlus size={16} />
-          </button>
-          <input
-            ref={upload}
-            type="file"
-            hidden
-            aria-label="选择图片"
-            accept="image/png,image/jpeg,image/webp"
-            onChange={e => {
-              const f = e.target.files?.[0]
-              e.target.value = ''
-              if (f) void image(f)
-            }}
-          />
-        </div>
+        <details>
+          <summary>格式与插入</summary>
+          <div className="sv-row sv-n-format">
+            {actions.map(([Icon, label, a, b, c]) => (
+              <Tooltip inlineAnchor label={label} key={label}>
+                <button
+                  aria-label={label}
+
+                  onMouseDown={e => e.preventDefault()}
+                  onClick={() => insert(a, b, c)}
+                >
+                  <Icon size={16} />
+                </button>
+              </Tooltip>
+            ))}
+            <Tooltip inlineAnchor label="插入图片">
+              <button
+                aria-label="插入图片"
+                disabled={loading}
+                onClick={() => upload.current?.click()}
+              >
+                <ImagePlus size={16} />
+              </button>
+            </Tooltip>
+            <input
+              ref={upload}
+              type="file"
+              hidden
+              aria-label="选择图片"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={e => {
+                const f = e.target.files?.[0]
+                e.target.value = ''
+                if (f) void image(f)
+              }}
+            />
+          </div>
+        </details>
       )}
       <div className={mode === '双栏' ? 'sv-n-split' : 'sv-n-single'}>
         {source && !p.trash && (

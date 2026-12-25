@@ -94,8 +94,9 @@ def test_tampered_calculation_is_repaired(flow, monkeypatch):
 
     monkeypatch.setattr(team,"specialize",wrong)
     out=run(flow, "求复合函数 f(x)=(2x+1)² 在 x=2 处的导数。")
-    assert out["branches"][0]["status"]=="recovered" and "999" not in str(out)
-    assert "20" in str(out)
+    assert out["branches"][0]["status"] == "recovered"
+    assert "结果为999" not in str(out) and "999" not in str(out["branches"])
+    assert "20" in out["branches"][0]["text"]
 
 
 def test_scope_and_pretest(flow):

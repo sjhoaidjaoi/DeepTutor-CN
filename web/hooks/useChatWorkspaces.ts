@@ -47,6 +47,9 @@ export function useChatWorkspaces() {
       }
     }
     setList(initialList(owner));
+    // The local member build has no anonymous workspace. During logout or an
+    // account switch, wait for the next verified identity before listing it.
+    if (!owner && process.env.NEXT_PUBLIC_CN_COMMUNITY === "1") return;
     void refresh();
     const unsubscribe = subscribeSessionChanges(refresh);
     return () => { alive = false; unsubscribe(); };

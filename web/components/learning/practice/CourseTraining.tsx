@@ -22,6 +22,7 @@ const btn =
 const input = 'min-w-0 rounded-lg border border-border bg-background px-3 py-2'
 type Source = { id: string; label: string; preview: ReactNode }
 export type TrainingActions = {
+  chooseBudget: (value: number) => void
   chooseReference: (id: string, lesson?: { goal: string; minutes: number; focus?: string }) => void
 }
 export function CourseTraining({
@@ -70,6 +71,11 @@ export function CourseTraining({
     (!!run?.condition && (run.source_invalid || run.blocked.includes(run.condition)))
   const sourceSelect = useRef<HTMLSelectElement>(null)
   useImperativeHandle(actions, () => ({
+    chooseBudget(value) {
+      if (active || busy || restoreTimer || !Number.isInteger(value) || value < 3 || value > 180) return
+      setMinutes(value)
+      setDirty(true)
+    },
     chooseReference(value, lesson) {
       if (active || busy) return
       setCitation(value)

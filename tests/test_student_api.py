@@ -147,3 +147,69 @@ def test_public_practice_gate(client, monkeypatch):
     assert client.get(path).json() == {"edition": "4-2026-6-1"}
     client.headers["X-Student-Identity"] = "stale"
     assert client.get(path).status_code == 412
+
+
+def test_next_steps_are_small_private_and_read_only(client, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    future = (datetime.now(timezone(timedelta(hours=8))) + timedelta(days=2)).date().isoformat()
+    def put(area, data):
+        assert client.post("save", json=dict(area=area, revision=0, data=data)).status_code == 200
+
+    put("exams", {"run": None, "drafts": [{"title": "期末卷", "answers": ["私密答卷"]}],
+                  "revisions": [{"done": False, "draft": "私密作文"}, {"done": True}]})
+    item = dict(name="大赛", at=future, kind="报名截止", contest={"id": "bar"})
+    put("schedule", {"rows": [item, dict(item, name="已结束", done=True), dict(item, at="无效")]})
+    before = client.get("desk").json()
+    res = client.get("next")
+    assert res.status_code == 200
+    assert res.json() == {"drafts": 1, "revisions": 1, "deadline": {"name": "大赛", "at": future}}
+    assert client.get("desk").json() == before
+    monkeypatch.setattr(student, "current_workspace_id", lambda: "other-space")
+    assert client.get("next").status_code == 412
+    del client.headers["X-Student-Identity"]
+    assert client.get("next").json() == {"drafts": 0, "revisions": 0, "deadline": None}
+
+
+def test_next_steps_handles_legacy_work_and_calendar_endpoints(client, monkeypatch):
+    from datetime import datetime
+    from deeptutor.services.cn_study import student as store
+
+    monkeypatch.setattr(store, "now", lambda: datetime(2026, 6, 3, 11, tzinfo=store.CN))
+    run = {"folio": "cet-4", "answers": ["A"]}
+    data = {"run": run, "revisions": [None, "old", {}, {"done": False}]}
+    assert client.post("save", json=dict(area="exams", revision=0, data=data)).status_code == 200
+    rows = [dict(kind="报名截止", at=day, name=day) for day in [
+        "2026-06-11", "2026-06-03T10:59", "2026-06-03", "2026-06-10T11:00", "2026-06-02",
+    ]]
+    assert client.post("save", json=dict(area="schedule", revision=0, data={"rows": rows})).status_code == 200
+    assert client.get("next").json() == {
+        "drafts": 1, "revisions": 1, "deadline": {"at": "2026-06-03", "name": "2026-06-03"}
+    }
+    run["finished"] = 123
+    assert client.post("save", json=dict(area="exams", revision=1, data=data)).status_code == 200
+    assert client.get("next").json()["drafts"] == 0
+
+
+def test_defense_assistant_enforces_origin_size_and_single_charge(client, monkeypatch):
+    from deeptutor.services.cn_study import lesson_agents
+    user = SimpleNamespace(id="local-admin",generation=1,check_session=lambda:None)
+    monkeypatch.setattr(student,"get_current_user",lambda:user)
+    client.headers.pop("X-Student-Identity")
+    client.headers["X-Student-Identity"] = client.get("desk").json()["identity"]
+    calls = []
+    async def send(task, text):
+        calls.append((task,text))
+        return "模拟建议"
+
+    origin = "http://127.0.0.1:19048"
+    monkeypatch.setattr(lesson_agents, "provider", SimpleNamespace(browser_origin=origin,assist=send))
+    monkeypatch.setattr(student,"policy",lambda _:dict(enabled=True,tier="local",daily=2,models={"exams":"test"}))
+    data = dict(id=str(uuid4()),task="exams",text="校对模拟翻译")
+    assert client.post("assist",json=data).status_code == 403
+    assert client.post("assist",json=data,headers={"Origin":"http://localhost:9999"}).status_code == 403
+    client.headers["Origin"] = origin
+    assert client.post("assist",json=data | {"text":"课"*1067}).status_code == 422
+    assert not calls and not client.get("desk").json()["quota"]["used"]
+    assert client.post("assist",json=data).json()=={"answer":"模拟建议"}
+    assert client.post("assist",json=data).status_code == 409
+    assert calls==[("exams","校对模拟翻译")]

@@ -8,29 +8,7 @@ import {
   type Dispatch,
   type SetStateAction,
 } from 'react'
-import {
-  Apple,
-  Banana,
-  BookOpen,
-  Bookmark,
-  Cherry,
-  Citrus,
-  CloudUpload,
-  Croissant,
-  ExternalLink,
-  FilePenLine,
-  Flower2,
-  Grape,
-  IceCreamCone,
-  Leaf,
-  Origami,
-  Cookie,
-  Trees,
-  Search,
-  Shell,
-  Sprout,
-  X,
-} from 'lucide-react'
+import { BookOpen, Bookmark, CloudUpload, ExternalLink, FilePenLine, Search, X } from 'lucide-react'
 import { useSection, type PublicPaper } from '../shared'
 import { type Bank, type Mode, type Question, type Run, objective } from './domain'
 import {
@@ -48,23 +26,9 @@ import { PrivateImport } from './import'
 import PublicSheet, { type Draft } from './PublicSheet'
 import { OpenExam } from './OpenExam'
 import { Sheet } from './Sheet'
+import { Prep } from './Prep'
+import { RevisionBook } from './RevisionBook'
 
-const covers = [
-  [Leaf, '#a5dfd7', '#37968e'],
-  [Cherry, '#efbfd1', '#c46691'],
-  [Citrus, '#f6dc8e', '#d99a31'],
-  [Shell, '#c6d9f7', '#7195d8'],
-  [Grape, '#d8c4ef', '#9569bf'],
-  [Trees, '#cce6ad', '#81ab4b'],
-  [Cookie, '#f8cdb2', '#da8767'],
-  [Origami, '#b3def2', '#529ac5'],
-  [Flower2, '#eddeee', '#b07cba'],
-  [Croissant, '#f7df9a', '#d79f39'],
-  [Sprout, '#aedbd0', '#409982'],
-  [IceCreamCone, '#c7cbf5', '#8784d3'],
-  [Apple, '#f4bcc5', '#df7383'],
-  [Banana, '#f5e897', '#c4a02a'],
-] as const
 const categories = ['全部', '历年真题', '原创练习', '私人试卷'] as const
 type Category = (typeof categories)[number]
 type Props = {
@@ -86,18 +50,7 @@ type Props = {
     sync?: { configured: boolean; state: string; added: number; checked: string }
   }
 }
-function Cover({
-  item,
-  index,
-  draft,
-  open,
-}: {
-  item: Edition
-  index: number
-  draft?: Run
-  open: () => void
-}) {
-  const [Icon, tone, edge] = covers[index % covers.length]
+function Cover({ item, draft, open }: { item: Edition; draft?: Run; open: () => void }) {
   const { external, title, questions, source, subject } = item
   return (
     <button className="cet-cover" onClick={open} aria-label={title}>
@@ -125,8 +78,16 @@ function Cover({
           </>
         )}
       </span>
-      <span className="cet-art" style={{ backgroundColor: tone, color: edge }}>
-        <Icon size={43} strokeWidth={1.35} fill="white" />
+      <span className="cet-art" data-level={subject} aria-hidden="true">
+        <b>{subject === '英语六级' ? 'CET-6' : subject === '英语四级' ? 'CET-4' : subject}</b>
+        <span>
+          {item.year
+            ? [item.year, item.month && String(item.month).padStart(2, '0')]
+                .filter(Boolean)
+                .join(' / ')
+            : source}
+        </span>
+        {!!item.paper && <em>卷 {item.paper}</em>}
       </span>
       <span className="cet-name">
         {title}
@@ -142,7 +103,7 @@ function Cover({
       </span>
       {draft && (
         <span className="cet-progress">
-          继续作答 · {draft.answers.filter(Boolean).length}/{draft.questions.length}
+          {draft.finished === undefined ? '继续作答' : '查看解析'} · {draft.answers.filter(Boolean).length}/{draft.questions.length}
         </span>
       )}
     </button>
@@ -236,7 +197,7 @@ export function Gallery({
 }: Props) {
   const [level, select] = useState('')
   const [category, pick] = useState<Category>('全部')
-  const [includeArchives, expand] = useState(false)
+  const [includeArchives, expand] = useState(true)
   const [query, search] = useState('')
   const [tool, show] = useState<'import' | 'recite' | ''>('')
   const [external, view] = useState<PublicPaper>()
@@ -251,8 +212,11 @@ export function Gallery({
   )
   const archive = (i: Edition) =>
     i.external?.interactive !== undefined && (!i.external.interactive || (i.year || 0) < 2024)
+  const [year, setYear] = useState('')
+  const years = [...new Set(items.flatMap(item => item.year ? [item.year] : []))].sort((a,b) => b-a)
   const visible = items.filter(
     item =>
+      (!year || String(item.year) === year) &&
       (includeArchives || !archive(item) || Boolean(query.trim())) &&
       (!level || level === item.subject) &&
       (category === '全部' || (category === '历年真题' ? item.year : item.source === category)) &&
@@ -351,6 +315,8 @@ export function Gallery({
     return (
       <Sheet
         run={data.run}
+        revisions={data.revisions}
+        causes={data.causes}
         favorites={data.favorites}
         setBank={setBank}
         star={star}
@@ -407,6 +373,10 @@ export function Gallery({
           错题整理{wrong > 0 && <span>{wrong}</span>}
         </button>
       </div>
+      <div className="cet-extra">
+        <Prep all={all} bank={data} setBank={setBank} />
+        <RevisionBook bank={data} setBank={setBank} />
+      </div>
       {message && <div role="status">{message}</div>}
       {tool === 'import' && (
         <PrivateImport
@@ -418,6 +388,7 @@ export function Gallery({
             show('')
             select('')
             pick('私人试卷')
+            setYear('')
             top()
           }}
         />
@@ -450,7 +421,7 @@ export function Gallery({
       {drafts.map(r => (
         <div key={r.folio} className="sv-row cet-draft">
           <span>
-            暂存 · {r.title}（{r.answers.filter(Boolean).length}/{r.questions.length}）
+            {r.finished === undefined ? '暂存' : '已交卷'} · {r.title}（{r.answers.filter(Boolean).length}/{r.questions.length}）
           </span>
           <button
             onClick={() => {
@@ -458,7 +429,7 @@ export function Gallery({
               top()
             }}
           >
-            继续作答
+            {r.finished === undefined ? '继续作答' : '查看解析'}
           </button>
           {discard === r.folio ? (
             <>
@@ -491,9 +462,17 @@ export function Gallery({
             <button
               key={categoryName}
               aria-pressed={category === categoryName}
-              onClick={() => pick(categoryName)}
+              onClick={() => {
+                pick(categoryName)
+                if (categoryName === '全部') {
+                  search('')
+                  select('')
+                  expand(true)
+                }
+                setYear('')
+              }}
             >
-              {categoryName}
+              {categoryName === '全部' ? '全部试卷' : categoryName}
             </button>
           ))}
         </div>
@@ -508,7 +487,13 @@ export function Gallery({
             <option key={s}>{s}</option>
           ))}
         </select>
-        {items.some(archive) && (
+        {years.length > 0 && (category === '全部' || category === '历年真题') && (
+          <select aria-label="试卷年份" value={year} onChange={e => setYear(e.target.value)}>
+            <option value="">全部年份</option>
+            {years.map(y => <option value={y} key={y}>{y} 年</option>)}
+          </select>
+        )}
+        {items.some(archive) && (category === '全部' || category === '历年真题') && (
           <label className="sv-row sv-muted">
             <input
               type="checkbox"
@@ -522,10 +507,9 @@ export function Gallery({
       </div>
       {visible.length ? (
         <div className="cet-shelf">
-          {visible.map((item, i) => (
+          {visible.map(item => (
             <Cover
               item={item}
-              index={i}
               draft={drafts.find(d => d.folio === item.id)}
               open={() => open(item)}
               key={item.id}
@@ -548,6 +532,8 @@ export function Gallery({
               search('')
               pick('全部')
               select('')
+              setYear('')
+              expand(true)
             }}
           >
             查看全部试卷

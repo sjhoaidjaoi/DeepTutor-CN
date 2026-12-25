@@ -44,6 +44,7 @@ type Status = {
   level: number
 }
 export type Preferences = {
+  plans?: Record<string, { stage: string; done: string[]; note: string; date?: string; deadline?: string }>
   school: string
   major: string
   grade: string
@@ -207,7 +208,7 @@ export function advance(
       level: prior && prior.deadline === c.deadline ? prior.level : 0,
     }
     if (!prior) {
-      if (current && !c.personal) alert(c, 'news', '发现相关竞赛')
+      if (current && !c.personal && !c.registrationStatus) alert(c, 'news', '发现相关竞赛')
     } else {
       if (row.facts !== prior.facts)
         alert(
@@ -278,7 +279,7 @@ export function calendar(
   const rows = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//DeepTutor-CN//Contests//ZH',
+    'PRODID:-//知翎//Contests//ZH',
     'CALSCALE:GREGORIAN',
   ]
   for (const c of Array.isArray(selection) ? selection : [selection]) {

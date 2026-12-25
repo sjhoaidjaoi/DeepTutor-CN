@@ -1,6 +1,7 @@
 'use client'
 
-import { useCallback, useEffect, useId, useState, useRef } from 'react'
+import { PublishCourse } from './materialActions'
+import { useContext, useCallback, useEffect, useId, useState, useRef } from 'react'
 import { StudyFrame, Welcome, displayName, chip, type Panel } from './StudyChat'
 import type { ReactNode } from 'react'
 import Image from 'next/image'
@@ -19,6 +20,8 @@ import {
 import type { Doubt } from '@/lib/cn-study-api'
 import { CourseTraining, type TrainingActions } from './CourseTraining'
 import { useCourseDraft } from './courseBridge'
+import { StudyNext } from './StudyNext'
+import { StudyTrends } from './StudyTrends'
 import { CourseTeam } from './CourseTeam'
 import { LiveLesson } from './LiveLesson'
 
@@ -81,6 +84,7 @@ function CatalogPanel({ extras, workspace, doubts, refresh, selection, select }:
     id: string
     revision: number
     ref: string
+    budget?: number
     lesson: Parameters<TrainingActions['chooseReference']>[1]
   } | null>(null)
   useEffect(() => {
@@ -119,10 +123,11 @@ function CatalogPanel({ extras, workspace, doubts, refresh, selection, select }:
     if (
       !current.archived &&
       current.revision === target.revision &&
-      !current.timed_attempt &&
-      current.links.some(s => s.id === target.ref && !s.unavailable)
+      !current.timed_attempt
     ) {
-      training.current?.chooseReference(target.ref, target.lesson)
+      if (target.budget) training.current?.chooseBudget(target.budget)
+      else if (current.links.some(s => s.id === target.ref && !s.unavailable))
+        training.current?.chooseReference(target.ref, target.lesson)
     }
   }, [current])
   const fresh =
@@ -147,6 +152,40 @@ function CatalogPanel({ extras, workspace, doubts, refresh, selection, select }:
       cancelled = true
     }
   }, [currentId, workspace, catalog, update])
+  const publish = useContext(PublishCourse)
+  const locked = !!(latest?.active || timed)
+  const home = !!extras
+  useEffect(() => {
+    if (!publish || !home) return
+    publish({
+      workspace, current, courses: catalog?.courses ?? [], locked, busy: busy || blocked,
+      pick(id) {
+        const next = catalog?.courses.find(c => c.id === id && !c.archived)
+        if (!next || blocked || busy || locked) return
+        select?.({ course: next.course, term: next.term })
+        setSelected(id)
+        setForm('')
+        setError('')
+      },
+      async reload() {
+        const request = ++seq.current
+        const result = await study<Catalog>(workspace, 'courses')
+        if (seq.current !== request) throw new Error('409')
+        setCatalog(result)
+        return result
+      },
+      open(target, source) {
+        if (blocked || busy || (locked && target !== 'training')) return
+        if (source) {
+          if (locked || !current?.links.some(link => !link.unavailable && link.id === source.id)) return
+          training.current?.chooseReference(source.id, { goal: source.goal, minutes: source.minutes })
+        }
+        location.hash = 'dialog'
+        setPanel(target)
+      },
+    })
+    return () => publish(null)
+  }, [publish, home, catalog, current, locked, blocked, busy, select, workspace])
   function record(session: Session) {
     if (!currentId) return
     setUpdate({
@@ -336,6 +375,7 @@ function CatalogPanel({ extras, workspace, doubts, refresh, selection, select }:
       {!current.archived && (
         <LiveLesson
           key={'lesson/' + workspace + '/' + current.id}
+          progress={progress}
           workspace={workspace}
           course={current}
           active={!!(latest?.active || timed)}
@@ -431,7 +471,6 @@ function CatalogPanel({ extras, workspace, doubts, refresh, selection, select }:
     </>
   )
   if (extras) {
-    const locked = !!(latest?.active || timed)
     return (
       <StudyFrame
         panel={panel}
@@ -442,7 +481,37 @@ function CatalogPanel({ extras, workspace, doubts, refresh, selection, select }:
         tools={{
           ...extras,
           manage,
-          progress: progressView || '请选择一门课程',
+          progress: (
+            <>
+              {progressView || '请选择一门课程'}
+              {process.env.NEXT_PUBLIC_CN_CHAT_HOME === '1' && !blocked && !locked && currentId && (
+                <StudyTrends
+                  key={JSON.stringify([workspace,currentId,courses.map(c => [c.id,c.revision])])}
+                  workspace={workspace}
+                  courses={courses.filter(c => !c.archived).sort((a,b) => Number(b.id === currentId)-Number(a.id === currentId))}
+                  choose={(id, budget) => {
+                    const picked = courses.find(c => c.id === id && !c.archived && !c.timed_attempt)
+                    if (!picked || busy) return
+                    planned.current = null
+                    if (budget && id === currentId) training.current?.chooseBudget(budget)
+                    else if (budget) planned.current = { id, budget, revision:picked.revision, ref:'', lesson:undefined }
+                    select?.({course:picked.course, term:picked.term})
+                    setSelected(id)
+                    setError('')
+                    setForm('')
+                    setPanel('training')
+                  }}
+                />
+              )}
+              {process.env.NEXT_PUBLIC_CN_CHAT_HOME === '1' && (
+                <StudyNext
+                  workspace={workspace}
+                  progress={current && !current.archived ? progress : undefined}
+                  training={blocked ? undefined : () => setPanel('training')}
+                />
+              )}
+            </>
+          ),
           materials: materials || '请先新建课程',
           training: exercises,
         }}
@@ -479,6 +548,9 @@ function CatalogPanel({ extras, workspace, doubts, refresh, selection, select }:
                       课程管理
                     </button>
                   )
+                )}
+                {process.env.NEXT_PUBLIC_CN_CHAT_HOME === '1' && (catalog || error) && (
+                  <StudyNext workspace={workspace} />
                 )}
               </Welcome>
             </div>

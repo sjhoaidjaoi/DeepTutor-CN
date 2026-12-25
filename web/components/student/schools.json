@@ -1,0 +1,37 @@
+[
+  {
+    "name": "河北大学",
+    "url": "https://zhjw.hbu.cn/",
+    "domain": "hbu.cn",
+    "tip": "校内网进入教学资源，打开个人课表。校外按学校要求连接 VPN。",
+    "source": "https://www.hbu.edu.cn/kdrk/zxxs.htm"
+  },
+  {
+    "name": "河北师范大学",
+    "url": "https://jwgl.hebtu.edu.cn/xtgl/login_slogin.html",
+    "domain": "hebtu.edu.cn",
+    "tip": "进入信息查询，打开学生课表查询。",
+    "source": "https://jwc.hebtu.edu.cn/"
+  },
+  {
+    "name": "河北科技大学",
+    "url": "https://jw.hebust.edu.cn/hbkjjw/",
+    "domain": "hebust.edu.cn",
+    "tip": "登录后进入学生端，打开个人课表。",
+    "source": "https://jiaowu.web.hebust.edu.cn/sjjx/syjxhkfsy/1871a3036c034424a53892a79e432c47.htm"
+  },
+  {
+    "name": "燕山大学",
+    "url": "https://ehall.ysu.edu.cn/index.html",
+    "domain": "ysu.edu.cn",
+    "tip": "在一网通办搜索「本科教务」，进入后打开个人课表。",
+    "source": "https://notice.ysu.edu.cn/info/2213/17747.htm"
+  },
+  {
+    "name": "河北工业大学",
+    "url": "https://ihall.hebut.edu.cn/",
+    "domain": "hebut.edu.cn",
+    "tip": "在一网通办查找本科教务，进入学生端打开课表。",
+    "source": "https://www.hebut.edu.cn/"
+  }
+]

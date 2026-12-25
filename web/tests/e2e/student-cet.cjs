@@ -42,12 +42,157 @@ module.exports = async function cet(page, shot) {
   assert.equal(await button(answer).getAttribute('aria-pressed'), 'true')
   assert.equal(await button('标记第 1 题').getAttribute('aria-pressed'), 'true')
   assert.equal(await root.locator('.ex-analysis').count(), 0)
+  const chat = new URL(page.url()).port === '19040'
+  const firstDraft = 'as digital resources grow grow, students must check if information is reliable'
+  const secondDraft = 'As digital resources grow, university students need to judge whether information is reliable.'
+  const writing = root.locator('textarea[aria-label$="题作答"]').first()
+  if (chat) await writing.fill(firstDraft)
   await click('提交试卷')
   await click('确认交卷')
   await root.getByText('客观题答对 1 / 6', { exact: true }).waitFor()
   assert.equal(await root.locator('.ex-analysis').count(), 8)
+  if (chat) {
+    await click('开始订正')
+    await root.getByLabel('订正稿').fill(secondDraft)
+    await click('AI 批改预览')
+    const prompt = await root.getByLabel('发送内容预览').inputValue()
+    assert.ok(prompt.includes(secondDraft) && !prompt.includes(firstDraft))
+    assert.equal(await button('确认发送 · 1 次').isDisabled(), true)
+    assert.equal(await writing.inputValue(), firstDraft)
+    await click('收起批改')
+    await synced()
+    await click('重练本卷客观错题（5）')
+    assert.equal(await root.getByRole('group', { name: '第 1 题选项' }).count(), 0)
+    for (const [i, letter] of ['C', 'B', 'B', 'C', 'A'].entries()) {
+      const group = root.getByRole('group', { name: '第 ' + (i + 2) + ' 题选项' })
+      await group.getByRole('button', { name: new RegExp('^' + letter + ' ') }).click()
+    }
+    await click('提交试卷')
+    await click('确认交卷')
+    await root.getByText('客观题答对 5 / 5', { exact: true }).waitFor()
+    assert.equal(await root.getByText(/重练本卷客观错题/).count(), 0)
+    await synced()
+    await shot('cet-retry')
+    console.log('CHECK CET retry preserves original numbers 2–6 and scores 5/5')
+  }
   await click('完成回顾')
   await synced()
   await root.getByRole('heading', { name: '四六级真题' }).waitFor()
+  if (chat) {
+    await page.goto(new URL('/', page.url()).href, { waitUntil: 'domcontentloaded' })
+    await page.getByText('今天想学点什么？').first().waitFor()
+    const next = page.getByRole('navigation', { name: '继续学习' })
+    const link = next.getByRole('link', { name: /1 篇待订正/ })
+    await link.waitFor()
+    await shot('study-next')
+    await page.getByRole('button', { name: '学习进度', exact: true }).click()
+    await page.getByRole('dialog').getByRole('link', { name: /1 篇待订正/ }).waitFor()
+    await page.getByRole('button', { name: '关闭面板' }).click()
+    await link.click()
+    await root.getByRole('heading', { name: '我的订正本' }).waitFor()
+    assert.equal(await root.getByLabel('订正稿').inputValue(), secondDraft)
+    await root.getByText('查看原题与初稿').click()
+    assert.equal(await root.locator('blockquote').innerText(), firstDraft)
+    await shot('revision')
+    const size = page.viewportSize()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await root.getByLabel('订正稿').scrollIntoViewIfNeeded()
+    assert.ok(await root.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+    const stacked = await root.getByLabel('订正稿').evaluate(el =>
+      el.getBoundingClientRect().top >= el.previousElementSibling.getBoundingClientRect().bottom
+    )
+    assert.ok(stacked, 'draft label stays above the editor on narrow screens')
+    await shot('revision-mobile')
+    await page.setViewportSize(size)
+    await click('完成订正')
+    await synced()
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await button('继续修改').waitFor()
+    assert.equal(await root.getByLabel('订正稿').isEditable(), false)
+    await root.getByText('返回四六级真题').click()
+    await root.getByRole('heading', { name: '四六级真题' }).waitFor()
+    console.log('CHECK CET revision, disabled AI, homepage shortcut and reloaded completion')
+    // Isolated exercise and eight seconds of generated PCM, no request leaves Chrome.
+    const api = new URL('/api/question-notebook/practice/cn/v1/student', page.url()).href
+    const desk = async () => (await page.request.get(api + '/desk')).json()
+    const save = async (state, data) => {
+      const response = await page.request.post(api + '/save', {
+        headers: { 'X-Student-Identity': state.identity },
+        data: { area:'exams', revision:state.sections.exams.revision, data },
+      })
+      assert.equal(response.status(), 200)
+    }
+    const state = await desk()
+    const data = state.sections.exams.data
+    const q = { id:'loop-local',subject:'英语四级',kind:'听力',chapter:'听力',
+      options:['First','Second'],stem:'Test loop.',answer:'A',source:'本机练习',
+      explanation:'Synthetic example.',difficulty:'基础',audio:'https://example.org/loop.wav' }
+    await save(state, { ...data, privateQuestions:[...data.privateQuestions,q],
+      records:{...data.records,[q.id]:{wrong:true,attempts:1,misses:1}} })
+    const bytes = Buffer.alloc(44+8*8000*2)
+    bytes.write('RIFF',0)
+    bytes.writeUInt32LE(bytes.length-8,4)
+    bytes.write('WAVEfmt ',8)
+    bytes.writeUInt32LE(16,16)
+    bytes.writeUInt16LE(1,20)
+    bytes.writeUInt16LE(1,22)
+    bytes.writeUInt32LE(8000,24)
+    bytes.writeUInt32LE(16000,28)
+    bytes.writeUInt16LE(2,32)
+    bytes.writeUInt16LE(16,34)
+    bytes.write('data',36)
+    bytes.writeUInt32LE(bytes.length-44,40)
+    for (let i=0; i<64000; i++) bytes.writeInt16LE(Math.round(500*Math.sin(i*.17)),44+2*i)
+    await page.route(q.audio, route => route.fulfill({ contentType:'audio/wav',body:bytes,
+      status:206,headers:{'content-range':'bytes 0-'+(bytes.length-1)+'/'+bytes.length,'accept-ranges':'bytes'} }))
+    await page.reload({waitUntil:'domcontentloaded'})
+    const prep = () => root.getByText('错题专项备考',{exact:true}).click()
+    await prep()
+    await root.getByLabel('备考级别').selectOption('英语四级')
+    await root.getByLabel('备考题型').selectOption('听力')
+    await click('开始专项训练')
+    await click('播放原音')
+    await button('标记起点').waitFor()
+    await click('暂停听力')
+    const audio = root.locator('audio').first()
+    await audio.evaluate(a=>{a.currentTime=1})
+    await click('标记起点')
+    await audio.evaluate(a=>{a.currentTime=2})
+    await click('标记终点')
+    await button('暂停循环').waitFor()
+    await click('播放原音')
+    await button('暂停听力').waitFor()
+    assert.equal(await button('暂停循环').count(), 1, 'pause and resume keep the chosen interval')
+    assert.ok(await audio.evaluate(el => new Promise(resolve => {
+      let saw = false
+      const check = () => {
+        if (el.currentTime>1.45) saw=true
+        else if (saw && el.currentTime<1.3) resolve(true)
+      }
+      el.addEventListener('timeupdate',check)
+      setTimeout(()=>{el.removeEventListener('timeupdate',check);resolve(false)},3600)
+    })), 'audio actually crossed midpoint and rewound')
+    await shot('listening-loop')
+    await click('暂停听力')
+    await click('清除区间')
+    await click('B Second')
+    await click('提交试卷')
+    await click('确认交卷')
+    await root.getByLabel('记录错因').first().selectOption('听辨困难')
+    await synced()
+    await click('完成回顾')
+    await synced()
+    await prep()
+    await root.getByLabel('备考级别').selectOption('英语四级')
+    await root.getByLabel('筛选错因').selectOption('听辨困难')
+    await root.getByText(/听力 1 题 .*反复出错 1 题/).waitFor()
+    const updated = await desk()
+    assert.equal(updated.sections.exams.data.causes[q.id], '听辨困难')
+    await save(updated,data)
+    await page.unroute(q.audio)
+    await page.reload({ waitUntil:'domcontentloaded' })
+    await root.getByRole('heading', { name:'四六级真题' }).waitFor()
+    console.log('CHECK local PCM playback loop, error causes and adaptive CET practice')
+  }
   console.log('CHECK CET gallery, continuous paper, save, restore, mark and scoring')
 }

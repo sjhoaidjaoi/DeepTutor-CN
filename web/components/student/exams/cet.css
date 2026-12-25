@@ -31,7 +31,7 @@
   padding-inline: 4px;
 }
 .sv .cet-search:focus-within {
-  outline: 2px solid #548fe5;
+  outline: 2px solid var(--ring);
 }
 .sv .cet-search input:focus-visible {
   outline: none;
@@ -138,102 +138,126 @@
 .sv .cet-filter select option {
   background: var(--background);
 }
+/* Editions use the same level colour across search, sort and filters. */
 .sv .cet-shelf {
   --shelf-gap: clamp(10px, 1.2cqi, 18px);
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: var(--shelf-gap);
-  padding: var(--shelf-gap);
-  background: var(--cet-wash);
-  border-radius: 10px;
 }
 .sv .cet-shelf .cet-cover {
   position: relative;
   display: flex;
-  align-items: center;
-  justify-content: flex-start;
   flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
   min-width: 0;
   gap: 0;
-  border-radius: 6px;
-  padding: 14px 12px 25px;
-  background: var(--background);
-  border: 1px solid color-mix(in srgb, var(--sv-line) 50%, transparent);
-  text-align: center;
-  transition:
-    box-shadow 0.2s,
-    border-color 0.2s;
+  border-radius: var(--studio-md);
+  padding: 0 0 16px;
+  background: var(--card);
+  border: 1px solid var(--sv-line);
+  text-align: left;
+  overflow: hidden;
 }
 .sv .cet-shelf .cet-cover:hover {
-  border-color: color-mix(in srgb, var(--ex-accent) 46%, transparent);
-  box-shadow: 0 4px 14px #485d7a12;
+  border-color: var(--studio-edge);
+  box-shadow: var(--studio-shadow);
+}
+.sv .cet-art {
+  --print: #19584d;
+  --paper: #d8ece3;
+  order: -2;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  justify-content: start;
+  padding: 16px;
+  gap: 6px;
+  min-height: 98px;
+  color: var(--print);
+  background: var(--paper);
+  border-left: 5px solid var(--print);
+  overflow: hidden;
+}
+.sv .cet-art[data-level='英语六级'] {
+  --print: #284b70;
+  --paper: #dce8f4;
+}
+.sv .cet-art::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: 140%;
+  aspect-ratio: 1.6;
+  top: 9%;
+  right: -76%;
+  transform: rotate(-41deg);
+  background: repeating-radial-gradient(
+    ellipse closest-side,
+    transparent 0 5%,
+    currentColor 5.6% 6.2%,
+    transparent 6.8% 9%
+  );
+  border-radius: 50%;
+  opacity: 0.42;
+}
+.sv .cet-art b {
+  font-size: clamp(24px, 2.1cqi, 30px);
+  font-weight: 710;
+  letter-spacing: -0.055em;
+  line-height: 1.15;
+}
+.sv .cet-art span {
+  font-size: 13px;
+  font-weight: 560;
+  letter-spacing: 0.055em;
+  font-variant-numeric: tabular-nums;
 }
 .sv .cet-badges {
-  align-self: flex-start;
   display: flex;
-  align-items: center;
-  gap: 5px;
   flex-wrap: wrap;
+  gap: 5px;
+  padding: 12px 14px 0;
 }
 .sv .cet-badges span {
   background: var(--ex-soft);
   font-size: 12px;
   font-weight: 550;
-  padding: 2px 7px;
-  border-radius: 12px;
+  padding: 2px 6px;
+  border-radius: 4px;
   color: var(--ex-accent);
 }
-.sv .cet-art {
-  width: clamp(66px, 6cqi, 88px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  margin-block: clamp(14px, 1.65cqi, 24px) clamp(28px, 2.9cqi, 44px);
-}
-.sv .cet-art svg {
-  height: 54%;
-  width: 54%;
-}
 .sv .cet-name {
-  line-height: 1.42;
-  letter-spacing: 0.015em;
-  font-size: clamp(15px, 1.24cqi, 18px);
-  font-weight: 650;
-  text-wrap: balance;
-  min-height: 2.84em;
-  align-content: center;
-  max-width: 100%;
+  order: -1;
+  padding: 14px 14px 0;
+  line-height: 1.52;
+  font-size: 15px;
+  font-weight: 640;
+  text-wrap: pretty;
 }
 .sv .cet-name svg {
   display: inline;
-  margin-inline-start: 3px;
-  vertical-align: baseline;
+  margin-inline-start: 4px;
   color: var(--sv-faint);
 }
-.sv .cet-byline {
+.sv .cet-byline,
+.sv .cet-progress {
   color: var(--sv-faint);
-  font-size: 13px;
-  line-height: 1.45;
-  margin-top: 16px;
-  max-width: 100%;
+  padding: 8px 14px 0;
+  font-size: 12px;
 }
 .sv .cet-progress {
   color: var(--ex-accent);
-  margin-top: 10px;
-  font-size: 13px;
+  font-weight: 600;
 }
 .sv .cet-empty {
   text-align: center;
   padding: 40px;
 }
 .sv .cet-reader-head {
-  position: sticky;
-  top: 0;
-  z-index: 4;
+  position: static;
   background: var(--background);
-  max-height: 62dvh;
-  overflow-y: auto;
   border-bottom: 1px solid var(--sv-line);
 }
 .sv .cet-reader-head > div:first-child {
@@ -290,7 +314,7 @@
   color: var(--ex-accent);
 }
 .sv .cet-question {
-  scroll-margin-top: 142px;
+  scroll-margin-top: 16px;
   border-top: 1px solid var(--sv-line);
   padding-bottom: 25px;
 }
@@ -368,7 +392,7 @@
 .sv .cet-passage,
 .sv .cet-stem,
 .sv .cet-reader .ex-answers button {
-  font-family: 'Times New Roman', 'Songti SC', 'SimSun', serif;
+  font-family: Georgia, 'Times New Roman', 'PingFang SC', 'Microsoft YaHei', serif;
   line-height: 1.62;
   font-size: 19px;
   white-space: pre-wrap;
@@ -438,27 +462,19 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     --shelf-gap: 8px;
   }
-  .sv .cet-shelf .cet-cover {
-    padding: 10px 7px 18px;
+  .sv .cet-art {
+    padding: 13px 10px;
+    min-height: 80px;
   }
   .sv .cet-name {
     font-size: 14px;
-    letter-spacing: 0;
   }
-  .sv .cet-art {
-    width: 55px;
-    margin-block: 16px 19px;
-  }
-  .sv .cet-byline {
-    margin-top: 12px;
-    font-size: 11px;
-  }
-  .sv .cet-badges {
-    gap: 3px;
+  .sv :is(.cet-name, .cet-badges, .cet-byline, .cet-progress) {
+    padding-inline: 10px;
   }
   .sv .cet-badges span {
     font-size: 11px;
-    padding: 1px 4px;
+    padding: 2px 4px;
   }
   .sv .cet-shortcuts {
     gap: 5px;
@@ -528,8 +544,10 @@
   .sv .cet-badges {
     align-self: center;
   }
-  .sv .cet-art {
-    width: 46px;
+  .sv .cet-art em {
+    position: static;
+    padding: 0;
+    text-align: left;
   }
   .sv .cet-shortcuts svg {
     display: none;
@@ -615,4 +633,214 @@
 }
 .sv .cet-audio button:disabled {
   opacity: 0.45;
+}
+
+.sv .cet-revision,
+.sv .cet-book,
+.sv .cet-checks {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.sv .cet-revision {
+  margin-block: 12px;
+}
+.sv .ex-wrap .cet-revision > label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+.sv .cet-book > * + * {
+  margin-top: 0;
+}
+.sv .cet-book details > p {
+  margin-top: 10px;
+  white-space: pre-wrap;
+}
+.sv .cet-revision textarea,
+.sv .ex-wrap .cet-book select {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+.sv .cet-revision textarea {
+  margin-top: 6px;
+  line-height: 1.7;
+}
+.sv .cet-checks {
+  padding: 14px;
+  background: var(--cet-wash);
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.sv .cet-checks > div {
+  border-left: 2px solid #d9953a;
+  padding-left: 10px;
+}
+.sv .cet-checks > div p,
+.sv .cet-book summary {
+  color: var(--sv-faint);
+}
+.sv .cet-book summary {
+  cursor: pointer;
+}
+.sv .cet-book blockquote {
+  white-space: pre-wrap;
+  padding: 10px;
+  margin-top: 6px;
+  border-left: 2px solid var(--sv-faint);
+}
+.sv .cet-book > button {
+  justify-self: start;
+}
+
+.sv .sv-body .cet-reader {
+  max-width: 1000px;
+  background: var(--background);
+  padding: 0 clamp(10px, 2.4cqi, 34px) 32px;
+  border: 1px solid var(--border);
+  border-radius: var(--studio-md);
+}
+.sv .cet-reader-head > div:first-child {
+  padding: 12px 0;
+}
+.sv .cet-tools {
+  background: var(--secondary);
+  border-radius: 8px 8px 0 0;
+}
+.sv .cet-tools button {
+  border-radius: var(--studio-sm);
+}
+.sv .cet-question h3 {
+  padding: 10px 16px;
+  background: var(--studio-wash);
+  border-left: 3px solid var(--primary);
+  color: var(--primary);
+}
+.sv .cet-audio {
+  background: var(--secondary);
+  border-radius: 10px;
+}
+.sv .cet-audio button {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.sv .cet-audio input[type='range'] {
+  accent-color: var(--primary);
+}
+.sv .cet-reader .ex-answers {
+  margin-left: 0;
+}
+.sv .cet-reader .ex-answers button:not([data-result]) {
+  font-size: 16px;
+  border-radius: 8px;
+  padding: 9px 12px;
+  border-color: var(--input);
+}
+.sv .cet-reader .ex-answers button:enabled:hover {
+  border-color: var(--studio-edge);
+  background: var(--secondary);
+}
+.sv .cet-reader .ex-answers button:enabled[aria-pressed='true'] {
+  background: var(--studio-wash);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.sv .cet-reader .ex-answers b {
+  display: grid;
+  place-items: center;
+  min-width: 25px;
+  border-radius: 5px;
+  background: var(--muted);
+  font:
+    600 14px/25px var(--font-sans),
+    sans-serif;
+}
+.sv .cet-reader .ex-answers [aria-pressed='true']:enabled b {
+  color: var(--primary-foreground);
+  background: var(--primary);
+}
+.sv .cet-gallery .cet-top h2 {
+  font-size: var(--studio-title);
+  letter-spacing: -0.025em;
+}
+.sv .cet-gallery .cet-search {
+  background: var(--card);
+  border: 1px solid var(--input);
+}
+.sv .cet-gallery .cet-shortcuts button {
+  background: var(--card);
+  border-color: var(--border);
+  font-size: 14px;
+  font-weight: 550;
+  border-radius: var(--studio-sm);
+}
+.sv .cet-gallery .cet-shortcuts svg {
+  color: var(--primary);
+}
+.sv .cet-gallery .cet-shortcuts button:hover {
+  border-color: var(--studio-edge);
+  background: var(--studio-wash);
+}
+.sv .cet-gallery .cet-tabs button[aria-pressed='true'] {
+  background: transparent;
+  color: var(--primary);
+}
+.sv .cet-gallery .cet-draft {
+  border: 1px solid var(--studio-edge);
+}
+.sv .cet-extra { display: flex; flex-wrap: wrap; gap: 10px; }
+.sv .cet-extra > * { min-width: 0; flex: 1 1 240px; }
+.sv .cet-extra > [open] { flex-basis: 100%; }
+.sv .cet-gallery .cet-filter { justify-content: flex-start; flex-wrap: wrap; gap: 10px; }
+.sv .cet-gallery .cet-filter > span { margin-left: auto; }
+.sv .cet-gallery .cet-draft { padding: 10px 16px; flex-wrap: wrap; }
+.sv .cet-gallery .cet-draft span { overflow-wrap: anywhere; }
+.sv .cet-gallery .cet-draft button:first-of-type { color: var(--primary); }
+.sv .cet-reader .cet-tools { flex-wrap: wrap; }
+.sv .cet-reader .cet-map { max-height: none; }
+.sv .cet-reader .cet-question { scroll-margin-top: 16px; }
+@media (max-width: 570px) {
+  .sv .cet-gallery .cet-shortcuts button {
+    font-size: 13px;
+    padding: 6px 2px;
+  }
+  .sv .cet-gallery .cet-shortcuts svg {
+    width: 16px;
+  }
+  .sv .cet-reader .ex-answers button:not([data-result]) {
+    padding: 8px;
+    font-size: 15px;
+  }
+  .sv .cet-passage,
+  .sv .cet-stem {
+    font-size: 16px;
+  }
+  .sv .cet-tools .sv-primary {
+    padding: 6px 8px;
+  }
+}
+
+.sv .sv-body > .ex-wrap.cet-gallery {
+  max-width: var(--studio-content);
+}
+.sv .cet-gallery details.sv-card:not([open]) {
+  padding: 13px 16px;
+}
+.sv .cet-art em {
+  position: absolute;
+  right: 10px;
+  bottom: 7px;
+  padding: 2px 5px;
+  background: var(--paper);
+  color: var(--print);
+  font:
+    560 13px/1.3 var(--font-sans),
+    sans-serif;
+}
+.sv .cet-reader .ex-answers button:disabled[data-result] b {
+  background: transparent;
+  color: inherit;
 }

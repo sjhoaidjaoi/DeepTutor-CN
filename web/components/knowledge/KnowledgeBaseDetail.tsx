@@ -1,4 +1,5 @@
 "use client";
+import { useLibraryTitle } from "@/components/learning/practice/materialActions";
 
 import { KnowledgeBaseCrumb } from "@/components/layout/instance-crumbs";
 import Tooltip from "@/shared/ui/Tooltip";
@@ -132,6 +133,7 @@ export default function KnowledgeBaseDetail({
   onBack,
 }: KnowledgeBaseDetailProps) {
   const { t } = useTranslation();
+  const titleFor = useLibraryTitle();
   const [section, setSection] = useState<KbDetailSection>("files");
   const [retrySubmitting, setRetrySubmitting] = useState(false);
 
@@ -214,7 +216,7 @@ export default function KnowledgeBaseDetail({
       {/* The page bar owns this crumb on desktop. Under 768px it is absent,
           and an in-place crumb would render only its separator. */}
       <div className="hidden md:contents">
-        <KnowledgeBaseCrumb id={kb.name} label={kb.name} />
+        <KnowledgeBaseCrumb id={kb.name} label={titleFor(kb.name)} />
       </div>
       {/* Header */}
       <div className="border-b border-[var(--border)] bg-[var(--card)] px-6 py-4">
@@ -244,7 +246,7 @@ export default function KnowledgeBaseDetail({
                   className="truncate text-[18px] font-semibold tracking-tight text-[var(--foreground)]"
                   style={{ fontFamily: "var(--dt-page-title-font)" }}
                 >
-                  {kb.name}
+                  {titleFor(kb.name)}
                 </h1>
                 {kb.is_default && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[12px] font-medium text-amber-700 dark:bg-amber-950/30 dark:text-amber-300">

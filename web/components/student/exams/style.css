@@ -1,16 +1,13 @@
 .sv .ex-wrap {
-  --ex-accent: #2563b5;
+  --ex-accent: var(--primary);
   --ex-line: rgba(125, 138, 157, 0.22);
-  --ex-soft: rgba(60, 131, 217, 0.08);
+  --ex-soft: var(--studio-wash);
   display: flex;
   flex-direction: column;
   gap: 16px;
   min-width: 0;
   max-width: 100%;
   overflow-wrap: anywhere;
-}
-.dark .sv .ex-wrap {
-  --ex-accent: #89baff;
 }
 .sv .ex-wrap h2 {
   font-size: 22px;

@@ -104,7 +104,7 @@ it('requires a fresh opt-in and includes the previous task version in a follow-u
     .mockResolvedValueOnce({ ...ready, state: 'done', correct: true, answer: '后进先出' })
     .mockResolvedValueOnce({ ...ready, state: 'missing', quote: undefined, lesson: undefined })
   render(<LiveLesson {...props} course={{ ...course, cloud_available: true }} />)
-  const option = screen.getByRole('checkbox', { name: /仅本题使用北京百炼/ })
+  const option = screen.getByRole('checkbox', { name: /允许本次自测在线辅助/ })
   expect(option).not.toBeChecked()
   fireEvent.click(await screen.findByRole('checkbox', { name: /追问上一个/ }))
   fireEvent.click(option)
@@ -121,14 +121,14 @@ it('requires a fresh opt-in and includes the previous task version in a follow-u
       revision: 6,
     })
   )
-  expect(screen.getByRole('checkbox', { name: /仅本题使用北京百炼/ })).not.toBeChecked()
+  expect(screen.getByRole('checkbox', { name: /允许本次自测在线辅助/ })).not.toBeChecked()
 })
 it('hides all teaching when even a secondary citation is missing', async () => {
   api.mockResolvedValue({ ...ready, sources: [{ ref: 'r' }, { ref: 'deleted' }] })
   render(<LiveLesson {...props} />)
   await screen.findByText(ready.question)
   expect(screen.queryByText(ready.lesson)).toBeNull()
-  expect(screen.queryByText(/仅本题使用北京百炼/)).toBeNull()
+  expect(screen.queryByText(/允许本次自测在线辅助/)).toBeNull()
 })
 
 it('keeps the reference closed during free response and displays actionable feedback after grading', async () => {

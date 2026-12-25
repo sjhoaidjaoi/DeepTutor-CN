@@ -5,6 +5,7 @@ import { ArrowLeft, BookOpenCheck, LoaderCircle } from 'lucide-react'
 import { useStudentRequest } from '../shared'
 import { type Edition } from './catalog'
 import type { Question, Extraction } from './domain'
+import { LocalTrack } from './Loop'
 import { Listening } from './Listening'
 
 type Document = Extraction & { questions: Question[] }
@@ -77,9 +78,15 @@ export function OpenExam({
 export function ExamAudio({
   tracks,
   question,
+  marks,
 }: {
   tracks: Extraction['tracks']
   question: Question
+  marks?: {
+    numbers: number[]
+    byTrack: Record<string, Record<number, number>>
+    save: (track: string, points: Record<number,number>) => void
+  }
 }) {
   const [choice, select] = useState(0)
   const [file, choose] = useState('')
@@ -108,9 +115,14 @@ export function ExamAudio({
         </select>
       )}
       {file ? (
-        <audio className="w-full" controls src={file} />
+        <LocalTrack key={file} file={file} numbers={marks?.numbers} />
       ) : tracks[choice] ? (
-        <Listening key={tracks[choice].url} q={{ ...question, audio: tracks[choice].url }} />
+        <Listening key={tracks[choice].url} q={{ ...question, audio: tracks[choice].url }}
+          cues={marks && {
+            numbers: marks.numbers,
+            points: marks.byTrack[tracks[choice].url] ?? {},
+            save: points => marks.save(tracks[choice].url, points),
+          }} />
       ) : (
         <p role="status">暂无与本套题号对应的在线录音，可选择本机音频。</p>
       )}

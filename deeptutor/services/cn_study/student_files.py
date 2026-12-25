@@ -184,3 +184,35 @@ def slides():
     buf = BytesIO()
     deck.save(buf)
     return buf.getvalue()
+
+
+def make_pdf(files, images):
+    import pymupdf
+    with pymupdf.open() as doc:
+        if images:
+            from PIL import Image, ImageOps
+            for raw in files:
+                with Image.open(BytesIO(raw), formats=("PNG", "JPEG", "WEBP")) as im:
+                    if im.width * im.height > 12_000_000:
+                        raise ValueError("图片过大")
+                    im.thumbnail((2200, 2200))
+                    rgb = ImageOps.exif_transpose(im).convert("RGBA")
+                    canvas = Image.new("RGB", rgb.size, "white")
+                    canvas.paste(rgb, mask=rgb.getchannel("A"))
+                    stream = BytesIO()
+                    canvas.save(stream, format="JPEG", quality=92)
+                    w, h = (842, 595) if canvas.width > canvas.height else (595, 842)
+                    page = doc.new_page(width=w, height=h)
+                    page.insert_image(pymupdf.Rect(24, 24, w-24, h-24), stream=stream.getvalue())
+        else:
+            import textwrap
+            text = files[0].decode("utf-8-sig")
+            if not text.strip() or len(text) > 60000 or text.count("\n") > 4000:
+                raise ValueError("文本过长或为空")
+            lines = [line for para in text.splitlines()
+                     for line in (textwrap.wrap(para, 41, replace_whitespace=False) or [""])]
+            for i in range(0, len(lines), 36):
+                page = doc.new_page(width=595, height=842)
+                page.insert_text((48, 60), "\n".join(lines[i:i+36]), fontname="china-s",
+                                 fontsize=12, lineheight=1.7)
+        return doc.tobytes(deflate=True)

@@ -27,14 +27,14 @@ export function EmptyState({
       )}
     >
       {icon ? (
-        <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
+        <div className="flex h-11 w-11 items-center justify-center rounded-[var(--studio-md)] bg-[var(--studio-wash)] text-primary">
           {icon}
         </div>
       ) : null}
       <div>
         <h3 className="text-sm font-semibold text-foreground">{title}</h3>
         {description ? (
-          <p className="mt-1 max-w-sm text-sm leading-5 text-muted-foreground">
+          <p className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
             {description}
           </p>
         ) : null}

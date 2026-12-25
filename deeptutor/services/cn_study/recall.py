@@ -37,7 +37,16 @@ def attach(payload, courses, data):
     cards = {}
     for slot in data["plan"]:
         cid = slot["course_id"]
-        sources = [s for s in data["sources"] if s["course_id"] == cid]
+        # A focused plan must not send an unrelated passage to the planner via recall.
+        evidence = slot.get("evidence")
+        if not evidence and any("units" in branch for branch in data.get("branches", ())):
+            # A partial keyword match may help find missing material. It is not a verified answer.
+            continue
+        if evidence:
+            sources = [data["sources"][i - 1] for i in evidence
+                       if data["sources"][i - 1]["course_id"] == cid]
+        else:
+            sources = [s for s in data["sources"] if s["course_id"] == cid]
         for source in sources:
             # A textbook hit can be an expanded, multi-sentence citation.
             row = next((r for r in index[cid].get("rows", ())

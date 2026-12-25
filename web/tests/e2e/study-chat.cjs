@@ -199,6 +199,94 @@ async function main() {
     console.log(
       'PASS draft isolation, upload, forward and reverse reasoning, follow-up, cloze and handoff'
     )
+    if (process.env.NEXT_PUBLIC_CN_CHAT_HOME === '1') {
+      await fresh()
+      await click('协作学习')
+      await page.getByLabel(/程序设计/).first().check()
+      await input('学习目标').fill('比较链式法则和二分查找')
+      await click('生成学习方案')
+      const plan = page.getByRole('region', { name: '复习分配' })
+      await plan.getByText(/共 20 分钟/).waitFor()
+      const row = plan.getByRole('listitem').filter({ hasText: '程序设计' })
+      await row.getByText(/^检查序列是否有序.*区间/).waitFor()
+      await row.getByText(/查看原文.*算法.md/).click()
+      assert.match(await row.locator('blockquote').innerText(), /二分查找.*有序/)
+      assert.doesNotMatch(await row.locator('blockquote').innerText(), /链式法则|第 1 页/)
+      const minutes = Number((await row.innerText()).match(/(\d+) 分钟/)[1])
+      await plan.scrollIntoViewIfNeeded()
+      await shot('evidence')
+      await page.setViewportSize({ width: 390, height: 844 })
+      await click('切换至「程序设计」规划')
+      await noOverflow()
+      assert.equal(await plan.count(), 1)
+      assert.match(await row.innerText(), /算法\.md/)
+      await shot('confirm-mobile')
+      await row.getByText('取消', { exact: true }).click()
+      assert.equal(await page.getByRole('dialog').count(), 0)
+      await click('切换至「程序设计」规划')
+      await row.getByText('确认带入').click()
+      await page.waitForFunction(
+        n => Array.from(document.querySelectorAll('dialog select')).some(x => x.value === 'binary') &&
+          Array.from(document.querySelectorAll('dialog input')).some(x => Number(x.value) === n),
+        minutes
+      )
+      assert.match(await page.getByRole('dialog').innerText(), /算法\.md/)
+      console.log('PASS course evidence, cancel and explicit transfer', minutes)
+
+      await page.setViewportSize({ width: 1366, height: 900 })
+      await fresh()
+      const file = page.waitForEvent('filechooser')
+      await click('上传课程资料')
+      await (await file).setFiles({
+        name: '路径课堂案例.md',
+        mimeType: 'text/markdown',
+        buffer: Buffer.from([
+          'Dijkstra 适用于非负权有向图，每次确定当前距离最小的未确定节点并松弛出边，当目标节点被确定时可以停止。',
+          '在温度不变的欧姆导体中，欧姆定律给出电压、电流与电阻的关系 U=IR。',
+          '条件概率的定义为 P(A|B)=P(A∩B)/P(B)，前提是 P(B)>0。',
+        ].join('\n')),
+      })
+      await text('已解析').waitFor()
+      await click('协作学习')
+      await input('学习目标').fill('有向图 S→A=2、S→B=5、A→B=1、A→T=7、B→T=2。用 Dijkstra 从 S 到 T 求最短路，说明何时停止。')
+      await click('生成学习方案')
+      const pathResult = text(/S → A → B → T，距离为 5/)
+      await pathResult.waitFor()
+      await text(/确定 A .*T=9/).waitFor()
+      await text(/确定 B .*T=5/).waitFor()
+      await pathResult.scrollIntoViewIfNeeded()
+      await shot('graph-proof')
+      await input('学习目标').fill('有向图 S→A=1、A→T=-1。用 Dijkstra 从 S 到 T 求最短路。')
+      await click('生成学习方案')
+      await text('存在负权边').waitFor()
+      console.log('PASS worked graph with independent distance check and negative-edge refusal')
+      await input('学习目标').fill('按欧姆定律，U=12V，R=4Ω，求电流？条件概率 P(A∩B)=0.12，P(B)=0.3，求 P(A|B)？什么是地质年代表？')
+      await click('生成学习方案')
+      await text('已按教材讲解 2/3 问').waitFor()
+      await text('I = 3 A').waitFor()
+      await text('P(A|B) = 2/5').waitFor()
+      await text('没有找到对应材料').waitFor()
+      await text('已按教材讲解 2/3 问').scrollIntoViewIfNeeded()
+      await shot('seminar')
+      await input('第 1 问的思路').fill('电流减半')
+      await click('对照答案')
+      await text('按 I=U/R，电流减半').waitFor()
+      assert.equal(await input('第 2 问的思路').inputValue(), '')
+      await click('学习进度')
+      const trends = page.getByRole('region', {name:'跨课复习'})
+      await trends.getByLabel('可用复习时间').fill('17')
+      await click('生成跨课建议')
+      await trends.getByText(/近 7 天作答/).first().waitFor()
+      await trends.scrollIntoViewIfNeeded()
+      await shot('trends')
+      const recommendation = trends.getByRole('article').first()
+      const allocated = Number((await recommendation.innerText()).match(/(\d+) 分钟/)[1])
+      assert.ok(allocated > 0 && allocated <= 17)
+      await recommendation.getByRole('button', {name:/去复习/}).click()
+      await page.getByRole('dialog').getByText('复习规划',{exact:true}).first().waitFor()
+      assert.equal(await page.getByRole('dialog').locator('input[type="number"][max="180"]').first().inputValue(), String(allocated))
+      console.log('PASS multi-question tutoring, drills, course history and deliberate transfer', allocated)
+    }
     assert.deepEqual(errors, [])
   } catch (err) {
     console.error(errors, String(err).slice(0, 650))

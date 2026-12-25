@@ -11,6 +11,7 @@ import {
   objective,
   letter,
   type Bank,
+  type Revision,
   type Question,
   type Run,
 } from './domain'
@@ -18,9 +19,14 @@ import { Paper } from './paper'
 import { PhotoAnswer } from './session'
 import { ExamAudio } from './OpenExam'
 import { Listening } from './Listening'
+import { Cause } from './Prep'
+import { RevisionStart } from './RevisionBook'
+import { inspectEnglish } from './revision'
 
 type Props = {
   run: Run
+  revisions?: Revision[]
+  causes?: Record<string, string>
   favorites: string[]
   setBank: Dispatch<SetStateAction<Bank>>
   star: (id: string) => void
@@ -36,7 +42,7 @@ function section(q?: Question) {
   return q?.section || q?.chapter
 }
 const scrollTop = () => document.querySelector('.sv-body')?.scrollTo?.({ top: 0 })
-export function Sheet({ run: r, setBank, star, back, favorites }: Props) {
+export function Sheet({ run: r, setBank, star, back, favorites, revisions = [], causes }: Props) {
   const [tool, select] = useState<'map' | 'export' | 'scratch' | 'confirm' | ''>('')
   const done = r.finished !== undefined
   const answered = r.answers.filter(a => a.trim()).length
@@ -61,14 +67,14 @@ export function Sheet({ run: r, setBank, star, back, favorites }: Props) {
       target?.scrollIntoView?.({ block: 'start' })
     })
   }
-  function retry() {
-    const now = Date.now()
+  function retry(now: number) {
     const questions = mistakes.map(i => r.questions[i])
     const title = r.originalNumbers ? r.title : r.title + ' · 错题重练'
     const next = newRun(questions, title, now)
     next.originalNumbers = mistakes.map(number)
     next.folio = 'cet-retry-' + now
     if (r.extracted) {
+      next.audioMarks = r.audioMarks
       next.extracted = { ...r.extracted, graded: questions.length, missing: [] }
     }
     setBank(old => (old.run === r ? { ...old, run: next } : old))
@@ -240,7 +246,7 @@ export function Sheet({ run: r, setBank, star, back, favorites }: Props) {
                     {number(i)}
                   </button>
                 ))}
-                <button className="sv-primary" onClick={retry}>
+                <button className="sv-primary" onClick={() => retry(Date.now())}>
                   重练本卷客观错题（{mistakes.length}）
                 </button>
                 <small>
@@ -271,6 +277,18 @@ export function Sheet({ run: r, setBank, star, back, favorites }: Props) {
           const fav = favorites.includes(q.id)
           const flagged = flags.includes(i)
           const outcome = result(r, q, i)
+          const revision: Revision | undefined =
+            r.finished !== undefined && (q.kind === '写作' || q.kind === '翻译') && answer.trim()
+              ? {
+                  id: JSON.stringify([r.start, r.folio, q.id, i]),
+                  title: r.title + ' · 第 ' + number(i) + ' 题 · ' + q.kind,
+                  stem: [q.passage, q.stem].filter(Boolean).join('\n'),
+                  kind: q.kind,
+                  original: answer,
+                  draft: answer,
+                  done: false,
+                  at: r.finished,
+                } : undefined
           return (
             <article tabIndex={-1} className="cet-question" id={'cet-q-' + i} key={r.start + q.id}>
               {start && <h3>{section(q)}</h3>}
@@ -298,7 +316,15 @@ export function Sheet({ run: r, setBank, star, back, favorites }: Props) {
                 </div>
               </div>
               {r.extracted && i === firstAudio && (
-                <ExamAudio question={q} tracks={r.extracted.tracks} />
+                <ExamAudio question={q} tracks={r.extracted.tracks} marks={{
+                  numbers: r.questions.flatMap((item, n) => item.kind === '听力' ? [number(n)] : []),
+                  byTrack: r.audioMarks ?? {},
+                  save: (track, points) => setBank(old => {
+                    if (!old.run || old.run.start !== r.start) return old
+                    const audioMarks = { ...old.run.audioMarks, [track]: points }
+                    return { ...old, run: { ...old.run, audioMarks } }
+                  }),
+                }} />
               )}
               {!r.extracted &&
                 q.kind === '听力' &&
@@ -385,7 +411,18 @@ export function Sheet({ run: r, setBank, star, back, favorites }: Props) {
                     {q.explanation ||
                       (objective(q) && !q.answer ? '暂无可靠答案，暂不计分。' : '暂无补充说明。')}
                   </p>
-                  {!objective(q) && r.extracted && (
+                  {objective(q) && q.answer && answer !== q.answer && (
+                    <Cause id={q.id} value={causes?.[q.id]} setBank={setBank} />
+                  )}
+                  {revision && (
+                    <RevisionStart
+                      row={revision}
+                      saved={revisions.find(item => item.id === revision.id)}
+                      full={revisions.length >= 30}
+                      setBank={setBank}
+                    />
+                  )}
+                  {!objective(q) && !revision && r.extracted && (
                     <p>
                       <b>自动检查　</b>
                       {feedback(q, answer)}
@@ -407,7 +444,7 @@ export function Sheet({ run: r, setBank, star, back, favorites }: Props) {
                       </a>
                     )}
                   </div>
-                  {!r.extracted && (
+                  {!r.extracted && !revision && (
                     <Assistant
                       task="exams"
                       context={[q.passage, q.stem, ...q.options, answer, q.answer, q.explanation]
@@ -428,7 +465,7 @@ export function Sheet({ run: r, setBank, star, back, favorites }: Props) {
             完成回顾
           </button>
         ) : (
-          <button className="sv-primary" onClick={() => select('confirm')}>
+          <button className="sv-primary" onClick={() => { select('confirm'); scrollTop() }}>
             检查并交卷
           </button>
         )}
@@ -448,20 +485,10 @@ function ranges(list: number[]) {
 }
 
 export function feedback(q: Question, text: string) {
-  const words = text.match(/[a-z]+(?:['’-][a-z]+)*/gi) || []
-  if (!words.length) return '未检测到英文作答。'
-  const notes = [words.length + ' 个英文单词']
-  const range = q.stem.match(
-    /(?:least\s+)?(\d{3})\s*(?:words\s+)?(?:but no more than|to|[-–])\s*(\d{3})/i
-  )
-  if (q.kind === '写作' && range && (words.length < +range[1] || words.length > +range[2]))
-    notes.push('请将篇幅调整到 ' + range[1] + '–' + range[2] + ' 词')
-  const repeated = text.match(/\b([a-z]+)\s+\1\b/i)
-  if (repeated) notes.push('核对连续重复的单词 ' + repeated[1])
-  if (!/[.?!]["”’']?$/.test(text.trim())) notes.push('检查句末标点')
-  if (q.kind === '翻译') {
-    const missing = (q.stem.match(/\d{3,}/g) || []).filter(n => !text.includes(n))
-    if (missing.length) notes.push('请核对数字的译法 ' + missing.join('、'))
-  }
-  return notes.join('。') + '。内容和表达请结合参考材料自评。'
+  const result = inspectEnglish(q, text)
+  if (!result.words) return '未检测到英文作答。'
+  const notes = [...new Set(result.lines.flatMap(line => line.notes))]
+  return [result.words + ' 个英文单词', ...result.tips, ...notes, '内容和表达请结合参考材料自评。']
+    .join('。')
+    .replace(/。+/g, '。')
 }

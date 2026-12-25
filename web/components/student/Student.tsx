@@ -9,6 +9,8 @@ import {
   Trophy,
   CalendarDays,
   Library,
+  CalendarClock,
+  FileOutput,
   Shapes,
   ChartNoAxesCombined,
   Settings,
@@ -22,8 +24,13 @@ import { ContestWatch } from './contests'
 import { Today } from './Schedule'
 import './student.css'
 import './home.css'
+import './desk.css'
 
-const loading = () => <p className="sv-muted">正在打开…</p>
+const loading = () => (
+  <p className="sv-loading" role="status">
+    正在打开…
+  </p>
+)
 const areas = [
   {
     key: 'notes',
@@ -51,27 +58,45 @@ const areas = [
   },
   {
     key: 'resources',
-    name: '资源库',
+    name: '我的资料',
     Icon: Library,
     Page: dynamic(() => import('./Resources'), { ssr: false, loading }),
   },
   {
+    key: 'planning',
+    name: '学习规划',
+    Icon: CalendarClock,
+    Page: dynamic(() => import('./LearningPlan'), { ssr: false, loading }),
+  },
+  {
+    key:'documents', name:'PDF 与文档', Icon:FileOutput,
+    Page:dynamic(()=>import('./Tools').then(m=>m.Documents),{ssr:false,loading}),
+  },{
     key: 'tools',
-    name: '工具箱',
+    name: '学习工具',
     Icon: Shapes,
     Page: dynamic(() => import('./Tools'), { ssr: false, loading }),
   },
   {
     key: 'growth',
-    name: '成长档案',
+    name: '成绩与复盘',
     Icon: ChartNoAxesCombined,
     Page: dynamic(() => import('./Growth'), { ssr: false, loading }),
   },
 ]
-function Desk() {
-  const [area, select] = useState('')
+const Community = dynamic(() => import('./community'), { ssr: false, loading })
+const Saved = dynamic(() => import('./Resources').then(m => m.SavedResources), { ssr: false, loading })
+
+function Desk({ inlineArea }: { inlineArea?: string }) {
+  const [legacyArea, select] = useState('')
+  const embedded = inlineArea !== undefined
+  const area = inlineArea ?? legacyArea
   const top = useRef<HTMLDivElement>(null)
   useEffect(() => {
+    if (embedded) {
+      if (top.current) top.current.scrollTop = 0
+      return
+    }
     const update = () => {
       select(location.hash.slice(1).split('?')[0])
       if (top.current) top.current.scrollTop = 0
@@ -79,55 +104,92 @@ function Desk() {
     update()
     window.addEventListener('hashchange', update)
     return () => window.removeEventListener('hashchange', update)
-  }, [])
-  const Page = areas.find(a => a.key === area)?.Page
+  }, [embedded, inlineArea])
+  if (embedded && !area) return null
+  const active = areas.find((a) => a.key === area)
+  const Page = area === 'community' && process.env.NEXT_PUBLIC_CN_COMMUNITY === '1'
+    ? Community
+    : area === 'saved' ? Saved : active?.Page
+  const intro: Record<string, string> = {
+    notes: '整理课堂笔记，回看重点',
+    resources: '按课程整理教材、文件和链接',
+    planning: '按学习路线打卡，安排课程复习',
+    tools: '使用模板和网站，处理文档、计算绩点、整理引用和复习单词',
+    schedule: '查看近期安排，添加课程与考试',
+    growth: '记录学习经历，跟踪学时与成绩',
+  }
   return (
-    <div className="sv-body" ref={top}>
-      <header className="sv-head">
-        <a
-          href={
-            process.env.NEXT_PUBLIC_CN_CHAT_HOME === '1' ? scopedUrl('/learning/practice') : '#home'
-          }
-          className="sv-brand"
-          aria-current={!Page ? 'page' : undefined}
-          aria-label="DeepTutor 学生首页"
-        >
-          <Image src="/brand/color-logo.png" width={32} height={32} alt="" priority />
-          DeepTutor
-        </a>
-        <nav aria-label="学习工具">
-          <a href={scopedUrl('/learning/practice')}>
-            <MessagesSquare size={16} />
-            课程对话
+    <div className="sv-body" data-area={area} ref={top}>
+      {!embedded && (
+        <header className="sv-head">
+          <a
+            href={
+              process.env.NEXT_PUBLIC_CN_CHAT_HOME === '1' ? scopedUrl('/learning/practice') : '#home'
+            }
+            className="sv-brand"
+            aria-current={!Page ? 'page' : undefined}
+            aria-label="知翎 学生首页"
+          >
+            <Image src="/brand/zhiling-logo.svg" width={32} height={32} alt="" priority />
+            知翎
           </a>
-          {areas.map(({ key, name, Icon }) => (
-            <a key={key} href={'#' + key} aria-current={area === key ? 'page' : undefined}>
-              <Icon size={16} />
-              {name}
+          <nav aria-label="学习工具">
+            <a href={scopedUrl('/learning/practice')}>
+              <MessagesSquare size={16} />
+              课程对话
             </a>
-          ))}
-        </nav>
-        <div className="sv-actions">
-          {area !== 'contests' && (
-            <ContestWatch
-              open={() => {
-                location.hash = 'contests'
-              }}
-            />
-          )}
-          <a href={scopedUrl('/settings')} aria-label="设置">
-            <Settings size={18} />
-          </a>
+            {areas.map(({ key, name, Icon }) => (
+              <a key={key} href={'#' + key} aria-current={area === key ? 'page' : undefined}>
+                <Icon size={16} />
+                {name}
+              </a>
+            ))}
+          </nav>
+          <DeskActions area={area} />
+        </header>
+      )}
+      {!embedded && active && intro[area] && (
+        <div className="sv-intro">
+          <active.Icon size={25} strokeWidth={1.7} aria-hidden="true" />
+          <h1>{active.name}</h1>
+          <p>{intro[area]}</p>
         </div>
-      </header>
-      {Page && area !== 'schedule' && <Today compact />}
+      )}
+      {Page && area !== 'schedule' && area !== 'community' && <Today compact />}
       {Page ? <Page /> : <Home />}
     </div>
   )
 }
-export default function Student() {
+function DeskActions({ area }: { area: string }) {
+  return (
+    <div className="sv-actions">
+      {area !== 'contests' && (
+        <ContestWatch
+          open={() => {
+            location.hash = 'contests'
+          }}
+        />
+      )}
+      <a href={scopedUrl('/settings')} aria-label="设置">
+        <Settings size={18} />
+      </a>
+    </div>
+  )
+}
+
+export default function Student({ inlineArea }: { inlineArea?: string } = {}) {
   const search = useSearchParams()
   const scope = workspaceIdOf(new URLSearchParams(search.toString())) ?? activeWorkspaceId()
+  if (inlineArea !== undefined) {
+    return (
+      <section className="sv sv-inline" aria-label="学习工具区" hidden={!inlineArea}>
+        <StudentProvider key={scope}>
+          {inlineArea && <DeskActions area={inlineArea} />}
+          <Desk inlineArea={inlineArea} />
+        </StudentProvider>
+      </section>
+    )
+  }
   return (
     <main className="sv" aria-label="学生中心">
       <StudentProvider key={scope}>

@@ -25,20 +25,9 @@
   --dt-shadow-md: 0 0 0 1px rgb(255 255 255 / 0.08), 0 3px 6px rgb(0 0 0 / 0.3), 0 9px 24px rgb(0 0 0 / 0.45);
 }
 
-/* The default light theme turns warm: Notion-like warm grey canvas and ink.
-   The brand blue stays, kept for actions and links. */
+/* Use the global light palette, including its neutral focus and input colors. */
 :root[data-ui-layout="modern"].theme-snow {
-  --foreground: #37352f;
-  --card-foreground: #37352f;
-  --popover-foreground: #37352f;
-  --secondary-foreground: #37352f;
-  --accent-foreground: #37352f;
-  --muted-foreground: #6b6965;
-  --secondary: #f8f8f7;
-  --muted: #f1f1ef;
-  --accent: rgb(55 53 47 / 0.06);
-  --border: rgb(55 53 47 / 0.09);
-  --input: rgb(55 53 47 / 0.16);
+  --dt-ink: 20 20 20;
   --shadow-raised: var(--dt-shadow-md);
 }
 

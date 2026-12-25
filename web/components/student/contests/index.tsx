@@ -1,5 +1,6 @@
 'use client'
 
+import { Tooltip } from '@/shared/ui/Tooltip'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import {
   ArrowUpRight,
@@ -40,6 +41,7 @@ import {
 import { Personal, Settings, type Save } from './Settings'
 import { TeamBoard } from './TeamBoard'
 import { Cover } from './Cover'
+import { RacePlan, rankContest } from './RacePlan'
 import { AddDeadline, deadlineName } from './Deadline'
 import styles from './contests.module.css'
 
@@ -81,7 +83,7 @@ function useContestWatch() {
     sent.current = key
     try {
       // Leave all student-specific information behind the logged-in session.
-      const message = new Notification('DeepTutor · 竞赛提醒', {
+      const message = new Notification('知翎 · 竞赛提醒', {
         body: '有新的竞赛动态，请到学生中心查看。',
         tag: 'student-contests',
       })
@@ -109,19 +111,21 @@ function useContestWatch() {
 export function ContestWatch({ open }: { open: () => void }) {
   const { unread } = useContestWatch()
   return (
-    <button
-      type="button"
-      aria-label={'竞赛提醒，未读 ' + unread + ' 条'}
-      title="竞赛提醒"
-      onClick={open}
-    >
-      <Bell className="inline" size={16} />
-      {unread > 0 && <span className="ml-1 text-xs">{unread}</span>}
-    </button>
+    <Tooltip inlineAnchor label="竞赛提醒">
+      <button
+        type="button"
+        aria-label={'竞赛提醒，未读 ' + unread + ' 条'}
+
+        onClick={open}
+      >
+        <Bell className="inline" size={16} />
+        {unread > 0 && <span className="ml-1 text-xs">{unread}</span>}
+      </button>
+    </Tooltip>
   )
 }
 
-const filters = ['为我推荐', '全部竞赛', '全专业'] as const
+const filters = ['为我推荐', '全部竞赛', '全专业', '正在跟进'] as const
 const categories = [
   ['竞赛动态', Newspaper, '关注各学科竞赛的最新公告和备赛信息。'],
   ['赛事发现', Compass, '查找报名时间、参赛方式与活动地点。'],
@@ -151,9 +155,7 @@ function filterList(
   const end = (c: Contest) => timeAt(c.deadline, true) ?? timeAt(c.date, true) ?? far
   const fit = (c: Contest) => matches(c, state).length
   const ranks = (c: Contest) =>
-    Number(end(c) < now) * 4 +
-    Number(filter === '为我推荐' && !isStar(c) && !c.personal) * 2 +
-    Number(filter === '为我推荐' && !c.majors.length)
+    filter === '为我推荐' ? rankContest(c, state, now) : Number(end(c) < now) * 4
   return list
     .filter(c => {
       if (current && (end(c) < now || c.registrationStatus === 'withdrawn')) return false
@@ -170,8 +172,10 @@ function filterList(
           return !c.personal && !c.majors.length
         case '我的收藏':
           return isStar(c)
+        case '正在跟进':
+          return Boolean(state.plans?.['entry:' + c.id])
         case '为我推荐':
-          return fit(c) || isStar(c) || c.personal
+          return fit(c) || isStar(c) || c.personal || !!state.plans?.['entry:' + c.id]
         case '个人竞赛':
           return c.personal
         case '全部竞赛':
@@ -393,6 +397,7 @@ function Details({
         )}
       </div>
       <AddDeadline contest={c} />
+      <RacePlan key={c.id} c={c} state={state} set={set} now={now} calendar stale={stale} />
       {ics && (
         <p className="sv-muted">
           导入日历文件后，报名截止提醒沿用导出时的设置。时间变更后需重新导入。
@@ -489,8 +494,11 @@ export default function Contests() {
     set(p => {
       const tracked = { ...p.tracked }
       delete tracked['entry:' + id]
+      const plans = { ...p.plans }
+      delete plans['entry:' + id]
       return {
         ...p,
+        plans,
         personal: p.personal.filter(item => item.id !== id),
         stars: p.stars.filter(k => k !== id),
         muted: p.muted?.filter(k => k !== id),
@@ -520,18 +528,19 @@ export default function Contests() {
               </button>
             </div>
             {categories.map(([label, Icon]) => (
-              <button
-                type="button"
-                className={styles.tab}
-                aria-current={section === label ? 'page' : undefined}
-                aria-label={label}
-                title={label}
-                key={label}
-                onClick={() => navigate(label)}
-              >
-                <Icon size={17} />
-                <span>{label}</span>
-              </button>
+              <Tooltip inlineAnchor label={label} key={label}>
+                <button
+                  type="button"
+                  className={styles.tab}
+                  aria-current={section === label ? 'page' : undefined}
+                  aria-label={label}
+
+                  onClick={() => navigate(label)}
+                >
+                  <Icon size={17} />
+                  <span>{label}</span>
+                </button>
+              </Tooltip>
             ))}
           </nav>
         </aside>
@@ -778,24 +787,26 @@ export default function Contests() {
                             {c.title}
                           </button>
                         </h3>
-                        <button
-                          type="button"
-                          className={styles.icon}
-                          aria-label={(starred ? '取消收藏' : '收藏') + c.title}
-                          aria-pressed={starred}
-                          title={starred ? '取消收藏' : '收藏'}
-                          onClick={() => {
-                            if (opened && starred && filter === '我的收藏') returnToList()
-                            set(p => ({
-                              ...p,
-                              stars: p.stars.includes(c.id)
-                                ? p.stars.filter(id => id !== c.id)
-                                : [...p.stars, c.id],
-                            }))
-                          }}
-                        >
-                          <Bookmark size={16} fill={starred ? 'currentColor' : 'none'} />
-                        </button>
+                        <Tooltip inlineAnchor label={starred ? '取消收藏' : '收藏'}>
+                          <button
+                            type="button"
+                            className={styles.icon}
+                            aria-label={(starred ? '取消收藏' : '收藏') + c.title}
+                            aria-pressed={starred}
+
+                            onClick={() => {
+                              if (opened && starred && filter === '我的收藏') returnToList()
+                              set(p => ({
+                                ...p,
+                                stars: p.stars.includes(c.id)
+                                  ? p.stars.filter(id => id !== c.id)
+                                  : [...p.stars, c.id],
+                              }))
+                            }}
+                          >
+                            <Bookmark size={16} fill={starred ? 'currentColor' : 'none'} />
+                          </button>
+                        </Tooltip>
                       </div>
                       <p className={styles.date}>
                         <CalendarDays size={14} />
@@ -803,6 +814,12 @@ export default function Contests() {
                       </p>
                       {news && c.summary && !opened && (
                         <p className={styles.summary}>{c.summary}</p>
+                      )}
+                      {state.plans?.['entry:' + c.id] && (
+                        <p className={styles.reason}>
+                          个人进度 · {state.plans['entry:' + c.id].stage} · 清单{' '}
+                          {state.plans['entry:' + c.id].done.length}/4
+                        </p>
                       )}
                       {filter === '为我推荐' && reasons.length > 0 && !c.personal && (
                         <p className={styles.reason}>推荐理由 · {reasons.join('、')}</p>

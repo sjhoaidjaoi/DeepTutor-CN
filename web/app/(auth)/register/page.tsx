@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { group } from "../group";
 import { useTranslation } from "react-i18next";
 import { register, checkIsFirstUser, fetchAuthStatus } from "@/lib/auth";
 
@@ -36,7 +37,7 @@ export default function RegisterPage() {
     setError("");
 
     if (password !== confirmPassword) {
-      setError(t("Passwords do not match"));
+      setError(group ? "两次密码输入不一致" : t("Passwords do not match"));
       return;
     }
 
@@ -46,25 +47,26 @@ export default function RegisterPage() {
     if (result.ok) {
       router.replace("/login?registered=1");
     } else {
-      setError(result.error ?? t("Registration failed"));
+      setError(group ? (result.error === "Username already taken" ? "该账号已注册，请登录或更换账号。" : "请检查账号和密码格式。用户名可用至少两个汉字或三位英文字母、数字。") : result.error ?? t("Registration failed"));
       setLoading(false);
     }
   }
 
   return (
-    <div className="w-full max-w-sm">
+    <div className={group ? "w-full max-w-sm p-4 sm:p-0" : "w-full max-w-sm"}>
       {/* Logo / Title */}
       <div className="text-center mb-8">
         <h1 className="font-serif text-2xl font-semibold text-[var(--foreground)] tracking-tight">
-          DeepTutor
+          知翎{group && " · 学习社区"}
         </h1>
         <p className="mt-1 text-sm text-[var(--muted-foreground)]">
-          {t("Create your account")}
+          {group ? "创建学习账号" : t("Create your account")}
         </p>
       </div>
 
       {/* First-user notice */}
-      {!checkingFirst && isFirst && (
+      {group && !checkingFirst && isFirst && <p className="mb-4 text-center text-sm text-primary">首个账号将成为本机管理员，可处理社区举报。</p>}
+      {!group && !checkingFirst && isFirst && (
         <div className="mb-4 rounded-lg border border-blue-500/30 bg-blue-500/10 px-4 py-3 text-sm text-blue-600 dark:text-blue-400">
           <strong>{t("First user:")}</strong>{" "}
           {t(
@@ -82,7 +84,7 @@ export default function RegisterPage() {
               htmlFor="username"
               className="block text-sm font-medium text-[var(--foreground)] mb-1.5"
             >
-              {t("Email or username")}
+              {group ? "登录账号" : t("Email or username")}
             </label>
             <input
               id="username"
@@ -96,7 +98,7 @@ export default function RegisterPage() {
                          placeholder:text-[var(--muted-foreground)]
                          focus:outline-none focus:ring-2 focus:ring-[var(--primary)] focus:border-transparent
                          transition-shadow text-sm"
-              placeholder="you@example.com"
+              placeholder={group ? "用户名或邮箱" : t("Email or username")}
             />
           </div>
 
@@ -106,7 +108,7 @@ export default function RegisterPage() {
               htmlFor="password"
               className="block text-sm font-medium text-[var(--foreground)] mb-1.5"
             >
-              {t("Password")}
+              {group ? "密码" : t("Password")}
             </label>
             <input
               id="password"
@@ -123,7 +125,7 @@ export default function RegisterPage() {
               placeholder="••••••••"
             />
             <p className="mt-1 text-xs text-[var(--muted-foreground)]">
-              {t("At least 8 characters")}
+              {group ? "至少 8 个字符，最多 72 字节" : t("At least 8 characters")}
             </p>
           </div>
 
@@ -133,7 +135,7 @@ export default function RegisterPage() {
               htmlFor="confirmPassword"
               className="block text-sm font-medium text-[var(--foreground)] mb-1.5"
             >
-              {t("Confirm password")}
+              {group ? "确认密码" : t("Confirm password")}
             </label>
             <input
               id="confirmPassword"
@@ -168,23 +170,23 @@ export default function RegisterPage() {
                        disabled:opacity-50 disabled:cursor-not-allowed
                        transition-opacity"
           >
-            {loading ? t("Creating account…") : t("Create account")}
+            {group ? (loading ? "注册中…" : "注册账号") : loading ? t("Creating account…") : t("Create account")}
           </button>
         </form>
       </div>
 
       <p className="mt-6 text-center text-sm text-[var(--muted-foreground)]">
-        {t("Already have an account?")}{" "}
+        {group ? "已有账号？" : t("Already have an account?")}{" "}
         <Link
           href="/login"
           className="text-[var(--primary)] hover:underline font-medium"
         >
-          {t("Sign in")}
+          {group ? "去登录" : t("Sign in")}
         </Link>
       </p>
 
       <p className="mt-3 text-center text-xs text-[var(--muted-foreground)]">
-        {t("DeepTutor · Agent-Native Learning")}
+        {group ? "仅本机成员可见 · 登录账号与社区昵称分开" : "知翎 · 大学生学习工作台"}
       </p>
     </div>
   );

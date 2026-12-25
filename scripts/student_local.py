@@ -6,14 +6,14 @@ import socket
 import sys
 
 
-def main():
+def main(*, defense=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--home", action="store_true", help="06-W single student home")
     parser.add_argument("--chat", action="store_true", help="06-X course chat and public study tools")
     parser.add_argument("--verify-public", action="store_true",
                         help="06-X isolated browser check against public sources, no model")
-    args = parser.parse_args()
+    args = parser.parse_args(["--chat"] if defense else None)
     if args.verify_public:
         args.chat = args.check = True
     if args.chat:
@@ -24,6 +24,8 @@ def main():
     os.environ.update(NEXT_PUBLIC_CN_CHAT_HOME="1" if args.chat else "0",
                       DEEPTUTOR_CN_LIVE_STUDY="1" if args.chat or args.check else "0",
                       DEEPTUTOR_CN_EXTRACT="1" if args.chat and (not args.check or args.verify_public) else "0")
+    if defense:
+        root, client, ports = defense
     code = tag.replace("-", "").lower()
     os.environ.update(DEEPTUTOR_CN_CET_INDEX="1" if args.home else "0",
                       NEXT_PUBLIC_CN_HOME="1" if args.home else "0")
@@ -34,12 +36,14 @@ def main():
     deps = project / ".pytest_tmp" / "06v-winrt"
     if deps.is_dir():
         sys.path.append(str(deps))
-    os.environ.update(DEEPTUTOR_NEXT_DIST_DIR=f".next-cn{code}-build", DEEPTUTOR_CN_ASSISTANT="0",
-                      DEEPTUTOR_MODEL_RUNTIME_MODE="offline_test", CAMPUS_MODEL_STOP="1",
-                      DEEPTUTOR_MODEL_LIVE_TEST_AUTHORIZED="0", NEXT_TELEMETRY_DISABLED="1")
+    dist = ".next-cn06x-smart" if defense else f".next-cn{code}-build"
+    os.environ.update(DEEPTUTOR_NEXT_DIST_DIR=dist, NEXT_TELEMETRY_DISABLED="1")
     from scripts import cn_study_precision as s
-    profile = None if args.check else project / "data" / f"student-local-{code}"
-    root = s.tutor.prepare("check", tag=tag, offline_root=profile)
+    if not defense:
+        os.environ.update(DEEPTUTOR_CN_ASSISTANT="0", DEEPTUTOR_MODEL_RUNTIME_MODE="offline_test",
+                          CAMPUS_MODEL_STOP="1", DEEPTUTOR_MODEL_LIVE_TEST_AUTHORIZED="0")
+        profile = None if args.check else project / "data" / f"student-local-{code}"
+        root = s.tutor.prepare("check", tag=tag, offline_root=profile)
     print(tag, root, flush=True)
     if not (root / "seed.done").exists():
         s.tutor.web.seed(root, term=tag)
@@ -71,8 +75,15 @@ def main():
                 if args.chat:
                     from deeptutor.services.cn_study import contest_live
                     stack.callback(contest_live.start(feeds))
-        print("仅限本机，模型已关闭。请勿存放敏感信息。", flush=True)
-        s.tutor.web.serve(root, args.check, False, batch=tag, ports=ports,
+        if defense:
+            from deeptutor.services.cn_study import lesson_agents, team_ai
+            for module in (lesson_agents, team_ai):
+                stack.callback(setattr, module, "provider", module.provider)
+                module.provider = client
+            print("本机答辩版 · 对话模型按任务选择，资料增强只用百炼。请勿输入敏感信息。", flush=True)
+        else:
+            print("仅限本机，模型已关闭。请勿存放敏感信息。", flush=True)
+        s.tutor.web.serve(root, args.check, False, batch=tag, ports=ports, dist_dir=dist,
                           browser_script=project / "web/tests/e2e" / (
                               "student-public.cjs" if args.verify_public else "student.cjs"))
 

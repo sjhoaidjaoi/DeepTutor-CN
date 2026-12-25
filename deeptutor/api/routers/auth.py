@@ -1365,11 +1365,8 @@ async def logout(request: Request, response: Response) -> dict:
 @router.post("/register", status_code=status.HTTP_201_CREATED)
 async def register(body: RegisterRequest, request: Request, response: Response) -> dict:
     """
-    Bootstrap-only registration.
-
-    Public endpoint that creates the *first* admin account when the user store
-    is empty. Once an admin exists, this endpoint is closed; further accounts
-    must be created by an admin via ``POST /api/auth/users``.
+    Bootstrap the first account. Further accounts require an administrator
+    except in the opt-in, origin-checked local learning community.
 
     Only available when AUTH_ENABLED=true.
     """
@@ -1408,19 +1405,31 @@ async def register(body: RegisterRequest, request: Request, response: Response) 
             "is_admin": False,
         }
 
-    # Standard mode — only allowed before the first admin exists.
+    # Only the separate loopback study group allows subsequent self-registration.
+    from deeptutor.services.cn_study.community import local_origin
+
+    community = local_origin()
+    if community:
+        if request.headers.get("origin") != community:
+            raise HTTPException(status_code=403, detail="请从本机社区页面注册")
+        if len(body.password.encode("utf-8")) > 72:
+            raise HTTPException(status_code=422, detail="密码过长，请缩短至 72 字节以内")
+
     from deeptutor.multi_user.identity import USERS_FILE
     from deeptutor.multi_user.store import locked
 
     with locked(USERS_FILE.parent):
-        if not is_first_user():
+        first = is_first_user()
+        if not first and not community:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Self-registration is closed. Ask an administrator to create your account.",
             )
 
         existing = {u["username"] for u in list_users()}
-        if body.username in existing:
+        if body.username in existing or (
+            community and body.username.casefold() in {name.casefold() for name in existing}
+        ):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Username already taken",
@@ -1434,13 +1443,13 @@ async def register(body: RegisterRequest, request: Request, response: Response) 
             user_id = str(item.get("id") or "")
             role = str(item.get("role") or "user")
             break
-    logger.info(f"First user (admin) registered: '{body.username}'")
+    logger.info("Account registered, role=%s", role)
     return {
         "ok": True,
         "user_id": user_id,
         "username": body.username,
         "role": role,
-        "is_first_user": True,
+        "is_first_user": first,
         "is_admin": role == "admin",
     }
 

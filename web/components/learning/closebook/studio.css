@@ -1,0 +1,402 @@
+.studio {
+  --ink: #17181a;
+  --edge: #e4e7ec;
+  --hint: #5c6470;
+  --soft: #f7f9fc;
+  --choice: #eff5ff;
+  color-scheme: light;
+  --accent: #245acd;
+  color: var(--ink);
+  background: #fff;
+  min-height: 100vh;
+  font:
+    16px/1.65 'Microsoft YaHei',
+    sans-serif;
+}
+.studio * {
+  box-sizing: border-box;
+}
+.studio header,
+.studio main {
+  width: min(1090px, 91%);
+  margin: auto;
+}
+.studio header,
+.studio footer,
+.studio .step,
+.studio .entries button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+}
+.studio header {
+  padding: 17px 0;
+  border-bottom: 1px solid var(--edge);
+}
+.studio header b,
+.studio button,
+.studio footer span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.studio header b {
+  font-size: 24px;
+  letter-spacing: 3px;
+}
+.studio header button {
+  margin-left: auto;
+  background: none;
+  border: 0;
+  font-size: 14px;
+}
+.studio h1 {
+  font-size: clamp(30px, 3.2vw, 49px);
+  letter-spacing: -1.3px;
+  line-height: 1.25;
+  margin: 0 0 10px;
+  outline: 0;
+}
+.studio em {
+  color: var(--accent);
+  font-style: normal;
+}
+.studio .intro {
+  padding: 3.8vh 0 3vh;
+}
+.studio p,
+.studio h2,
+.studio h3 {
+  margin: 0;
+}
+.studio h2 {
+  font-size: 21px;
+  line-height: 1.5;
+  margin: 8px 0 23px;
+}
+.studio .sheet {
+  border: 1px solid var(--edge);
+  box-shadow: 0 5px 22px rgb(20 30 50 / 4%);
+  border-radius: 22px;
+  overflow: hidden;
+  background: #fff;
+  display: grid;
+  grid-template-columns: 35% 1fr;
+}
+.studio .art,
+.studio article,
+.studio .receipt {
+  padding: clamp(24px, 3vw, 44px);
+}
+.studio article > p {
+  font-size: 18px;
+  margin-top: 18px;
+}
+.studio .art {
+  display: flex;
+  flex-direction: column;
+  background: var(--soft);
+  color: var(--ink);
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+}
+.studio .art b {
+  font-size: 23px;
+  letter-spacing: 5px;
+}
+.studio .art small,
+.studio .step {
+  letter-spacing: 1.5px;
+  font-weight: bold;
+  font-size: 13px;
+}
+.studio .art small {
+  color: var(--hint);
+}
+.studio .art svg {
+  width: 100%;
+  margin: auto;
+}
+.studio .step span {
+  display: flex;
+  gap: 4px;
+}
+.studio .step i {
+  width: 36px;
+  height: 5px;
+  background: var(--edge);
+  border-radius: 9px;
+}
+.studio .step .lit {
+  background: var(--accent);
+}
+.studio .four,
+.studio .three {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(4, 1fr);
+}
+.studio .three {
+  grid-template-columns: repeat(3, 1fr);
+}
+.studio button {
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  padding: 11px 6px;
+  border: 1px solid #d9dde3;
+  color: inherit;
+  background: white;
+  border-radius: 11px;
+}
+.studio button:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.studio button:hover:not(:disabled) {
+  border-color: var(--accent);
+  box-shadow: 0 2px 0 var(--accent);
+}
+.studio .four button {
+  font-size: 21px;
+}
+.studio .four small {
+  font: 14px monospace;
+}
+.studio .certainty {
+  font-size: 14px;
+  font-weight: bold;
+  margin: 22px 0 9px;
+}
+.studio button[aria-pressed='true'] {
+  background: var(--choice);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.studio .primary {
+  background: var(--accent);
+  color: #fff;
+  width: 100%;
+  margin-top: 24px;
+  padding: 14px;
+}
+.studio .primary:disabled {
+  background: #eef0f3;
+  color: var(--hint);
+  cursor: default;
+  border-color: transparent;
+}
+.studio footer {
+  font-size: 13px;
+  color: var(--hint);
+  padding: 24px 0;
+}
+.studio .entries button {
+  width: 100%;
+  margin-bottom: 12px;
+  padding: 24px;
+}
+.studio .entries b {
+  font-size: 19px;
+}
+.studio .report {
+  grid-template-columns: 56% 1fr;
+}
+.studio .receipt {
+  background: var(--soft);
+}
+.studio .receipt .four {
+  margin: 14px 0 20px;
+}
+.studio .receipt h2 {
+  margin-bottom: 10px;
+}
+.studio .report p,
+.studio .compare {
+  font-size: 15px;
+  margin: 6px 0 12px;
+}
+.studio details,
+.studio .task {
+  border-bottom: 1px dashed #cdd3db;
+  padding: 8px 0;
+}
+.studio summary {
+  cursor: pointer;
+  padding: 9px 0;
+}
+.studio strong {
+  color: var(--accent);
+  float: right;
+}
+.studio .ok {
+  color: #167557;
+}
+.studio .experiment {
+  margin-top: 24px;
+}
+.studio .experiment button {
+  font-size: 14px;
+}
+.studio .compare {
+  background: var(--choice);
+  padding: 10px 15px;
+  border-radius: 10px;
+}
+.studio .print {
+  background: none;
+  border: 0;
+  width: 100%;
+  font-size: 14px;
+}
+.studio .paper {
+  display: none;
+}
+@media (max-width: 850px) {
+  .studio .sheet {
+    grid-template-columns: 1fr;
+  }
+  .studio .art {
+    flex-direction: row;
+    padding: 0 22px;
+    height: 92px;
+  }
+  .studio .art svg {
+    width: 98px;
+    margin: 0;
+  }
+  .studio .art b {
+    font-size: 18px;
+  }
+  .studio .art small:last-child,
+  .studio header small {
+    display: none;
+  }
+  .studio footer {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .studio .entries button {
+    flex-wrap: wrap;
+    padding: 16px;
+  }
+}
+@media (max-width: 600px) {
+  .studio em {
+    display: block;
+  }
+  .studio .intro {
+    padding: 20px 0;
+  }
+  .studio .intro p {
+    font-size: 14px;
+  }
+  .studio .art {
+    height: 64px;
+    padding: 0 16px;
+  }
+  .studio .art svg {
+    width: 72px;
+  }
+  .studio .art small {
+    font-size: 11px;
+  }
+  .studio .art b {
+    font-size: 15px;
+    letter-spacing: 1px;
+  }
+  .studio article,
+  .studio .receipt {
+    padding: 18px 14px;
+  }
+  .studio article > p {
+    font-size: 16px;
+    margin-top: 10px;
+  }
+  .studio h2 {
+    font-size: 18px;
+    margin-bottom: 14px;
+  }
+  .studio article .four {
+    grid-template-columns: 1fr 1fr;
+  }
+  .studio .four button {
+    font-size: 18px;
+    padding: 8px 3px;
+  }
+  .studio .three,
+  .studio .four {
+    gap: 6px;
+  }
+  .studio .three button {
+    font-size: 14px;
+    padding: 10px 2px;
+  }
+  .studio .certainty {
+    margin: 14px 0 6px;
+  }
+  .studio .primary {
+    margin-top: 14px;
+  }
+  .studio summary {
+    font-size: 14px;
+    display: flow-root;
+  }
+  .studio .entries button {
+    display: grid;
+    gap: 6px;
+    text-align: left;
+  }
+}
+@media print {
+  @page {
+    margin: 14mm;
+  }
+  .studio {
+    background: white;
+    min-height: auto;
+    font-size: 11pt;
+  }
+  .studio button,
+  .studio .experiment,
+  .studio .receipt .four,
+  .studio header button,
+  .studio footer,
+  .studio details > *:not(summary) {
+    display: none !important;
+  }
+  .studio .report,
+  .studio .paper {
+    display: block;
+    border: none;
+    box-shadow: none;
+  }
+  .studio .report article,
+  .studio .receipt,
+  .studio .intro,
+  .studio header {
+    padding: 8px 0;
+  }
+  .studio main,
+  .studio header {
+    width: 100%;
+  }
+  .studio .receipt {
+    background: white;
+  }
+  .studio .task,
+  .studio summary,
+  .studio details {
+    padding: 4px 0;
+  }
+  .studio .paper {
+    margin-top: 18px;
+    line-height: 2;
+  }
+  .studio h1 {
+    font-size: 24px;
+  }
+}

@@ -9,6 +9,9 @@ export type Course = {
   team_stream_available?: boolean
   team_model_available?: boolean
   cloud_available?: boolean
+  photo_available?: boolean
+  dialog_model?: string
+  dialog_models?: { conversation?: string; reasoning?: string }
   streaming?: boolean
   grading_available?: boolean
   timed_attempt?: boolean
@@ -144,6 +147,51 @@ export type Session = {
   explanation: { id: string; solution: string; steps: string[] } | null
 }
 
+export type PhotoResult = {
+  answer: string
+  continuation?: string
+  roles?: string[]
+  summary?: string
+  mode: 'general' | 'textbook' | 'miss' | 'unclear'
+  refs: { filename: string; page: number; quote: string }[]
+}
+
+export async function askPhoto(
+  workspace: string, course: string, image: string, book: string, question: string, signal: AbortSignal,
+  stage: (value: string) => void, continuation?: string, onText?: (chunk: string, reset: boolean) => void
+): Promise<PhotoResult> {
+  const url = scopedUrl('/api/question-notebook/practice/cn/v1/courses/' + course + '/photo-question', workspace)
+  const res = await apiFetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Study-Photo': 'confirmed', 'X-Study-Joint': 'confirmed' },
+    body: JSON.stringify({ image: image.split(',')[1] || '', book, question, continuation }),
+    signal,
+    cache: 'no-store',
+  })
+  if (!res.ok) throw new Error(String(res.status))
+  if (!res.body || !res.headers.get('content-type')?.includes('ndjson')) throw new Error('502')
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
+  let buffer = ''
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) throw new Error('502')
+      const lines = (buffer + value).split('\n')
+      buffer = lines.pop()!
+      for (const line of lines) {
+        if (!line.trim()) continue
+        const event = JSON.parse(line)
+        if (event.error) throw new Error(String(event.error))
+        if (event.stage) stage(event.stage)
+        if (event.reset || typeof event.delta === "string") onText?.(event.delta || "", !!event.reset)
+        if (event.result) return event.result
+      }
+    }
+  } finally {
+    reader.releaseLock()
+  }
+}
+
 export async function uploadLesson(scope: string, course: Course, file: File) {
   const target = scopedUrl(
     '/api/question-notebook/practice/cn/v1/courses/' +
@@ -156,7 +204,7 @@ export async function uploadLesson(scope: string, course: Course, file: File) {
   body.append('file', file)
   const res = await apiFetch(target, { method: 'POST', body })
   if (!res.ok) throw new Error(String(res.status))
-  return res.json() as Promise<{ pages: number; added: number }>
+  return res.json() as Promise<{ pages: number; added: number; filename: string; kb: string }>
 }
 
 export async function study<T>(scope: string, path: string, body?: object): Promise<T> {

@@ -3,6 +3,7 @@
 import { Suspense, useCallback, useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { group, groupHome } from "../group";
 import { useTranslation } from "react-i18next";
 import { login, fetchAuthStatus, checkIsFirstUser } from "@/lib/auth";
 import {
@@ -35,7 +36,7 @@ function LoginPageContent() {
     // If already authenticated, skip login
     fetchAuthStatus().then((status) => {
       if (status?.authenticated) {
-        router.replace(resolvedNext());
+        router.replace(group && !searchParams.get('next') ? groupHome : resolvedNext());
         return;
       }
       // No users registered yet — send straight to the registration page
@@ -43,7 +44,7 @@ function LoginPageContent() {
         if (first) router.replace("/register");
       });
     });
-  }, [router, resolvedNext]);
+  }, [router, resolvedNext, searchParams]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -53,33 +54,38 @@ function LoginPageContent() {
     const result = await login(username, password);
 
     if (result.ok) {
+      if (group && !result.mustChangePassword) {
+        const dest = resolvedNext();
+        window.location.replace(!searchParams.get("next") || dest === "/" || dest === "/learning/practice" ? groupHome : dest);
+        return;
+      }
       // A password an admin assigned is temporary by definition — send the
       // owner straight to the form rather than letting them settle in with it.
       router.replace(
         result.mustChangePassword ? "/profile?change=1" : resolvedNext(),
       );
     } else {
-      setError(t(result.error ?? "Login failed"));
+      setError(group ? "登录失败，请检查账号与密码，或稍后再试。" : t(result.error ?? "Login failed"));
       setLoading(false);
     }
   }
 
   return (
-    <div className="w-full max-w-sm">
+    <div className={group ? "w-full max-w-sm p-4 sm:p-0" : "w-full max-w-sm"}>
       {/* Logo / Title */}
       <div className="text-center mb-8">
         <h1 className="font-serif text-2xl font-semibold text-[var(--foreground)] tracking-tight">
-          DeepTutor
+          知翎{group && " · 学习社区"}
         </h1>
         <p className="mt-1 text-sm text-[var(--muted-foreground)]">
-          {t("Sign in to your account")}
+          {group ? "欢迎回来" : t("Sign in to your account")}
         </p>
       </div>
 
       {/* Registered success notice */}
       {registered && (
         <div className="mb-4 rounded-lg border border-green-500/30 bg-green-500/10 px-4 py-3 text-sm text-green-600 dark:text-green-400">
-          {t("Account created! Sign in to continue.")}
+          {group ? "注册成功，请用新账号登录。" : t("Account created! Sign in to continue.")}
         </div>
       )}
 
@@ -92,7 +98,7 @@ function LoginPageContent() {
               htmlFor="username"
               className="block text-sm font-medium text-[var(--foreground)] mb-1.5"
             >
-              {t("Email or username")}
+              {group ? "登录账号" : t("Email or username")}
             </label>
             <input
               id="username"
@@ -106,7 +112,7 @@ function LoginPageContent() {
                          placeholder:text-[var(--muted-foreground)]
                          focus:outline-none focus:ring-2 focus:ring-[var(--primary)] focus:border-transparent
                          transition-shadow text-sm"
-              placeholder="you@example.com"
+              placeholder={group ? "用户名或邮箱" : t("Email or username")}
             />
           </div>
 
@@ -116,7 +122,7 @@ function LoginPageContent() {
               htmlFor="password"
               className="block text-sm font-medium text-[var(--foreground)] mb-1.5"
             >
-              {t("Password")}
+              {group ? "密码" : t("Password")}
             </label>
             <input
               id="password"
@@ -151,23 +157,23 @@ function LoginPageContent() {
                        disabled:opacity-50 disabled:cursor-not-allowed
                        transition-opacity"
           >
-            {loading ? t("Signing in…") : t("Sign in")}
+            {group ? (loading ? "登录中…" : "登录") : loading ? t("Signing in…") : t("Sign in")}
           </button>
         </form>
       </div>
 
       <p className="mt-6 text-center text-sm text-[var(--muted-foreground)]">
-        {t("Don't have an account?")}{" "}
+        {group ? "还没有账号？" : t("Don't have an account?")}{" "}
         <Link
           href="/register"
           className="text-[var(--primary)] hover:underline font-medium"
         >
-          {t("Create one")}
+          {group ? "注册账号" : t("Create one")}
         </Link>
       </p>
 
       <p className="mt-3 text-center text-xs text-[var(--muted-foreground)]">
-        {t("DeepTutor · Agent-Native Learning")}
+        {group ? "仅本机成员可见 · 登录账号与社区昵称分开" : "知翎 · 大学生学习工作台"}
       </p>
     </div>
   );

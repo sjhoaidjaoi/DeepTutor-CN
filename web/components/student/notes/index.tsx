@@ -1,11 +1,13 @@
 'use client'
 
+import { Tooltip } from '@/shared/ui/Tooltip'
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowDown,
   ArrowUp,
   BookOpen,
   FolderPlus,
+  Send,
   Import,
   Plus,
   Search,
@@ -13,6 +15,8 @@ import {
   Trash2,
   Pin,
   FileText,
+  PanelLeft,
+  Files,
 } from 'lucide-react'
 import { useSection } from '../shared'
 import {
@@ -42,6 +46,7 @@ export default function Notes() {
   const [dialog, setDialog] = useState<'add' | 'edit' | null>(null)
   const [title, setTitle] = useState('')
   const [parent, setParent] = useState('')
+  const [compactList, showList] = useState(false)
   const [focus, setFocus] = useState(false)
   const [message, setMessage] = useState('')
   const file = useRef<HTMLInputElement>(null)
@@ -122,6 +127,7 @@ export default function Notes() {
       ) {
         reset()
         setBook(item.book)
+        showList(false)
         requestAnimationFrame(() =>
           document.querySelector<HTMLInputElement>('[aria-label="笔记标题"]')?.focus()
         )
@@ -202,14 +208,25 @@ export default function Notes() {
       )}
       {!focus && (
         <div className="sv-row sv-n-head">
+          <button className="sv-n-toggle" aria-expanded={compactList} onClick={() => showList(!compactList)}>
+            <PanelLeft size={16} /> 目录
+          </button>
           <button className="sv-primary" onClick={() => add()}>
             <Plus size={16} /> 新建笔记
           </button>
-          <button onClick={() => bookDialog(false)}>
-            <FolderPlus size={16} /> 新建笔记本
+          {process.env.NEXT_PUBLIC_CN_COMMUNITY === '1' && page && !page.trash && (
+            <button onClick={() => {
+              save({ ...state, current: page.id })
+              location.hash = 'community?view=compose&kind=note'
+            }}>
+              <Send size={15} /> 分享笔记
+            </button>
+          )}
+          <button className="sv-n-folder" aria-label="新建笔记本" onClick={() => bookDialog(false)}>
+            <FolderPlus size={16} /> <span>新建笔记本</span>
           </button>
-          <button onClick={() => file.current?.click()}>
-            <Import size={15} /> 导入 Markdown
+          <button aria-label="导入 Markdown" onClick={() => file.current?.click()}>
+            <Import size={15} /> <span>导入 Markdown</span>
           </button>
           <input
             type="file"
@@ -230,7 +247,10 @@ export default function Notes() {
               aria-label="搜索笔记"
               placeholder="搜索标题、正文或 #标签"
               value={query}
-              onChange={e => setQuery(e.target.value)}
+              onChange={e => {
+                setQuery(e.target.value)
+                showList(!!e.target.value)
+              }}
             />
           </label>
         </div>
@@ -286,12 +306,12 @@ export default function Notes() {
           )}
         </form>
       )}
-      <div className="sv-n-grid">
+      <div className="sv-n-grid" data-list-open={compactList}>
         {!focus && (
           <aside className="sv-card sv-n-shelf" aria-label="笔记导航">
             <nav aria-label="笔记范围">
               <button aria-pressed={filter === 'all' && !book} onClick={reset}>
-                全部
+                <Files size={13} /> 全部
               </button>
               <button
                 aria-pressed={filter === 'star'}
@@ -319,35 +339,40 @@ export default function Notes() {
             </div>
             <div className="sv-n-scroll" aria-label="笔记本目录">
               {books.map(b => (
-                <button
-                  key={b.id}
-                  type="button"
-                  className="sv-n-item"
-                  aria-pressed={book === b.id}
-                  title={path(books, b.id)
+                <Tooltip
+                  inlineAnchor
+                  label={path(books, b.id)
                     .map(b => b.title)
                     .join(' / ')}
-                  style={{ paddingLeft: 8 + Math.min(6, path(books, b.id).length - 1) * 14 }}
-                  draggable
-                  onDragStart={e => {
-                    drag.current = { type: 'book', id: b.id }
-                    e.dataTransfer.setData('text/plain', b.id)
-                  }}
-                  onDragEnd={() => (drag.current = null)}
-                  onDragOver={e => e.preventDefault()}
-                  onDrop={e => {
-                    e.preventDefault()
-                    drop(b.id, 'book')
-                  }}
-                  onClick={() => {
-                    reset()
-                    setBook(b.id)
-                  }}
+                  key={b.id}
                 >
-                  <BookOpen size={15} />
-                  <span>{b.title}</span>
-                  <small>{state.pages.filter(p => p.book === b.id && !p.trash).length}</small>
-                </button>
+                  <button
+                    type="button"
+                    className="sv-n-item"
+                    aria-pressed={book === b.id}
+
+                    style={{ paddingLeft: 8 + Math.min(6, path(books, b.id).length - 1) * 14 }}
+                    draggable
+                    onDragStart={e => {
+                      drag.current = { type: 'book', id: b.id }
+                      e.dataTransfer.setData('text/plain', b.id)
+                    }}
+                    onDragEnd={() => (drag.current = null)}
+                    onDragOver={e => e.preventDefault()}
+                    onDrop={e => {
+                      e.preventDefault()
+                      drop(b.id, 'book')
+                    }}
+                    onClick={() => {
+                      reset()
+                      setBook(b.id)
+                    }}
+                  >
+                    <BookOpen size={15} />
+                    <span>{b.title}</span>
+                    <small>{state.pages.filter(p => p.book === b.id && !p.trash).length}</small>
+                  </button>
+                </Tooltip>
               ))}
             </div>
             <div className="sv-n-label">
@@ -374,29 +399,32 @@ export default function Notes() {
             </div>
             <div className="sv-n-scroll">
               {pages.map(p => (
-                <button
-                  key={p.id}
-                  type="button"
-                  className="sv-n-item"
-                  title={nameOf(p)}
-                  aria-pressed={p.id === page?.id}
-                  draggable={!p.trash}
-                  onDragStart={e => {
-                    drag.current = { type: 'page', id: p.id }
-                    e.dataTransfer.setData('text/plain', p.id)
-                  }}
-                  onDragEnd={() => (drag.current = null)}
-                  onDragOver={e => e.preventDefault()}
-                  onDrop={e => {
-                    e.preventDefault()
-                    drop(p.id, 'page')
-                  }}
-                  onClick={() => save({ ...state, current: p.id })}
-                >
-                  {p.pinned ? <Pin size={15} /> : <FileText size={15} />}
-                  <span>{nameOf(p)}</span>
-                  {p.star && <Star size={14} fill="currentColor" color="#d99819" />}
-                </button>
+                <Tooltip inlineAnchor label={nameOf(p)} key={p.id}>
+                  <button
+                    type="button"
+                    className="sv-n-item"
+
+                    aria-pressed={p.id === page?.id}
+                    draggable={!p.trash}
+                    onDragStart={e => {
+                      drag.current = { type: 'page', id: p.id }
+                      e.dataTransfer.setData('text/plain', p.id)
+                    }}
+                    onDragEnd={() => (drag.current = null)}
+                    onDragOver={e => e.preventDefault()}
+                    onDrop={e => {
+                      e.preventDefault()
+                      drop(p.id, 'page')
+                    }}
+                    onClick={() => {
+                      if (save({ ...state, current: p.id })) showList(false)
+                    }}
+                  >
+                    {p.pinned ? <Pin size={15} /> : <FileText size={15} />}
+                    <span>{nameOf(p)}</span>
+                    {p.star && <Star size={14} fill="currentColor" color="#d99819" />}
+                  </button>
+                </Tooltip>
               ))}
             </div>
             {!!pages.length && (

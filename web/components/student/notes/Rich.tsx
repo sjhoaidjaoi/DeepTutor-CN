@@ -56,64 +56,67 @@ export default function Rich({ body, change, select, exit }: Props) {
         if (text) editor.insertInlineContent(text)
       }}
     >
-      <div className="sv-row" onMouseDown={e => e.preventDefault()}>
-        <button
-          onClick={() =>
-            editor.updateBlock(editor.getTextCursorPosition().block, { type: 'paragraph' })
-          }
-        >
-          正文
-        </button>
-        {([1, 2, 3] as const).map(level => (
+      <details>
+        <summary>格式</summary>
+        <div className="sv-row" onMouseDown={e => e.preventDefault()}>
           <button
-            key={level}
             onClick={() =>
-              editor.updateBlock(editor.getTextCursorPosition().block, {
-                type: 'heading',
-                props: { level },
-              })
+              editor.updateBlock(editor.getTextCursorPosition().block, { type: 'paragraph' })
             }
           >
-            H{level}
+            正文
           </button>
-        ))}
-        <button onClick={() => editor.toggleStyles({ bold: true })}>
-          <b>加粗</b>
-        </button>
-        <button onClick={() => editor.toggleStyles({ italic: true })}>
-          <i>斜体</i>
-        </button>
-        <button
-          onClick={() =>
-            editor.updateBlock(editor.getTextCursorPosition().block, { type: 'bulletListItem' })
-          }
-        >
-          列表
-        </button>
-        <button
-          onClick={() =>
-            editor.insertBlocks(
-              [
-                {
-                  type: 'table',
-                  content: {
-                    type: 'tableContent',
-                    headerRows: 1,
-                    rows: [{ cells: ['概念', '说明'] }, { cells: ['', ''] }, { cells: ['', ''] }],
+          {([1, 2, 3] as const).map(level => (
+            <button
+              key={level}
+              onClick={() =>
+                editor.updateBlock(editor.getTextCursorPosition().block, {
+                  type: 'heading',
+                  props: { level },
+                })
+              }
+            >
+              H{level}
+            </button>
+          ))}
+          <button onClick={() => editor.toggleStyles({ bold: true })}>
+            <b>加粗</b>
+          </button>
+          <button onClick={() => editor.toggleStyles({ italic: true })}>
+            <i>斜体</i>
+          </button>
+          <button
+            onClick={() =>
+              editor.updateBlock(editor.getTextCursorPosition().block, { type: 'bulletListItem' })
+            }
+          >
+            列表
+          </button>
+          <button
+            onClick={() =>
+              editor.insertBlocks(
+                [
+                  {
+                    type: 'table',
+                    content: {
+                      type: 'tableContent',
+                      headerRows: 1,
+                      rows: [{ cells: ['概念', '说明'] }, { cells: ['', ''] }, { cells: ['', ''] }],
+                    },
                   },
-                },
-              ],
-              editor.getTextCursorPosition().block,
-              'after'
-            )
-          }
-        >
-          表格
-        </button>
-      </div>
-      <p className="sv-muted">
-        富文本会规范化 Markdown 格式，首次修改前自动留存原稿。粘贴仅保留文字。
-      </p>
+                ],
+                editor.getTextCursorPosition().block,
+                'after'
+              )
+            }
+          >
+            表格
+          </button>
+        </div>
+        <p className="sv-muted">
+          富文本会规范化 Markdown 格式，首次修改前自动留存原稿。粘贴仅保留文字。
+        </p>
+      </details>
       <BlockNoteViewRaw
         editor={editor}
         formattingToolbar={false}

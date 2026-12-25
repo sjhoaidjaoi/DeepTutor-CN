@@ -1,0 +1,366 @@
+/* Shared frame for hash-addressed student tools. */
+main.sv {
+  --sv-accent: var(--primary);
+  --sv-hover: var(--accent);
+  background: var(--studio-desk);
+}
+.sv .sv-body {
+  padding-inline: var(--studio-gutter);
+  scrollbar-gutter: auto;
+}
+.sv .sv-body > * {
+  max-width: var(--studio-content);
+}
+.sv .sv-sync {
+  font-size: 12px;
+  padding: 6px var(--studio-gutter);
+  font-variant-numeric: tabular-nums;
+}
+.sv .sv-body > .sv-head {
+  padding: 10px 0;
+  gap: 12px;
+  background: var(--studio-desk);
+  min-height: 64px;
+  margin-bottom: 26px;
+  border-color: var(--input);
+}
+.sv .sv-head .sv-brand {
+  font-size: 20px;
+  letter-spacing: -0.75px;
+  gap: 7px;
+}
+.sv .sv-head nav {
+  min-width: 0;
+}
+.sv .sv-head nav a {
+  padding: 9px clamp(6px, 0.8vw, 14px);
+  font-size: 14px;
+  font-weight: 500;
+  border-radius: 8px;
+  color: var(--studio-ink);
+}
+.sv .sv-head nav a[aria-current] {
+  font-weight: 650;
+  color: var(--primary);
+  background: var(--studio-wash);
+}
+.sv .sv-head nav a:hover,
+.sv .sv-actions a:hover {
+  color: var(--primary);
+}
+.sv .sv-intro {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 22px;
+}
+.sv .sv-intro > svg {
+  color: var(--primary);
+}
+.sv .sv-intro h1 {
+  font-size: var(--studio-title);
+  font-weight: 660;
+  letter-spacing: -0.03em;
+  line-height: 1.35;
+}
+.sv .sv-intro p {
+  color: var(--sv-faint);
+  padding-left: 10px;
+  font-size: 14px;
+}
+.sv .sv-body > .sv-card {
+  margin-bottom: var(--studio-gap);
+}
+.sv .sv-card {
+  border-radius: var(--studio-md);
+  padding: clamp(16px, 1.8vw, 26px);
+  background: var(--card);
+  box-shadow: 0 2px 3px rgb(16 45 40 / 2%);
+}
+.sv .sv-body > .sv-stack {
+  gap: var(--studio-gap);
+}
+.sv-stack .sv-card > * + * {
+  margin-top: 16px;
+}
+.sv-stack .sv-card h2 {
+  font-size: 18px;
+  letter-spacing: -0.02em;
+  font-weight: 650;
+}
+.sv-stack .sv-card > .sv-row > h2 {
+  margin-right: auto;
+}
+.sv-stack .sv-card > .sv-row {
+  gap: 12px;
+}
+.sv-stack .sv-card > form > label {
+  min-width: 0;
+  gap: 7px;
+  color: var(--studio-ink);
+  font-weight: 520;
+}
+.sv-stack :is(button, .sv-btn, select, input:not([type='checkbox'], [type='radio']), textarea) {
+  min-height: var(--studio-control);
+  font-size: 14px;
+  border-radius: var(--studio-sm);
+  border-color: var(--input);
+  background: var(--card);
+}
+.sv-stack .sv-card :is(input, select, textarea) {
+  max-width: 100%;
+  color: var(--foreground);
+  font-weight: 400;
+}
+.sv-stack .sv-card textarea {
+  line-height: 1.75;
+  padding: 12px 14px;
+  background: var(--background);
+}
+.sv-stack .sv-card input[type='file'] {
+  min-width: 0;
+  font-size: 12px;
+  color: var(--sv-faint);
+}
+.sv-stack input::file-selector-button {
+  padding: 6px 10px;
+  background: var(--studio-wash);
+  color: var(--primary);
+  border: 1px solid var(--studio-edge);
+  border-radius: 6px;
+  margin-right: 8px;
+  cursor: pointer;
+}
+.sv-stack :is(.sv-btn, button):enabled:hover,
+.sv-stack label.sv-btn:hover {
+  background: var(--studio-wash);
+  border-color: var(--studio-edge);
+  color: var(--primary);
+}
+.sv .sv-body .sv-primary {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border: 1px solid transparent;
+  border-radius: var(--studio-sm);
+  padding: 7px 14px;
+  font-weight: 550;
+}
+.sv .sv-body .sv-primary:enabled:hover {
+  background: color-mix(in srgb, var(--primary) 87%, var(--foreground));
+}
+.sv-stack .sv-muted,
+.sv-stack .sv-item {
+  line-height: 1.75;
+  font-size: 14px;
+}
+.sv-stack .sv-card > [role='status']:empty {
+  display: none;
+}
+.sv-stack .sv-card > [role='status']:not(:empty) {
+  border-left: 3px solid var(--primary);
+  padding: 8px 12px;
+  background: var(--studio-wash);
+}
+.sv-stack .sv-item {
+  gap: 14px;
+  padding: 12px 0;
+}
+.sv-stack .sv-card > form:has(label) {
+  background: var(--studio-desk);
+  border-radius: 9px;
+  padding: 16px;
+}
+.sv-stack .sv-card > form > label:not(:has(input[type='number'], input[type='checkbox'])) {
+  flex: 1 1 145px;
+}
+.sv-stack .sv-card > form :where(input, select):not([type='checkbox'], [type='number']) {
+  min-width: 0;
+  width: 100%;
+}
+.sv-stack .sv-card > form.sv-row > :is(input, select) {
+  flex: 1 1 150px;
+}
+.sv .sv-loading {
+  margin-top: 12vh;
+  text-align: center;
+  color: var(--sv-faint);
+}
+.sv-loading::before {
+  display: inline-block;
+  content: '';
+  border: 2px solid var(--studio-edge);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  width: 16px;
+  height: 16px;
+  margin-right: 8px;
+  vertical-align: -0.2em;
+  animation: sv-load 900ms linear infinite;
+}
+@keyframes sv-load {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.sv .sv-blank {
+  padding: 36px 12px;
+  border-block-start: 1px dashed var(--border);
+  font-size: 14px;
+  color: var(--sv-faint);
+  text-align: center;
+}
+.sv .sv-metrics {
+  display: flex;
+  gap: clamp(28px, 6vw, 100px);
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--sv-faint);
+}
+.sv-metrics span {
+  display: block;
+  margin-bottom: 2px;
+}
+.sv-metrics strong {
+  color: var(--primary);
+  font-size: 29px;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+}
+.sv [data-area='schedule'] .sv-stack > .sv-card:first-child {
+  background: var(--studio-wash);
+  border-color: var(--studio-edge);
+}
+.sv [data-area='schedule'] .sv-stack > section:first-child b {
+  color: var(--primary);
+  font-size: 16px;
+}
+.sv [data-area='resources'] .sv-stack .sv-row a {
+  color: var(--primary);
+  text-decoration-color: var(--studio-edge);
+  text-underline-offset: 4px;
+}
+.sv [data-area='resources'] label.sv-row {
+  padding: 8px 0;
+}
+.sv [data-area='resources'] label.sv-row:has(input:checked) {
+  color: var(--primary);
+}
+.sv .sh {
+  --sh-soft: var(--studio-wash);
+  --sh-blue: var(--primary);
+}
+.sv .sh :is(.sh-papers, .sh-agenda) {
+  background: var(--card);
+  border-radius: var(--studio-md);
+}
+@media (min-width: 980px) {
+  .sv [data-area='tools'] > .sv-stack {
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    align-items: start;
+  }
+  .sv [data-area='tools'] .sv-stack > .study-templates {
+    grid-column: 1 / -1;
+  }
+  .sv [data-area='tools'] .sv-stack > .study-templates + section {
+    grid-row: span 2;
+  }
+  .sv [data-area='tools'] .sv-stack > .study-templates + section textarea {
+    min-height: 225px;
+  }
+  .sv [data-area='tools'] .sv-stack > section:last-child {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 1140px) {
+  .sv .sv-body > .sv-head {
+    margin-bottom: 20px;
+    gap: 8px;
+  }
+  .sv .sv-head nav {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .sv .sv-head nav a {
+    padding: 8px 0;
+    text-align: center;
+    justify-content: center;
+    font-size: 13px;
+  }
+}
+@media (max-width: 860px) {
+  .sv .sv-head nav a {
+    flex-direction: column;
+    gap: 4px;
+  }
+  .sv .sv-intro p {
+    font-size: 13px;
+  }
+}
+@media (max-width: 639px) {
+  .sv .sv-head nav {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: 100%;
+  }
+  .sv .sv-head nav a {
+    padding: 8px 2px;
+    font-size: 12px;
+    gap: 4px;
+    flex-direction: row;
+  }
+  .sv .sv-head nav a svg {
+    width: 15px;
+  }
+  .sv .sv-body > .sv-head {
+    padding-block: 4px 9px;
+    margin-bottom: 16px;
+  }
+  .sv .sv-intro {
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+  .sv .sv-intro p {
+    padding: 0;
+    flex-basis: 100%;
+  }
+  .sv-stack .sv-card > .sv-row {
+    gap: 10px;
+  }
+  .sv-stack .sv-card > form:has(label) {
+    padding: 12px;
+  }
+  .sv-stack .sv-card > form > label:not(:has(input[type='number'], input[type='checkbox'])) {
+    flex-basis: 100%;
+  }
+  .sv-stack .sv-card > form > button.sv-primary {
+    width: 100%;
+  }
+  .sv .sv-sync {
+    font-size: 11px;
+  }
+}
+@media (max-width: 380px) {
+  .sv .sv-head nav a {
+    flex-direction: column;
+  }
+}
+
+.sv .sv-body:is([data-area='exams'],[data-area='contests'],[data-area='schedule']) {
+  --studio-content: 100%;
+  padding-inline: clamp(12px, 2.2vw, 44px);
+}
+.sv .sv-body[data-area='exams'] .cet-reader { max-width: none; width:100%; container: sheet / inline-size; }
+@container sheet (min-width: 1150px) {
+  .sv .cet-reader .ex-answers:not(.cet-words):has(> button:nth-child(4):last-child) {
+    display:grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+}
+
+.sv .doc-convert button[aria-pressed=true] {background:var(--studio-wash);color:var(--primary);border-color:var(--studio-edge)}
+.sv .sv-body[data-area=documents] .doc-convert {display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+.sv .sv-body[data-area=documents] input[type=file] {border:1px dashed var(--studio-edge);padding:32px 18px;background:var(--studio-wash);width:100%;height:auto}
+.sv .sv-body:is([data-area=planning],[data-area=tools],[data-area=growth]) .sv-row a {color:var(--primary);margin-right:12px}
+.sv .sv-body[data-area=planning] input[type=number] {width:94px}

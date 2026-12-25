@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 312 100">
+<defs>
+  <linearGradient id="wing" x1="0" y1="1" x2="0.85" y2="0">
+    <stop stop-color="#2444e8"/><stop offset=".54" stop-color="#2878ff"/><stop offset="1" stop-color="#1ac6e4"/>
+  </linearGradient>
+  <linearGradient id="leaf" x2=".2" y2="1">
+    <stop stop-color="#559bff"/><stop offset="1" stop-color="#344af0"/>
+  </linearGradient>
+</defs>
+<path fill="url(#leaf)" d="M7 36Q6 32 11 33C32 36 45 47 46 66L46 91C42 83 32 78 22 75Q17 73 16 68Z"/>
+<path fill="url(#wing)" d="M51 90V61C51 37 67 24 91 15Q96 13 95 18L91 34Q89 41 83 44L66 54L84 49Q88 48 87 52L83 64Q82 70 75 73Q57 80 51 90Z"/>
+<path fill="#ff9c39" d="M39 7Q40 3 42 7C44 16 47 19 56 21Q60 22 56 24C47 26 44 29 42 38Q40 42 39 38C37 29 34 26 25 24Q21 22 25 21C34 19 37 16 39 7Z"/><g transform="translate(110 0)"><g fill="none" stroke="#2959dc" stroke-width="7.6" stroke-linecap="round" stroke-linejoin="round">
+<path d="M15 13Q13 24 6 33M13 23H41M26 23V44Q26 69 6 85M5 48H43M25 58L43 78M54 82V23H86V82M55 76H85"/>
+<path d="M105 39Q117 28 124 13L143 35M120 37L127 44M108 54H140L124 76M115 69L133 86"/>
+<path d="M150 19H166V79Q166 87 155 84M149 35L154 44M148 68L164 54M176 19H193V79Q193 87 182 84M176 35L181 44M175 68L191 54"/>
+</g></g></svg>

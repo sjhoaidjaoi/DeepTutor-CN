@@ -43,6 +43,12 @@ CREATE TABLE IF NOT EXISTS lesson_pages (
     owner TEXT NOT NULL, citation TEXT NOT NULL, digest TEXT NOT NULL, body TEXT NOT NULL,
     PRIMARY KEY(owner,citation), FOREIGN KEY(owner,citation) REFERENCES citations(owner,id) ON DELETE CASCADE
 );
+CREATE TABLE IF NOT EXISTS material_tests (
+    owner TEXT NOT NULL, course_id TEXT NOT NULL, book TEXT NOT NULL, updated INTEGER NOT NULL,
+    payload TEXT NOT NULL, PRIMARY KEY(owner,course_id,book),
+    FOREIGN KEY(owner,course_id) REFERENCES courses(owner,id),
+    FOREIGN KEY(owner,book) REFERENCES citations(owner,id) ON DELETE CASCADE
+);
 CREATE TABLE IF NOT EXISTS drills (
     owner TEXT NOT NULL, course_id TEXT NOT NULL, id TEXT NOT NULL, payload TEXT NOT NULL,
     PRIMARY KEY(owner, course_id, id), FOREIGN KEY(owner, course_id) REFERENCES courses(owner,id)

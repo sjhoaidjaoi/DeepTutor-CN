@@ -60,7 +60,8 @@ async function main() {
         await nav.getByText('竞赛发现').waitFor()
         await nav.getByText('四六级真题').click()
         await page.locator('.cet-gallery').waitFor()
-        await page.locator('.sv-brand').click()
+        await page.getByRole('link', { name: '返回课程对话' }).click()
+        await page.getByLabel('向课程提问', { exact: true }).waitFor()
         await page.getByRole('button', { name: '学习工具', exact: true }).click()
         await page.getByRole('navigation', { name: '全部学习工具' }).getByText('竞赛发现').click()
         await page.getByRole('region', { name: '竞赛中心' }).waitFor()
@@ -124,6 +125,32 @@ async function main() {
         2
       )
       await shot('schedule')
+      if (chat) {
+        const api = new URL('/api/question-notebook/practice/cn/v1/student', url).href
+        const desk = await (await page.request.get(api + '/desk')).json()
+        const { revision, data } = desk.sections.schedule
+        const deadline = {
+          id: 'campus-deadline', name: '校园算法赛', kind: '报名截止', at: date,
+          weeks: 1, minutes: 1, place: '', contest: { id: 'campus', deadline: date, scope: 'campus' },
+        }
+        const saved = await page.request.post(api + '/save', {
+          headers: { 'X-Student-Identity': desk.identity },
+          data: { area: 'schedule', revision, data: { ...data, rows: [...data.rows, deadline] } },
+        })
+        assert.equal(saved.status(), 200)
+        await page.goto(process.argv[2])
+        await page.getByText('今天想学点什么？').first().waitFor()
+        const jump = page.getByRole('navigation', { name: '继续学习' }).getByRole('link', { name: /校园算法赛/ })
+        await jump.waitFor()
+        assert.ok((await jump.innerText()).includes(date + '（仅日期）'))
+        await shot('next-deadline')
+        await jump.click()
+        const start = page.getByLabel('课表起始日')
+        await start.waitFor()
+        assert.equal(await start.inputValue(), date)
+        await page.locator('.sv-item').getByText(/校园算法赛/).first().waitFor()
+        console.log('CHECK course homepage to date-only registration deadline in timetable')
+      }
     })
     await run('growth', async () => {
       await go('growth')
@@ -144,12 +171,14 @@ async function main() {
       await btn('保存资源').click()
       await btn('下载 study.md').waitFor()
       await sync()
-      const [file] = await Promise.all([page.waitForEvent('download'), btn('项目答辩 PPT').click()])
-      assert.match(file.suggestedFilename(), /pptx$/)
+      const [file] = await Promise.all([page.waitForEvent('download'), btn('下载 study.md').click()])
+      assert.equal(file.suggestedFilename(), 'study.md')
       await shot('resources')
     })
     await run('tools', async () => {
       await go('tools')
+      const [deck] = await Promise.all([page.waitForEvent('download'), btn('项目答辩 PPT').click()])
+      assert.match(deck.suggestedFilename(), /pptx$/)
       await page.getByLabel('选择文档').setInputFiles({
         name: 'test.png',
         mimeType: 'image/png',
@@ -271,6 +300,17 @@ async function main() {
     { stdio: 'inherit' }
   )
   assert.equal(prev.status, 0)
+  if (chat) {
+    const calendar = spawnSync(process.execPath, [path.join(__dirname, 'student-contest-calendar.cjs')], {
+      stdio: 'inherit',
+      env: {
+        ...process.env,
+        WEB_BASE_URL: new URL(url).origin,
+        CONTEST_CALENDAR_EVIDENCE: process.env.DEEPTUTOR_HOME,
+      },
+    })
+    assert.equal(calendar.status, 0)
+  }
 }
 main().catch(e => {
   console.error(e)

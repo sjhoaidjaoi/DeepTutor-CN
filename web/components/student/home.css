@@ -69,8 +69,7 @@
 .sv .sh {
   max-width: 1250px;
   padding: 4px 0 20px;
-  --sh-soft: light-dark(#f4f7fc, #1e2634);
-  --sh-blue: light-dark(#1c58c8, #a3c4ff);
+  --sh-soft: var(--studio-wash);
 }
 .sh-hero,
 .sh-discover {
@@ -84,15 +83,21 @@
   align-items: stretch;
   flex-direction: column;
   gap: 10px;
-  border-radius: 22px;
-  background:
-    radial-gradient(ellipse at 97% 0%, #8de2db52, transparent 49%),
-    linear-gradient(118deg, light-dark(#e8f1ff, #1b2b4c), light-dark(#f2f6ff, #262c3d));
-  border: 1px solid #83a7f32e;
+  border-radius: var(--studio-md);
+  background: var(--sh-soft);
+  border: 1px solid var(--studio-edge);
+}
+@media (min-width: 560px) {
+  .sh .sv-welcome {
+    background: url('/brand/campus.svg') right 26px top 6px / 178px auto no-repeat, var(--sh-soft);
+  }
+  .sh .sv-welcome h1 {
+    padding-right: 180px;
+  }
 }
 .sh-kicker {
   font-weight: 600;
-  color: var(--sh-blue);
+  color: var(--primary);
 }
 .sh h1 {
   font-weight: 700;
@@ -101,18 +106,19 @@
   margin: 0 0 2px;
 }
 .sh form {
-  background: var(--background);
-  border-radius: 15px;
+  background: var(--card);
+  border-radius: var(--studio-md);
   padding: 14px 15px 11px;
-  box-shadow:
-    0 4px 12px #1537720a,
-    0 0 0 1px #527fc825;
+  border: 1px solid var(--input);
+  box-shadow: var(--studio-shadow);
+  transition: border-color var(--studio-fast), box-shadow var(--studio-fast);
   flex: 1;
   display: flex;
   flex-direction: column;
 }
 .sh form:focus-within {
-  box-shadow: 0 0 0 2px #6794deaa;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--studio-wash);
 }
 .sh form textarea {
   padding: 0;
@@ -132,19 +138,19 @@
   font-size: 13px;
 }
 .sh form button {
-  background: #235dc8;
-  color: #fff;
+  background: var(--primary);
+  color: var(--primary-foreground);
   border-color: transparent;
-  border-radius: 22px;
+  border-radius: var(--studio-sm);
   font-weight: 550;
   padding-inline: 16px;
 }
 .sh form button:hover {
-  background: #194fae;
+  background: color-mix(in srgb, var(--primary) 88%, var(--foreground));
 }
 .sh .sh-prompts {
   gap: 12px;
-  color: var(--sh-blue);
+  color: var(--primary);
   flex-wrap: wrap;
 }
 .sh .sh-prompts button {
@@ -163,7 +169,8 @@
   display: flex;
   flex-direction: column;
   border: 1px solid var(--sv-line);
-  border-radius: 20px;
+  border-radius: var(--studio-md);
+  background: var(--card);
   padding: 22px 24px;
   gap: 13px;
 }
@@ -173,7 +180,7 @@
   gap: 9px;
 }
 .sh-title h2 svg {
-  color: var(--sh-blue);
+  color: var(--primary);
 }
 .sh-title a,
 .sh-paper-title a {
@@ -204,8 +211,8 @@
 }
 .sh-week [aria-current],
 .sh-week [aria-current] b {
-  background: #235dc8;
-  color: white;
+  background: var(--primary);
+  color: var(--primary-foreground);
 }
 .sh-agenda .sv-card {
   flex: 1;
@@ -227,7 +234,7 @@
   background: var(--sh-soft);
   font-size: 13px;
   border-radius: 9px;
-  color: var(--sh-blue);
+  color: var(--primary);
   font-weight: 550;
 }
 .sh-links {
@@ -246,16 +253,16 @@
   font-size: 13px;
 }
 .sh-links svg {
-  color: var(--sh-blue);
+  color: var(--primary);
 }
 .sh-links a:nth-child(3n + 2) svg {
-  color: light-dark(#16817a, #69c9c0);
+  color: var(--studio-copper);
 }
 .sh-links a:nth-child(3n) svg {
-  color: light-dark(#7854b7, #c6acff);
+  color: var(--studio-blue);
 }
 .sh-discover {
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: clamp(28px, 5vw, 72px);
 }
 .sh-discover .sh-title {
@@ -266,26 +273,26 @@
   font-size: 16px;
 }
 .sh-level {
-  border-radius: 14px;
+  border-radius: var(--studio-md);
   padding: 14px 18px;
-  background: var(--sh-soft);
+  background: color-mix(in srgb, var(--studio-blue) 8%, var(--card));
   margin: 12px 0;
 }
 .sh-level-1 {
-  background: light-dark(#f2faf7, #152c29);
+  background: var(--sh-soft);
 }
 .sh-paper-title span {
   width: 46px;
   height: 46px;
-  border-radius: 50%;
+  border-radius: var(--studio-md);
   display: grid;
   place-items: center;
-  background: light-dark(#dce9fc, #233d5d);
-  color: var(--sh-blue);
+  background: color-mix(in srgb, var(--studio-blue) 14%, var(--card));
+  color: var(--studio-blue);
 }
 .sh-level-1 .sh-paper-title span {
-  background: light-dark(#d2efe7, #234843);
-  color: light-dark(#207b6f, #abefe1);
+  background: var(--studio-wash);
+  color: var(--primary);
 }
 .sh-paper-title {
   gap: 14px;
@@ -338,6 +345,10 @@
 .sh-contest svg {
   width: 100%;
   height: 100%;
+}
+.sh-contest > div:nth-child(2) {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .sh-contest p {
   margin-top: 4px;
@@ -438,6 +449,29 @@
   }
 }
 @media (max-width: 440px) {
+  .sh-links {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .sh form > div,
+  .sh-title,
+  .sh-paper-title {
+    flex-wrap: wrap;
+  }
+  .sh-sets {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sh-contest {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .sh-contest > div:first-child {
+    grid-row: span 2;
+  }
+  .sh-contest small {
+    margin: 0;
+    justify-self: start;
+    white-space: normal;
+  }
   .sv .sv-head nav a svg {
     display: none;
   }

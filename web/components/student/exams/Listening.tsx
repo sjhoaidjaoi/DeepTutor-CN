@@ -2,11 +2,13 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Play, Pause, Square } from 'lucide-react'
+import { Loop, type Cues } from './Loop'
 import type { Question } from './domain'
 
 const clock = (s: number) =>
   String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(Math.floor(s % 60)).padStart(2, '0')
 const started = 'cet-audio-start'
+
 function audioHost(value?: string) {
   if (!value?.startsWith('https://')) return ''
   try {
@@ -16,7 +18,7 @@ function audioHost(value?: string) {
   }
 }
 
-export function Listening({ q }: { q: Question }) {
+export function Listening({ q, cues }: { q: Question; cues?: Cues }) {
   const audio = useRef<HTMLAudioElement>(null)
   const speech = useRef<SpeechSynthesisUtterance | null>(null)
   const [playing, play] = useState(false)
@@ -65,7 +67,9 @@ export function Listening({ q }: { q: Question }) {
       // Set the remote URL only after this specific listening track has been requested.
       if (error || !a.hasAttribute('src')) a.src = url
       a.playbackRate = speed
-      void a.play().catch(() => {
+      void a.play().catch((err: unknown) => {
+        // Pausing before buffering completes cancels play(). Reloading would erase the loop.
+        if (err instanceof DOMException && err.name === 'AbortError') return
         warn(
           text
             ? '录音加载失败，请检查网络或使用本地朗读。'
@@ -187,6 +191,7 @@ export function Listening({ q }: { q: Question }) {
           ))}
         </select>
       </div>
+      {url && <Loop key={url} audio={audio} cues={cues} />}
       {url && <p className="sv-muted">播放时将从 {audioHost(url)} 加载录音。</p>}
       {error && (
         <div className="sv-muted" role="status">

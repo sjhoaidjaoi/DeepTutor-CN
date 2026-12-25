@@ -1,4 +1,5 @@
 "use client";
+import { useLibraryTitle } from "@/components/learning/practice/materialActions";
 
 import { FeaturePage, PageHeader, pageActionClass, pageGridClass } from '@/components/layout/FeaturePage'
 import { knowledgeBaseRef } from "@/lib/knowledge-helpers";
@@ -117,11 +118,12 @@ export default function KnowledgeHome({
     return counts;
   }, [kbs]);
 
+  const titleFor = useLibraryTitle();
   const filteredKbs = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return kbs;
-    return kbs.filter((kb) => kb.name.toLowerCase().includes(q));
-  }, [kbs, query]);
+    return kbs.filter((kb) => kb.name.toLowerCase().includes(q) || titleFor(kb.name).toLowerCase().includes(q));
+  }, [kbs, query, titleFor]);
 
   const groupedProviders = useMemo(
     () => ({
@@ -404,8 +406,8 @@ export default function KnowledgeHome({
                         <div className="min-w-0 flex-1 pt-0.5">
                           <div className="flex items-center gap-2">
                             <StatusDot kb={kb} />
-                            <span className="truncate text-[14px] font-medium text-[var(--foreground)]">
-                              {kb.name}
+                            <span title={kb.name} className="line-clamp-2 min-w-0 break-all text-[14px] font-semibold text-[var(--foreground)]">
+                              {titleFor(kb.name)}
                             </span>
                             {kb.is_default && (
                               <Star

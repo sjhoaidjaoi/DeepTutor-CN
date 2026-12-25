@@ -346,7 +346,7 @@ function Saved({ initial, children }: { initial: Snapshot; children: ReactNode }
         <span role="status">{status}</span> ·{' '}
         {quota.enabled
           ? quota.tier + ' · 今日 AI ' + quota.used + '/' + quota.daily
-          : '本机模式 · AI 未开启'}
+          : '本机模式'}
       </div>
       {error && (
         <div role="alert" className="sv-card">
@@ -392,14 +392,20 @@ const actions = {
   schedule: ['制定复习计划'],
   resources: ['梳理学习路线'],
 }
-export function Assistant({ task, context }: { task: keyof typeof actions; context: string }) {
-  const [open, toggle] = useState(false),
-    [text, edit] = useState(''),
+export function Assistant({ task, context, customPreview = false }: {
+  task: keyof typeof actions; context: string; customPreview?: boolean
+}) {
+  const [open, toggle] = useState(customPreview),
+    [text, edit] = useState(customPreview ? context : ''),
     [answer, setAnswer] = useState(''),
     [busy, setBusy] = useState(false)
-  const { quota, consume } = useContext(Context)!
+  const desk = useContext(Context)
+  const quota = desk?.quota
+  const consume = () => desk?.consume()
   const request = useStudentRequest()
-  const allowed = quota.enabled && quota.tasks.includes(task) && quota.used < quota.daily
+  const limited = quota?.tier === '北京百炼'
+  const tooLong = limited ? new TextEncoder().encode(text.trim()).length > 3200 : text.length > 8000
+  const allowed = quota?.enabled && quota.tasks.includes(task) && quota.used < quota.daily
   async function submit() {
     setBusy(true)
     try {
@@ -423,7 +429,7 @@ export function Assistant({ task, context }: { task: keyof typeof actions; conte
   }
   return (
     <div className="sv-assistant">
-      <button
+      {!customPreview && <button
         onClick={() => {
           if (!open) fill(actions[task][0])
           toggle(!open)
@@ -432,25 +438,28 @@ export function Assistant({ task, context }: { task: keyof typeof actions; conte
         aria-expanded={open}
       >
         <Sparkles size={15} /> 学习助手
-      </button>
+      </button>}
       {open && (
         <section className="sv-card">
-          <div className="sv-row">
+          {!customPreview && <div className="sv-row">
             {actions[task].map(a => (
               <button type="button" key={a} onClick={() => fill(a)}>
                 {a}
               </button>
             ))}
-          </div>
+          </div>}
+          {customPreview && <p>请检查以下题目与订正稿，移除个人信息。批改意见只供参考。</p>}
           <textarea
             rows={5}
             aria-label="发送内容预览"
             value={text}
             maxLength={8000}
-            onChange={e => edit(e.target.value)}
+            disabled={busy}
+            onChange={e => { edit(e.target.value); setAnswer('') }}
           />
           <small>
-            仅处理预览区的内容，最多 8000 字。
+            {tooLong && '内容超过上限，请删减后再发送。'}
+            {limited ? '北京百炼仅处理预览区内容，最多 3200 字节（约 1000 个汉字）。' : '仅处理预览区的内容，最多 8000 字。'}
             {allowed
               ? '确认发送后由平台模型处理，请移除个人信息。'
               : '模型未开放或额度不足，可复制提示词。'}
@@ -464,11 +473,11 @@ export function Assistant({ task, context }: { task: keyof typeof actions; conte
             >
               复制提示词
             </button>
-            <button type="button" disabled={!allowed || busy || !text.trim()} onClick={submit}>
+            <button type="button" disabled={!allowed || busy || !text.trim() || tooLong} onClick={submit}>
               {busy ? '正在生成…' : '确认发送 · 1 次'}
             </button>
           </div>
-          {answer && <p className="whitespace-pre-wrap">{answer}</p>}
+          {answer && <p role="status" className="whitespace-pre-wrap [overflow-wrap:anywhere]">{answer}</p>}
         </section>
       )}
     </div>

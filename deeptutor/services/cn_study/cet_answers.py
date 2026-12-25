@@ -11,6 +11,12 @@ from .sources import _pdf_lock
 
 _DIGITS = str.maketrans("一二三", "123")
 _SUITE = re.compile(r"第\s*([一二三123])\s*套")
+_BOUNDARY = re.compile(r"第\s*([一二三四五六七八九十0-9０-９?？�□]{0,3})\s*套")
+# Only ignore an explicit standalone cross-reference warning, never a heading
+# that also contains an answer, key or continuation marker.
+_CAUTION = re.compile(
+    r"(?m)^[ \t]*(?:说明|注意)[：:][ \t]*请勿(?:参照|参考)[ \t]*第[ \t]*[一二三123][ \t]*套[。 \t\r]*$"
+)
 _DATE = re.compile(r"(20\d\d)\s*年\s*(\d{1,2})\s*月")
 _REASON = re.compile(
     r"^(\d{1,2})\.[ \t]*(?:([a-zA-Z-]+)[ \t]+\(([A-Z])\)|([A-Z]))[ \t]*—[ \t]*",
@@ -65,7 +71,7 @@ def _pdf(data: bytes) -> str:
 
 
 def _matches(text, paper):
-    heading = text[:200].translate(_DIGITS)
+    heading = _CAUTION.sub("", text)[:200].translate(_DIGITS)
     date = _DATE.search(heading)
     level = re.search(r"([四六])级", heading)
     return (
@@ -100,19 +106,22 @@ def _table(text):
             letters.append(token)
 
 
+def _same_suite(text, number):
+    """Stop before a different or unreadable suite, preserving original offsets."""
+    text = _CAUTION.sub(lambda m: " " * len(m[0]), text)
+    for suite in _BOUNDARY.finditer(text):
+        if suite[1].translate(_DIGITS) != str(number):
+            return "" if suite.start() < 90 else text[:suite.start()]
+    return text
+
+
 def _embedded(text, number):
     markers = list(re.finditer(r"(?m)^(?:KEYS\b|[^\n]{0,42}答案速查)", text))
     if len(markers) != 1:
         return
     tail = text[markers[0].start():]
     # Later pages can append another edition after a valid answer block.
-    for suite in _SUITE.finditer(tail.translate(_DIGITS)):
-        if int(suite[1]) != number:
-            if suite.start() < 90:
-                return
-            tail = tail[:suite.start()]
-            break
-    yield from _table(tail)
+    yield from _table(_same_suite(tail, number))
 
 
 def _markdown(text, number, keys, notes, models):
@@ -240,7 +249,7 @@ def parse(files: dict[str, bytes], paper: dict, questions: list[dict], original:
         else:
             text = _pdf(data)
             if _matches(text, paper):
-                _paired(text, keys, notes, models)
+                _paired(_same_suite(text, paper["paper"]), keys, notes, models)
     output = {}
     for question in questions:
         n = question["position"]

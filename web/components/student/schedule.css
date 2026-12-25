@@ -1,0 +1,93 @@
+.school-import {
+  display: grid;
+  gap: 16px;
+}
+.school-import textarea {
+  width: 100%;
+  min-height: 90px;
+}
+.school-import [role='alert'] {
+  color: #ae5411;
+}
+.sv .school-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+  margin: 20px 0;
+  min-height: 240px;
+}
+.sv .school-week section {
+  padding: 10px;
+  border-right: 1px solid var(--border);
+  min-width: 0;
+  text-align: center;
+}
+.sv .school-week section:last-child {
+  border: 0;
+}
+.sv .school-week h3 {
+  padding: 10px 0;
+  font-size: 15px;
+  margin: 0 0 12px;
+}
+.sv .school-week small,
+.sv .school-week span {
+  color: var(--muted-foreground);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.sv .school-week [data-today='true'] {
+  background: var(--studio-wash);
+}
+.sv .school-week [data-today='true'] h3 {
+  color: var(--primary);
+}
+.sv .school-week article {
+  text-align: left;
+  border-left: 3px solid var(--primary);
+  border-radius: 7px;
+  background: var(--secondary);
+  padding: 10px;
+  overflow-wrap: anywhere;
+  margin-bottom: 8px;
+}
+.sv .school-week article[data-kind='考试'] {
+  border-color: #ef8b28;
+}
+.sv .school-week article[data-kind='复习'] {
+  border-color: #139d87;
+}
+.sv .school-week strong {
+  display: block;
+  margin: 4px 0;
+}
+.sv-body[data-area='schedule'] > .sv-stack {
+  container: calendar / inline-size;
+}
+@container calendar (max-width:950px) {
+  .sv .school-week {
+    grid-template-columns: 100%;
+  }
+  .sv .school-week section {
+    display: grid;
+    grid-template-columns: 84px 1fr;
+    align-items: center;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    padding: 4px 10px;
+  }
+  .sv .school-week h3 {
+    margin: 0;
+    font-size: 14px;
+  }
+  .sv .school-week article {
+    grid-column: 2;
+    margin: 4px;
+  }
+}
+
+.sv .school-import button[aria-pressed=true] {background:var(--studio-wash);color:var(--primary);border-color:var(--studio-edge)}
+.sv .school-import a {color:var(--primary)}
+.sv .school-import small {color:var(--muted-foreground)}

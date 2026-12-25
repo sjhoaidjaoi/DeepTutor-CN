@@ -49,7 +49,7 @@ const EngineDetail = dynamic(
 const CreateKbModal = dynamic(() => import("./CreateKbModal"));
 const ConnectKiwixModal = dynamic(() => import("./ConnectKiwixModal"));
 
-export default function KnowledgePage() {
+export default function KnowledgePage({ embedded = false }: { embedded?: boolean } = {}) {
   const { t } = useTranslation();
   const router = useRouter();
   const routeParams = useParams<{ kbName?: string }>();
@@ -214,7 +214,7 @@ export default function KnowledgePage() {
   const urlSection =
     view === "home" && homeSection === "knowledge-engines" ? "engines" : null;
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (embedded || typeof window === "undefined") return;
     if (
       initialKb === urlKb &&
       searchParams.get("engine") === urlEngine &&
@@ -233,7 +233,7 @@ export default function KnowledgePage() {
     router.replace(search ? `${pathname}?${search}` : pathname, {
       scroll: false,
     });
-  }, [initialKb, router, searchParams, urlKb, urlEngine, urlSection]);
+  }, [embedded, initialKb, router, searchParams, urlKb, urlEngine, urlSection]);
 
   const handleCreate = useCallback(
     async (params: {

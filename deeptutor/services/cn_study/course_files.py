@@ -228,7 +228,7 @@ def _structured(text,kind):
         yield " / ".join(v for _,v in path),pending,False
 
 
-def passages(db, scope, selected=""):
+def passages(db, scope, selected="", *, documents_in_scope=None):
     """Read each visible source once, and never use unlinked pages as candidates."""
     sql = ("SELECT c.*,p.body FROM citations c LEFT JOIN lesson_pages p ON p.owner=c.owner "
            "AND p.citation=c.id AND p.digest=c.digest WHERE c.owner=? AND c.course_id=? " +
@@ -238,6 +238,8 @@ def passages(db, scope, selected=""):
     total = 0
     for row in db.execute(sql, args):
         doc = row["kb"],row["filename"],row["digest"]
+        if documents_in_scope is not None and doc not in documents_in_scope:
+            continue
         if doc not in documents:
             documents[doc] = None
             try:

@@ -88,6 +88,57 @@ class StudentStore:
             return {r["area"]: dict(revision=r["revision"], data=json.loads(r["data"]))
                     for r in con.execute("SELECT * FROM documents WHERE owner=?", (self.owner,))}
 
+    def next_steps(self):
+        """Only expose counts and the nearest active contest deadline to chat."""
+        summary = dict(drafts=0, revisions=0, deadline=None)
+        with self.connect() as con:
+            if not con:
+                return summary
+            # Extract only the lengths/flags, never the content of a student's answer.
+            exam = con.execute("""
+                SELECT CASE WHEN json_type(data, '$.drafts')='array'
+                            THEN json_array_length(data, '$.drafts') ELSE 0 END +
+                       CASE WHEN json_type(data, '$.run')='object'
+                             AND json_extract(data, '$.run.finished') IS NULL
+                             AND json_extract(data, '$.run.folio') IS NOT NULL THEN 1 ELSE 0 END,
+                       (SELECT count(*) FROM json_each(documents.data, '$.revisions')
+                        WHERE CASE WHEN type='object' THEN json_type(value, '$.done')='false' END)
+                FROM documents WHERE owner=? AND area='exams'""", (self.owner,)).fetchone()
+            if exam:
+                summary.update(drafts=exam[0], revisions=exam[1])
+            agenda = con.execute("SELECT data FROM documents WHERE owner=? AND area='schedule'",
+                                 (self.owner,)).fetchone()
+        if not agenda:
+            return summary
+        doc = json.loads(agenda[0])
+        rows = doc.get("rows") if isinstance(doc, dict) else None
+        current = now()
+        limit = current + timedelta(days=7)
+        closest = None
+        for row in rows if isinstance(rows, list) else []:
+            if not isinstance(row, dict) or row.get("done") or row.get("kind") != "报名截止":
+                continue
+            name, at = row.get("name"), row.get("at")
+            if not isinstance(name, str) or not name.strip() or not isinstance(at, str):
+                continue
+            try:
+                date = datetime.fromisoformat(at)
+                if date.tzinfo is None:
+                    date = date.replace(tzinfo=CN)
+                if len(at) == 10:
+                    date = date.replace(hour=23, minute=59, second=59)
+                    if date.date() > limit.date():
+                        continue
+                elif date > limit or "T" not in at:
+                    continue
+                if date < current or (closest and closest <= date):
+                    continue
+            except (ValueError, OverflowError):
+                continue
+            closest = date
+            summary["deadline"] = {"name": name.strip()[:120], "at": at}
+        return summary
+
     def save(self, area, revision, data):
         raw = json.dumps(data, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
         if area not in SECTIONS or len(raw.encode()) > LIMIT:

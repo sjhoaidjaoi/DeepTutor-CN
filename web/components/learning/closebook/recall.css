@@ -1,0 +1,118 @@
+.qr-analysis {
+  margin: 18px 0 8px;
+  border-block: 1px solid var(--qt-line);
+  padding: 12px 0 18px;
+}
+.qt-shell .qr-analysis .qt-link {
+  min-height: 28px;
+  padding: 0 4px;
+}
+.qr-cells {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+  margin: 12px 0;
+}
+.qt-shell .qr-cells button {
+  display: grid;
+  justify-items: start;
+  justify-content: stretch;
+  gap: 3px;
+  padding: 11px 9px;
+  text-align: left;
+  line-height: 1.4;
+  font-size: 13px;
+}
+.qt-shell .qr-cells button:disabled {
+  opacity: 1;
+  color: #646e7d;
+  background: #fafbfc;
+}
+.qr-cells b {
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+}
+.qr-cells button:first-child:not(:disabled) b {
+  color: #ac401e;
+}
+.qt-shell .qr-cells button[aria-pressed='true'] {
+  background: #f1f6ff;
+  border-color: var(--qt-blue);
+  color: var(--qt-blue);
+}
+.qr-prompt {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px;
+  border-radius: 10px;
+  background: var(--qt-pale);
+  color: #23458a;
+  font-size: 14px;
+}
+.qr-prompt span {
+  flex: 1 1 185px;
+}
+.qt-shell .qr-dialog {
+  margin: auto;
+  width: min(520px, 92vw);
+  max-height: 90dvh;
+  overflow: auto;
+  background: white;
+  color: var(--qt-text);
+  border: none;
+  border-radius: 20px;
+  padding: clamp(16px, 4vw, 30px);
+  box-shadow: 0 26px 90px #14274436;
+}
+.qr-dialog::backdrop {
+  background: #101b3094;
+  backdrop-filter: blur(6px);
+}
+.qr-front {
+  padding: 22px 20px;
+  border: 1px solid #dbe6fd;
+  border-radius: 14px;
+  margin: 20px 0 12px;
+  background: linear-gradient(142deg, #f3f7ff, #fff);
+  min-height: 180px;
+}
+.qr-front small {
+  display: block;
+  margin-bottom: 18px;
+  color: #225ed6;
+}
+.qt-shell .qr-front h2 {
+  line-height: 1.7;
+}
+.qt-shell .qr-dialog .qt-muted {
+  margin-bottom: 18px;
+  font-size: 13px;
+}
+.qr-save {
+  padding-top: 18px;
+}
+.qt-shell .qr-save p {
+  font-size: 12px;
+}
+@container qt (max-width:920px) {
+  .qr-cells {
+    grid-template-columns: 1fr 1fr;
+  }
+  .qt-shell .qr-cells button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+@media (max-width: 400px) {
+  .qt-shell .qr-dialog button {
+    padding: 8px;
+  }
+  .qt-shell .qr-front h2 {
+    font-size: 17px;
+  }
+}

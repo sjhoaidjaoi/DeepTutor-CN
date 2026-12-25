@@ -18,7 +18,7 @@ export function WorkspaceGlyph({ name, general, size = 22 }: { name: string; gen
   if (general)
     return (
       <span aria-hidden className="dt-workspace-glyph is-general" style={{ width: size, height: size }}>
-        <Image src="/brand/color-logo.png" alt="" width={size} height={size} className="h-full w-full object-contain" />
+        <Image src="/brand/zhiling-logo.svg" alt="" width={size} height={size} className="h-full w-full object-contain" />
       </span>
     )
   let hash = 0
@@ -115,7 +115,10 @@ export function WorkspaceMenu({
           className="dt-workspace-trigger"
         >
           <WorkspaceGlyph name={currentName} general={!active} />
-          <span className="min-w-0 flex-1 truncate text-left">{currentName}</span>
+          <span className="min-w-0 flex-1 truncate text-left">
+            {!active && <strong className="mr-2 text-[17px] tracking-wide">知翎</strong>}
+            <span className={active ? undefined : 'text-xs font-normal text-muted-foreground'}>{currentName}</span>
+          </span>
           <ChevronDown size={14} strokeWidth={1.8} className="shrink-0 opacity-60" />
         </button>
       )}

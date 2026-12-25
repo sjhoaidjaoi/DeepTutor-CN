@@ -9,6 +9,7 @@ it('opens the real rich editor without modifying the original and makes an edita
     expect(view.container.querySelector('[contenteditable="true"]')).toHaveTextContent('线性代数')
   )
   expect(change).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByText('格式'))
   fireEvent.click(screen.getByRole('button', { name: '表格' }))
   await waitFor(() => expect(view.container.querySelector('table')).toHaveTextContent('概念'))
   expect(change).toHaveBeenCalledWith(expect.stringContaining('概念'), true)
