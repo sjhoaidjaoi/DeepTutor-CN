@@ -32,6 +32,9 @@ def create_router(gate):
 
     router.include_router(community_router(scoped))
     store = Depends(scoped)
+    if os.environ.get("DEEPTUTOR_LOCAL_CAMPUS"):
+        from .campus import register
+        register(router, store)
 
     @router.get("/desk")
     def desk(db=store):
@@ -145,7 +148,7 @@ def create_router(gate):
             db.finish(key, status)
 
     @router.post("/convert")
-    def convert(mode: Literal["extract", "pdf", "docx", "pptx"] = Form(...),
+    def convert(mode: Literal["extract", "pdf", "docx", "pptx", "images_pdf", "text_pdf"] = Form(...),
                 files: list[UploadFile] = File(default=[]), pages: str = Form("", max_length=200),
                 paper: Literal["A3", "A4"] = Form("A4")):
         remaining = student_files.MAX_BYTES
@@ -163,6 +166,8 @@ def create_router(gate):
                 return {"text": student_files.extract(inputs[0])}
             if mode == "docx":
                 output = student_files.document(inputs[0].decode("utf8"), paper)
+            elif mode in ("images_pdf", "text_pdf"):
+                output = student_files.make_pdf(inputs, mode == "images_pdf")
             elif mode == "pptx":
                 output = student_files.slides()
             else:

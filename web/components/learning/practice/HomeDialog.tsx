@@ -2,6 +2,8 @@
 
 import { Tooltip } from '@/shared/ui/Tooltip'
 import { PublishDialog } from './materialActions'
+import { HomeSurface } from './toolNavigation'
+import { lectureUrl } from '../closebook/lectureUrl'
 import { useContext, useCallback, useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkMath from 'remark-math'
@@ -66,11 +68,11 @@ type Props = {
 export function chatError(e: unknown) {
   const code = e instanceof Error ? e.message : ''
   if (code === '409') return '练习或对话状态已变更。请结束进行中的练习，或刷新后检查教材绑定。'
-  if (code === '429') return '模型额度已用完或暂停。你可以继续使用教材自测。'
+  if (code === '429') return '模型额度已用完或暂停。你可以继续浏览课件。'
   if (code === '403') return '此入口未启用在线对话，请使用答辩版首页。'
   if (code === '404') return '这段对话已不可用，请新建对话。'
   if (code === '413') return '内容太长，请分段发送。'
-  return '模型未完成回复，请检查网络后重试。也可以使用教材自测。'
+  return '模型未完成回复，请检查网络后重试。也可以浏览课件。'
 }
 
 function modelName(id: string) {
@@ -227,6 +229,7 @@ export function HomeDialog({
   const tooLong = new TextEncoder().encode(draft.trim()).length > 2200
   const disabled = busy || loading
   const publish = useContext(PublishDialog)
+  const homeSurface = useContext(HomeSurface)
   useEffect(() => {
     if (!publish || disabled) return
     publish({
@@ -234,7 +237,7 @@ export function HomeDialog({
       prepareQuestion(prompt) {
         if (abort.current) return
         if (draft.trim() && draft.trim() !== prompt &&
-            !window.confirm('当前有未发送的内容。替换为合卷自测问题？')) return
+            !window.confirm('当前有未发送的内容。替换为选中的问题？')) return
         setDraft(prompt)
         setPanel(null)
         fail('')
@@ -438,14 +441,17 @@ export function HomeDialog({
         <History size={15} />
         对话历史
       </button>
+      {homeSurface&&<a className="ml-auto inline-flex items-center gap-1 rounded-lg px-2 py-1.5 hover:bg-muted" href={lectureUrl(selected[0])}>
+        <BookOpen size={15}/>课件精讲
+      </a>}
       <button
         type="button"
-        className="ml-auto inline-flex items-center gap-1 rounded-lg px-2 py-1.5 hover:bg-muted"
+        className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 hover:bg-muted"
         disabled={disabled}
         onClick={() => read(draft)}
       >
         <BookOpenCheck size={15} />
-        教材自测
+        {homeSurface ? '教材精读' : '教材自测'}
       </button>
       {pending && (
         <button type="button" className={chip} onClick={() => abort.current?.abort()}>

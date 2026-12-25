@@ -19,7 +19,7 @@ import {
   type CSSProperties,
 } from "react";
 import { useAppShell } from "@/context/AppShellContext";
-import { ChevronsLeft, ChevronsRight, PanelLeftClose, Search, Settings, SquarePen } from "lucide-react";
+import { ChevronDown, History, ChevronsLeft, ChevronsRight, PanelLeftClose, Search, Settings, SquarePen } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useChatWorkspaces } from "@/hooks/useChatWorkspaces";
 
@@ -134,6 +134,8 @@ export function SidebarShell({
   const { isMobile } = useDevice();
   const drawer = useSidebarDrawer();
   const recentsScrollRef = useRef<HTMLDivElement>(null);
+  const [recordsOpen, setRecordsOpen] = useState(false);
+  const studyMenu = chatHome && !homeSlot && !bodySlot;
   const [paletteOpen, setPaletteOpen] = useState(false);
   // The row menus offer these as move destinations.
   const { workspaces } = useChatWorkspaces();
@@ -314,8 +316,8 @@ export function SidebarShell({
         {/* The open sidebar's header, stood on end: the workspace (with its
             menu of settings and account), the way back out, then search. */}
         {bodySlot ? (
-          <Link href={brandHref} prefetch={false} aria-label="DeepTutor" className="dt-rail-brand">
-            <Image src="/brand/color-logo.png" alt="DeepTutor" width={22} height={22} className="h-[22px] w-[22px] rounded-md" />
+          <Link href={brandHref} prefetch={false} aria-label="知翎" className="dt-rail-brand">
+            <Image src="/brand/zhiling-logo.svg" alt="知翎" width={22} height={22} className="h-[22px] w-[22px] rounded-md" />
           </Link>
         ) : (
           <WorkspaceMenu compact accountSlot={renderedFooter} onNavigate={() => drawer?.close()} />
@@ -381,17 +383,17 @@ export function SidebarShell({
         <div className="flex h-[52px] shrink-0 items-center justify-between px-4">
           <Link href={brandHref} prefetch={false} className="group flex items-center gap-1.5">
             <Image
-              src="/brand/color-logo.png"
-              alt="DeepTutor"
+              src="/brand/zhiling-logo.svg"
+              alt="知翎"
               width={22}
               height={22}
               className="h-[22px] w-[22px] transition-transform duration-200 group-hover:scale-105"
             />
             <Image
-              src="/brand/color-word.png"
-              alt="DeepTutor"
+              src="/brand/zhiling-word.svg"
+              alt="知翎"
               width={1200}
-              height={310}
+              height={600}
               priority
               className="h-[22px] w-auto transition-transform duration-200 group-hover:scale-105"
             />
@@ -438,8 +440,17 @@ export function SidebarShell({
       {chatHome && !homeSlot ? <StudentShortcuts close={() => drawer?.close()} /> : homeSlot ? homeSlot(false) : studentHome ? <StudentButton onOpen={() => drawer?.close()} /> : <CategoryTabs nav={categoryNav} collapsed={false} />}
 
       {/* Partner previews stay visible while their conversation list scrolls. */}
+      {studyMenu && (
+        <button type="button" className="study-record-toggle" aria-expanded={recordsOpen}
+          onClick={() => setRecordsOpen(open => !open)}>
+          <History size={16} strokeWidth={1.7} />
+          学习记录
+          <ChevronDown size={15} className={recordsOpen ? "ml-auto rotate-180" : "ml-auto"} />
+        </button>
+      )}
       <div
         ref={recentsScrollRef}
+        hidden={studyMenu && !recordsOpen}
         className={`min-h-0 flex-1 ${!bodySlot && ["partners", "learning"].includes(categoryNav.category) ? "overflow-hidden" : "overflow-y-auto overscroll-contain pb-2"}`}
       >
         <Suspense fallback={<div aria-busy="true" className="mx-4 mt-5 h-3 w-28 rounded bg-muted" />}>

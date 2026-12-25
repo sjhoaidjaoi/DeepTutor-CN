@@ -348,3 +348,4 @@ dmypy.json
 /tests/cn_study/private/
 /web/playwright-report/
 /web/test-results/
+/pytest-of-*/

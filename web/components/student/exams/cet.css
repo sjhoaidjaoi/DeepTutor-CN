@@ -256,12 +256,8 @@
   padding: 40px;
 }
 .sv .cet-reader-head {
-  position: sticky;
-  top: 64px;
-  z-index: 4;
+  position: static;
   background: var(--background);
-  max-height: 62dvh;
-  overflow-y: auto;
   border-bottom: 1px solid var(--sv-line);
 }
 .sv .cet-reader-head > div:first-child {
@@ -318,7 +314,7 @@
   color: var(--ex-accent);
 }
 .sv .cet-question {
-  scroll-margin-top: 210px;
+  scroll-margin-top: 16px;
   border-top: 1px solid var(--sv-line);
   padding-bottom: 25px;
 }
@@ -795,14 +791,17 @@
 .sv .cet-gallery .cet-draft {
   border: 1px solid var(--studio-edge);
 }
-@media (max-width: 1140px) {
-  .sv .cet-reader-head {
-    top: 0;
-  }
-  .sv .cet-question {
-    scroll-margin-top: 154px;
-  }
-}
+.sv .cet-extra { display: flex; flex-wrap: wrap; gap: 10px; }
+.sv .cet-extra > * { min-width: 0; flex: 1 1 240px; }
+.sv .cet-extra > [open] { flex-basis: 100%; }
+.sv .cet-gallery .cet-filter { justify-content: flex-start; flex-wrap: wrap; gap: 10px; }
+.sv .cet-gallery .cet-filter > span { margin-left: auto; }
+.sv .cet-gallery .cet-draft { padding: 10px 16px; flex-wrap: wrap; }
+.sv .cet-gallery .cet-draft span { overflow-wrap: anywhere; }
+.sv .cet-gallery .cet-draft button:first-of-type { color: var(--primary); }
+.sv .cet-reader .cet-tools { flex-wrap: wrap; }
+.sv .cet-reader .cet-map { max-height: none; }
+.sv .cet-reader .cet-question { scroll-margin-top: 16px; }
 @media (max-width: 570px) {
   .sv .cet-gallery .cet-shortcuts button {
     font-size: 13px;

@@ -107,7 +107,9 @@ export function StudyWorkspace({ children }: { children: ReactNode }) {
           <div className="home-tool-content" hidden={!studentArea}>
             <CapabilityGate
               route="/learning/student"
-              memberTool={studentArea === 'community' || studentArea === 'notes' ? studentArea : undefined}
+              memberTool={
+                studentArea === 'community' || studentArea === 'notes' ? studentArea : undefined
+              }
             >
               <CurrentCourse.Provider value={course}>
                 <CurrentDialog.Provider value={dialog}>
@@ -120,10 +122,7 @@ export function StudyWorkspace({ children }: { children: ReactNode }) {
         {openedReview && (
           <div className="home-knowledge" hidden={tool !== 'closebook'}>
             <CapabilityGate route="/learning/student" memberTool="closebook">
-              <CloseBookPanel
-                ask={!course?.locked && !course?.busy && dialog?.workspace === course?.workspace
-                  ? dialog?.prepareQuestion : undefined}
-              />
+              <CloseBookPanel port={course} active={tool === 'closebook'} />
             </CapabilityGate>
           </div>
         )}

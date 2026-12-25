@@ -346,7 +346,7 @@ function Saved({ initial, children }: { initial: Snapshot; children: ReactNode }
         <span role="status">{status}</span> ·{' '}
         {quota.enabled
           ? quota.tier + ' · 今日 AI ' + quota.used + '/' + quota.daily
-          : '本机模式 · AI 未开启'}
+          : '本机模式'}
       </div>
       {error && (
         <div role="alert" className="sv-card">

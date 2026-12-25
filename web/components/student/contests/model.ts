@@ -279,7 +279,7 @@ export function calendar(
   const rows = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//DeepTutor-CN//Contests//ZH',
+    'PRODID:-//知翎//Contests//ZH',
     'CALSCALE:GREGORIAN',
   ]
   for (const c of Array.isArray(selection) ? selection : [selection]) {

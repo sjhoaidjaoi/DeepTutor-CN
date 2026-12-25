@@ -18,14 +18,15 @@ export const viewport: Viewport = { interactiveWidget: "resizes-content" };
 
 export const metadata: Metadata = {
   title: {
-    default: "DeepTutor-CN · 校园内测",
-    template: "%s · DeepTutor-CN",
+    default: "知翎 · 大学生学习工作台",
+    template: "%s · 知翎",
   },
   description:
-    "面向中国大陆大学生的全场景 AI 学研 Agent（校园内测版 V0.1）。",
-  applicationName: "DeepTutor-CN",
+    "在一处读课件、按教材提问、核对解题步骤，并用独立复测检查学习效果。",
+  applicationName: "知翎",
   icons: {
-    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    icon: [{ url: "/brand/zhiling-logo.svg", type: "image/svg+xml" }],
+    apple: "/brand/apple-touch-icon.png",
   },
 };
 

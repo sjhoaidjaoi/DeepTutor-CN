@@ -105,13 +105,16 @@ class Client:
                 or rb.load_budget_config().live_max_calls != 60):
             raise Stop("预算目录或上限不符")
 
+    def runtime_authorized(self, rb):
+        return rb.live_test_authorized()
+
     async def _send(self, kind, payload, *, consume=None):
         from deeptutor.services.llm import request_budget as rb, usage_ledger
 
         llm = kind == "llm"
         model = CHAT if llm else EMBED
         url = self.base + ("/chat/completions" if llm else "/embeddings")
-        if not rb.live_test_authorized() or current_day() != self.priced_date:
+        if not self.runtime_authorized(rb) or current_day() != self.priced_date:
             raise Stop("不在已核价的测试环境或日期内")
         self.check_budget(rb)
         ticket = self.budget.reserve(kind)

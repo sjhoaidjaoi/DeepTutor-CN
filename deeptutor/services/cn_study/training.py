@@ -167,6 +167,20 @@ def _corrections(execution, records, available):
                 level="repeat"
             gaps[skill]=missing
             latest[skill] = (at, correct, level)
+    # Material mistakes can raise a matching C2 priority, never certify a C1 pass.
+    if execution.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='material_tests'").fetchone():
+        for data, in execution.db.execute(
+            "SELECT payload FROM material_tests WHERE owner=? AND course_id=? AND updated>=?",
+            (*execution.scope, cutoff),
+        ):
+            for result in json.loads(data)["memory"].values():
+                at = result["at"]
+                if result["correct"] or not cutoff <= at <= execution.now or not available(result["ref"]):
+                    continue
+                for skill in result["skills"]:
+                    if skill not in latest or latest[skill][0] < at:
+                        streak[skill] = result["mistakes"]
+                        latest[skill] = (at, False, "material")
     for key, closed in independent_passes(records).items():
         if key in latest and closed >= latest[key][0] and closed <= execution.now:
             latest.pop(key)

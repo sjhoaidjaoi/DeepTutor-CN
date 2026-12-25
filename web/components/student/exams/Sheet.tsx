@@ -465,7 +465,7 @@ export function Sheet({ run: r, setBank, star, back, favorites, revisions = [], 
             完成回顾
           </button>
         ) : (
-          <button className="sv-primary" onClick={() => select('confirm')}>
+          <button className="sv-primary" onClick={() => { select('confirm'); scrollTop() }}>
             检查并交卷
           </button>
         )}

@@ -149,10 +149,12 @@ def _filter_materials(rows):
 def list_courses(response: Response):
     store = _doubts(response)
     try:
-        from deeptutor.services.cn_study import lesson_agents
+        from deeptutor.services.cn_study import lesson_agents, photo_qa
         courses = store.catalog()
         for course in courses:
             course.update(streaming=True,grading_available=bool(getattr(lesson_agents.provider,"assessment",False)))
+            if photo_qa.provider is not None and get_current_user().id == "local-admin":
+                course["photo_available"] = True
         from deeptutor.services.cn_study import team_ai
         if callable(getattr(team_ai.provider, "generate", None)):
             for course in courses:
@@ -273,6 +275,87 @@ def train(course_id: str, payload: StudyCommand, response: Response):
         raise HTTPException(409, str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(422, "INVALID_COMMAND") from exc
+    except (OSError, sqlite3.Error) as exc:
+        raise HTTPException(503, "STUDY_UNAVAILABLE") from exc
+
+
+class LectureFile(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    book: str = Field(pattern="^[a-f0-9]{32}$")
+
+
+@router.post("/cn/v1/courses/{course_id}/lecture-file")
+def course_lecture_file(course_id: str, payload: LectureFile, response: Response):
+    from deeptutor.services.cn_study import reader, training
+
+    store = _doubts(response)
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return reader.lecture_file(store, course_id, payload.book)
+    except training.SourceUnavailable as exc:
+        raise HTTPException(410, "SOURCE_UNAVAILABLE") from exc
+    except LookupError as exc:
+        raise HTTPException(404, "UNKNOWN_UPLOAD") from exc
+    except RevisionConflict as exc:
+        raise HTTPException(409, "CHECK_ACTIVE_TEST") from exc
+    except (ValueError, RuntimeError, OSError, sqlite3.Error) as exc:
+        raise HTTPException(422, "MATERIAL_UNAVAILABLE") from exc
+
+
+class ReaderPage(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    book: str = Field(pattern="^[a-f0-9]{32}$")
+    page: int = Field(default=0, ge=0, le=100000, strict=True)
+
+
+@router.post("/cn/v1/courses/{course_id}/reader")
+def course_reader(course_id: str, payload: ReaderPage, response: Response):
+    from deeptutor.services.cn_study import reader, training
+
+    store = _doubts(response)
+    try:
+        return reader.read(store, course_id, **payload.model_dump())
+    except training.SourceUnavailable as exc:
+        raise HTTPException(410, "SOURCE_UNAVAILABLE") from exc
+    except LookupError as exc:
+        raise HTTPException(404, "UNKNOWN_PAGE") from exc
+    except RevisionConflict as exc:
+        raise HTTPException(409, "CHECK_ACTIVE_TEST") from exc
+    except (ValueError, RuntimeError, OSError, sqlite3.Error) as exc:
+        raise HTTPException(422, "PAGE_UNAVAILABLE") from exc
+
+
+class MaterialAnswer(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    text: str = Field(min_length=1, max_length=100)
+    confidence: int = Field(ge=0, le=2, strict=True)
+
+
+class MaterialTestCommand(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    action: Literal["view", "start", "submit", "plan", "review", "cancel"]
+    book: str = Field(default="", pattern="^(?:[a-f0-9]{32})?$")
+    revision: str = Field(default="", pattern="^(?:[a-f0-9]{32})?$")
+    count: int = Field(default=3, ge=1, le=5, strict=True)
+    minutes: int = Field(default=10, ge=2, le=60, strict=True)
+    answers: list[MaterialAnswer] = Field(default_factory=list, max_length=5)
+
+
+@router.post("/cn/v1/courses/{course_id}/self-test")
+def course_self_test(course_id: str, payload: MaterialTestCommand, response: Response):
+    from deeptutor.services.cn_study import material_test, training
+
+    store = _doubts(response)
+    try:
+        return material_test.command(store, course_id, **payload.model_dump())
+    except training.SourceUnavailable as exc:
+        raise HTTPException(410, "SOURCE_UNAVAILABLE") from exc
+    except LookupError as exc:
+        raise HTTPException(404, "UNKNOWN_BOOK") from exc
+    except RevisionConflict as exc:
+        raise HTTPException(409, "CHECK_ACTIVE_TEST") from exc
+    except ValueError as exc:
+        raise HTTPException(422, "INVALID_TEST") from exc
     except (OSError, sqlite3.Error) as exc:
         raise HTTPException(503, "STUDY_UNAVAILABLE") from exc
 
@@ -527,6 +610,120 @@ def stream_lesson(response: Response, course_id: str, payload: LessonCommand, re
             yield 'data: {"type":"error","status":%d}\n\n' % status
     return StreamingResponse(frames(),media_type="text/event-stream",
                              headers={"Cache-Control":"private, no-store, no-transform","X-Accel-Buffering":"no"})
+
+
+def _joint_stream(solve, args, slots):
+    loop = asyncio.get_running_loop()
+    queue = asyncio.Queue()
+    import threading
+    stopped = threading.Event()
+
+    def progress(stage):
+        if stopped.is_set():
+            raise RuntimeError("DISCONNECTED")
+        loop.call_soon_threadsafe(queue.put_nowait, stage if isinstance(stage, dict) else {"stage": stage})
+
+    async def worker():
+        from deeptutor.services.cn_study.photo_qa import InvalidPhoto
+        try:
+            result = await asyncio.to_thread(solve, *args, progress)
+            event = {"result": result}
+        except InvalidPhoto:
+            event = {"error": 415}
+        except RevisionConflict:
+            event = {"error": 409}
+        except PermissionError:
+            event = {"error": 429}
+        except LookupError:
+            event = {"error": 404}
+        except Exception:
+            event = {"error": 502}
+        finally:
+            slots.release()
+        await queue.put(event)
+
+    job = asyncio.create_task(worker())
+
+    async def frames():
+        try:
+            while True:
+                frame = await queue.get()
+                yield json.dumps(frame) + "\n"
+                if "result" in frame or "error" in frame:
+                    break
+        finally:
+            stopped.set()
+            if job.done():
+                job.result()
+
+    return StreamingResponse(frames(), media_type="application/x-ndjson",
+                             headers={"Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no"})
+
+
+@router.post("/cn/v1/courses/{course_id}/photo-question")
+async def photo_question(course_id: str, request: Request, response: Response):
+    from deeptutor.services.cn_study import photo_qa
+
+    store = _doubts(response)
+    model = photo_qa.provider
+    if (model is None or get_current_user().id != "local-admin"
+            or request.headers.get("origin") != model.origin
+            or request.headers.get("x-study-photo") != "confirmed"):
+        raise HTTPException(403)
+    if request.headers.get("content-type", "").split(";")[0] != "application/json":
+        raise HTTPException(415)
+    if not photo_qa.slots.acquire(blocking=False):
+        raise HTTPException(503)
+    streaming = False
+    try:
+        body = bytearray()
+        async for chunk in request.stream():
+            if len(body) + len(chunk) > 3 * 1024 * 1024:
+                raise HTTPException(413)
+            body.extend(chunk)
+        try:
+            import base64
+            data = json.loads(body)
+            continuation = None
+            if (request.headers.get("x-study-joint") == "confirmed"
+                    and isinstance(data, dict) and "continuation" in data):
+                continuation = data.pop("continuation")
+                if (not isinstance(continuation, str) or len(continuation) != 32
+                        or any(c not in "0123456789abcdef" for c in continuation)):
+                    raise ValueError
+            if (not isinstance(data, dict) or set(data) != {"image", "book", "question"}
+                    or not all(isinstance(v, str) for v in data.values())
+                    or len(data["book"]) > 100 or len(data["question"]) > 500):
+                raise ValueError
+            raw = base64.b64decode(data["image"], validate=True)
+        except (ValueError, RecursionError) as exc:
+            raise HTTPException(400) from exc
+        if len(raw) > photo_qa.MAX_BYTES:
+            raise HTTPException(413)
+        if request.headers.get("x-study-joint") == "confirmed":
+            if not raw and not data["question"].strip():
+                raise HTTPException(400)
+            from functools import partial
+            stream = _joint_stream(partial(photo_qa.solve, continuation=continuation),
+                (store, course_id, data["book"], data["question"], raw, model), photo_qa.slots)
+            streaming = True
+            return stream
+        try:
+            return await asyncio.to_thread(photo_qa.solve, store, course_id, data["book"],
+                                           data["question"], raw, model)
+        except photo_qa.InvalidPhoto as exc:
+            raise HTTPException(415) from exc
+        except RevisionConflict as exc:
+            raise HTTPException(409) from exc
+        except PermissionError as exc:
+            raise HTTPException(429) from exc
+        except LookupError as exc:
+            raise HTTPException(404) from exc
+        except Exception as exc:
+            raise HTTPException(502, "PHOTO_UNAVAILABLE") from exc
+    finally:
+        if not streaming:
+            photo_qa.slots.release()
 
 
 class HomeHistory(BaseModel):

@@ -103,7 +103,7 @@ function Cover({ item, draft, open }: { item: Edition; draft?: Run; open: () => 
       </span>
       {draft && (
         <span className="cet-progress">
-          继续作答 · {draft.answers.filter(Boolean).length}/{draft.questions.length}
+          {draft.finished === undefined ? '继续作答' : '查看解析'} · {draft.answers.filter(Boolean).length}/{draft.questions.length}
         </span>
       )}
     </button>
@@ -197,7 +197,7 @@ export function Gallery({
 }: Props) {
   const [level, select] = useState('')
   const [category, pick] = useState<Category>('全部')
-  const [includeArchives, expand] = useState(false)
+  const [includeArchives, expand] = useState(true)
   const [query, search] = useState('')
   const [tool, show] = useState<'import' | 'recite' | ''>('')
   const [external, view] = useState<PublicPaper>()
@@ -212,8 +212,11 @@ export function Gallery({
   )
   const archive = (i: Edition) =>
     i.external?.interactive !== undefined && (!i.external.interactive || (i.year || 0) < 2024)
+  const [year, setYear] = useState('')
+  const years = [...new Set(items.flatMap(item => item.year ? [item.year] : []))].sort((a,b) => b-a)
   const visible = items.filter(
     item =>
+      (!year || String(item.year) === year) &&
       (includeArchives || !archive(item) || Boolean(query.trim())) &&
       (!level || level === item.subject) &&
       (category === '全部' || (category === '历年真题' ? item.year : item.source === category)) &&
@@ -370,8 +373,10 @@ export function Gallery({
           错题整理{wrong > 0 && <span>{wrong}</span>}
         </button>
       </div>
-      <Prep all={all} bank={data} setBank={setBank} />
-      <RevisionBook bank={data} setBank={setBank} />
+      <div className="cet-extra">
+        <Prep all={all} bank={data} setBank={setBank} />
+        <RevisionBook bank={data} setBank={setBank} />
+      </div>
       {message && <div role="status">{message}</div>}
       {tool === 'import' && (
         <PrivateImport
@@ -383,6 +388,7 @@ export function Gallery({
             show('')
             select('')
             pick('私人试卷')
+            setYear('')
             top()
           }}
         />
@@ -415,7 +421,7 @@ export function Gallery({
       {drafts.map(r => (
         <div key={r.folio} className="sv-row cet-draft">
           <span>
-            暂存 · {r.title}（{r.answers.filter(Boolean).length}/{r.questions.length}）
+            {r.finished === undefined ? '暂存' : '已交卷'} · {r.title}（{r.answers.filter(Boolean).length}/{r.questions.length}）
           </span>
           <button
             onClick={() => {
@@ -423,7 +429,7 @@ export function Gallery({
               top()
             }}
           >
-            继续作答
+            {r.finished === undefined ? '继续作答' : '查看解析'}
           </button>
           {discard === r.folio ? (
             <>
@@ -456,9 +462,17 @@ export function Gallery({
             <button
               key={categoryName}
               aria-pressed={category === categoryName}
-              onClick={() => pick(categoryName)}
+              onClick={() => {
+                pick(categoryName)
+                if (categoryName === '全部') {
+                  search('')
+                  select('')
+                  expand(true)
+                }
+                setYear('')
+              }}
             >
-              {categoryName}
+              {categoryName === '全部' ? '全部试卷' : categoryName}
             </button>
           ))}
         </div>
@@ -473,7 +487,13 @@ export function Gallery({
             <option key={s}>{s}</option>
           ))}
         </select>
-        {items.some(archive) && (
+        {years.length > 0 && (category === '全部' || category === '历年真题') && (
+          <select aria-label="试卷年份" value={year} onChange={e => setYear(e.target.value)}>
+            <option value="">全部年份</option>
+            {years.map(y => <option value={y} key={y}>{y} 年</option>)}
+          </select>
+        )}
+        {items.some(archive) && (category === '全部' || category === '历年真题') && (
           <label className="sv-row sv-muted">
             <input
               type="checkbox"
@@ -512,6 +532,8 @@ export function Gallery({
               search('')
               pick('全部')
               select('')
+              setYear('')
+              expand(true)
             }}
           >
             查看全部试卷

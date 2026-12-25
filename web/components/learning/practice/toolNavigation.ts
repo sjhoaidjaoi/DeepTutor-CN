@@ -5,7 +5,7 @@ import { createContext, useSyncExternalStore } from 'react'
 export const homePath = '/learning/practice'
 export const HomeSurface = createContext(false)
 export const toolNames = {
-  closebook: '合卷自测',
+  closebook: '课件精讲',
   community: '学习社区',
   notes: '笔记',
   exams: '四六级真题',
@@ -14,8 +14,9 @@ export const toolNames = {
   resources: '我的资料',
   saved: '我的资料',
   planning: '学习规划',
-  tools: '工具箱',
-  growth: '成长档案',
+  documents:'PDF 与文档',
+  tools: '学习工具',
+  growth: '成绩与复盘',
   knowledge: '我的资料',
 } as const
 export type HomeTool = keyof typeof toolNames

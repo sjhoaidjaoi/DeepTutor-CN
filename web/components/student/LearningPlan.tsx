@@ -1,5 +1,6 @@
 'use client'
 
+import ReviewPlanner from './ReviewPlanner'
 import { useContext, useState } from 'react'
 import { ArrowRight, BookOpen, CalendarClock } from 'lucide-react'
 import { Assistant, useSection } from './shared'
@@ -52,6 +53,7 @@ export default function LearningPlan() {
   const done = steps.filter(item => state.completed.includes(item)).length
   return (
     <div className="sv-stack learning-path">
+      <ReviewPlanner/>
       <section className="sv-card plan-course">
         <div>
           <h2>

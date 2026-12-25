@@ -83,7 +83,7 @@ function useContestWatch() {
     sent.current = key
     try {
       // Leave all student-specific information behind the logged-in session.
-      const message = new Notification('DeepTutor · 竞赛提醒', {
+      const message = new Notification('知翎 · 竞赛提醒', {
         body: '有新的竞赛动态，请到学生中心查看。',
         tag: 'student-contests',
       })

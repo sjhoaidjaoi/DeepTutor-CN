@@ -1,0 +1,324 @@
+/* Match the host workspace's Snow palette and control geometry.
+   Only the lesson UI is themed. Keep the source pages and answer feedback intact. */
+:root {
+  --width: clamp(226px, 18vw, 254px);
+  --green: #2563eb;
+  --pale: #eaf0fd;
+  --line: #e5e5e5;
+  --ink: #151515;
+  --muted: #63666e;
+  --soft: #f7f7f7;
+  --edge: #bdcff8;
+  --surface: #fff;
+  --hover: #f2f4f8;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Microsoft YaHei", sans-serif;
+}
+:root[data-theme="dark"] {
+  --green: #8fb6ff;
+  --pale: #1f3556;
+  --line: #353940;
+  --ink: #f0f1f4;
+  --muted: #b4b9c3;
+  --soft: #202226;
+  --edge: #475f87;
+  --surface: #17191d;
+  --hover: #292f39;
+}
+:root aside {
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+  padding-inline: 14px;
+}
+.brand {
+  height: 60px;
+  flex: none;
+  letter-spacing: 0;
+  font-size: 15px;
+  font-weight: 650;
+  gap: 9px;
+}
+.brand > svg {
+  color: var(--green);
+}
+:root .switcher {
+  background: var(--soft);
+  border-radius: 9px;
+  margin-bottom: 12px;
+}
+:root .switcher .on {
+  background: var(--surface);
+  color: var(--green);
+  box-shadow: 0 1px 3px #11182715;
+}
+:root button {
+  border-radius: 7px;
+}
+:root .primary,
+:root #ask {
+  background: var(--green);
+  color: var(--surface);
+}
+:root .primary:hover:not(:disabled),
+:root #ask:hover {
+  background: #1d4ed8;
+  color: white;
+}
+:root button:focus-visible,
+:root select:focus-visible {
+  outline-color: var(--green);
+}
+:root input,
+:root textarea,
+:root select,
+:root .composer,
+:root .border {
+  border-color: var(--line);
+}
+:root .search input {
+  border-radius: 8px;
+  background: var(--soft);
+}
+:root input:focus,
+:root textarea:focus,
+:root select:focus,
+:root .composer:focus-within {
+  border-color: var(--edge);
+  box-shadow: 0 0 0 3px #2563eb0f;
+}
+:root .row:hover,
+:root .option:hover,
+:root .border:hover {
+  background: var(--hover);
+}
+:root .row.current,
+:root .row.current:hover,
+:root .tabs .selected,
+:root .chapterHeadActions .syncBtn.syncOn,
+:root .links .selected,
+:root .bankOpt.on,
+:root .quizTypePill.on,
+:root .avatar,
+:root .focusMiniChip {
+  background: var(--pale);
+  color: var(--green);
+  border-color: var(--edge);
+}
+:root .row.current .open,
+:root .row.current .secIdx {
+  color: var(--green);
+}
+.children,
+.children .row:before {
+  border-color: var(--line);
+}
+:root .learning {
+  background: var(--soft);
+  border-right: 1px solid var(--line);
+}
+:root .learning .studyHead,
+:root .chapterHead,
+:root .learning .studyTabs {
+  background: var(--surface);
+  border-color: var(--line);
+}
+:root .learning button.on,
+:root .learning .selected,
+:root .togglePill.on,
+:root .segBtn.on {
+  color: var(--green) !important;
+  background: var(--pale) !important;
+  border-color: var(--edge) !important;
+}
+:root .learning ~ .pane .composer {
+  border-radius: 16px;
+  box-shadow: 0 2px 10px #10182808;
+}
+:root .composer .picker {
+  background: var(--pale);
+  color: var(--green);
+  font-size: 12px;
+  padding: 5px 9px;
+}
+:root .composer .picker:hover {
+  color: var(--green);
+  background: var(--hover);
+}
+:root .platformPicker {
+  width: min(268px, 92vw);
+}
+.platformSettings {
+  padding: 12px 2px;
+  line-height: 1.75;
+}
+.platformSettings h3 {
+  font-size: 16px;
+  margin-top: 0;
+}
+:root .msgHead {
+  color: var(--ink);
+}
+:root .avatar {
+  border-radius: 8px;
+}
+:root .composer .sendBtn:not(:disabled) {
+  background: var(--green);
+}
+:root .composer .sendBtn:disabled {
+  background: var(--line);
+}
+:root .foot,
+:root .agentSettings,
+:root header {
+  border-color: var(--line);
+}
+:root .foot,
+:root .fold,
+:root .treeTitle {
+  color: var(--muted) !important;
+}
+:root .treeTitle {
+  font-weight: 500;
+}
+:root .foot {
+  gap: 4px;
+  white-space: nowrap;
+}
+:root .foot button {
+  gap: 4px;
+  padding-inline: 4px;
+}
+:root .foot #status {
+  white-space: nowrap;
+  gap: 3px;
+  letter-spacing: -0.18px;
+}
+:root .foot #status:not(.bad):before {
+  background: var(--green);
+}
+:root .pageHeadActs .border,
+:root .readerMatBar {
+  background: var(--surface);
+  border-color: var(--line);
+}
+:root .readerChrome {
+  border-radius: 13px;
+  border-color: var(--line);
+  box-shadow: 0 2px 7px #151b2509;
+}
+:root .composer .sendBtn {
+  border-radius: 50%;
+}
+:root .composer .sendBtn:disabled {
+  background: #c8cdd6;
+}
+:root .tabs {
+  background: var(--soft);
+}
+:root dialog::backdrop {
+  background: #0f172a40;
+}
+@media (max-width: 760px) {
+  .brand {
+    height: 50px;
+  }
+  :root .composer .picker {
+    padding: 4px 6px;
+  }
+}
+
+/* Keep the document and teaching column visually primary. */
+:root:not([data-theme="dark"]) {
+  --ink: #202c41;
+  --muted: #65748a;
+  --soft: #f5f7fb;
+  --line: #e4e9f1;
+  --pale: #edf3ff;
+}
+main > header { height: 50px; padding-inline: 16px; gap: 5px; }
+main > header button { font-size: 13px; color: var(--muted); white-space: nowrap; }
+main > header #toggle, main > header #readingMode {
+  padding: 7px 10px; font-weight: 550; gap: 7px;
+  background: var(--soft); color: var(--ink);
+}
+main > header #readingMode[aria-pressed=true], main > header #toggle:hover,
+main > header #readingMode:hover { background: var(--pale); color: var(--green); }
+main > header #crumb button:last-child { max-width: min(38vw, 570px); font-size: 14px; }
+#workspace.lectureOnly > :is(.learning,.studyResizer) { display: none; }
+#workspace.lectureOnly > .pane .content, #workspace.lectureOnly > .pane .bottom { max-width: 820px; }
+:root .learning .studyTabs, :root .paneTopBar {
+  height: 48px; padding-inline: 16px; gap: 10px;
+}
+:root .learning .studyTabs button {
+  flex: 0 1 auto; padding: 0 8px; height: 100%; border-radius: 0; white-space: nowrap;
+}
+:root .learning .studyTabs button.on {
+  border: 0 !important; background: transparent !important;
+  box-shadow: inset 0 -2px var(--green);
+}
+:root .paneTopBar .paneTopTitle { font-size: 14px; font-weight: 600; letter-spacing: .02em; }
+:root .chapterHeadActions .border, :root .pageHeadActs button.border {
+  background: transparent; border-color: transparent; color: var(--muted);
+  font-weight: 500; padding: 4px 8px;
+}
+:root .chapterHeadActions button:hover, :root .pageHeadActs .border:hover {
+  color: var(--green); background: var(--hover);
+}
+:root .chapterHeadActions .syncBtn.syncOn { border-color: transparent; background: transparent; }
+:root .syncBtn.syncOn::before { content: '✓ '; }
+:root .learning .sectionPage:not(.isMdStream *) {
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: 12px; padding: 10px 12px 12px; margin-bottom: 18px;
+  box-shadow: 0 2px 6px #1b365008;
+}
+:root .learning .sectionPage.isFocused { border-color: var(--edge); }
+:root .learning .sectionPage .focusBadge { display: none; }
+:root .learning .sectionPage.isFocused .pageNoLabel { color: var(--green); }
+:root .pageNoLabel { font-size: 13px; font-weight: 550; }
+:root .learning .pageHeadActs button.starOn {
+  background: transparent !important; color: #b57612 !important; border-color: transparent !important;
+}
+:root .learning .pageHeadActs button { font-size: 12px; padding: 4px 7px; }
+:root .pageHeadActs { gap: 1px; }
+:root .learning .pageCardHead { margin-bottom: 8px; }
+:root .learning .jumpLectureCue { display: none; }
+:root .learning ~ .pane .content, :root .learning ~ .pane .bottom {
+  max-width: 800px; padding-inline: clamp(20px,3vw,46px);
+}
+:root .learning ~ .pane .markdown { font-size: 15px; line-height: 1.9; color: var(--ink); }
+:root .learning ~ .pane .markdown :is(h2,h3,h4) { line-height: 1.55; font-weight: 650; margin-block: 1.55em .65em; }
+:root .learning ~ .pane .markdown .slideRefMark {
+  text-decoration-color: var(--edge); text-underline-offset: 4px; background: transparent;
+}
+:root .learning ~ .pane .markdown .slideRefMark:hover { background: var(--pale); color: var(--green); }
+:root .learning ~ .pane .composer { box-shadow: 0 3px 15px #2038610d; border-radius: 14px; }
+:root .row:not(.current) .open { font-weight: 500; color: var(--ink); }
+:root .readerChrome { box-shadow: none; border-radius: 10px; }
+@media (max-width: 760px) {
+  main > header { padding-inline: 8px; gap: 2px; }
+  main > header #toggle, main > header #readingMode { font-size: 12px; padding: 6px; }
+  :root .chapterHeadActions { gap: 3px; }
+  :root .chapterHeadActions button { padding-inline: 6px; }
+  :root .paneTopBar, :root .learning .studyTabs { padding-inline: 9px; gap: 4px; }
+  :root .learning ~ .pane .content, :root .learning ~ .pane .bottom { padding-inline: 16px; }
+}
+@media (max-width: 560px) {
+  main > header { flex-wrap: wrap; height: auto; padding: 5px 8px; row-gap: 0; }
+  main > header #crumb:not(:empty) {
+    order: 1;
+    flex: 1 0 100%;
+    padding-block: 2px;
+  }
+  main > header #crumb button { padding: 4px; font-size: 12px; max-width: 32vw; }
+  main > header #crumb button:last-child { max-width: 60vw; font-size: 12px; }
+  main > header #readingMode { margin-left: auto; }
+  main > header button[data-act]:not(#toggle) { padding: 6px; }
+  :root .chapterHeadActions button { min-height: 32px; }
+}
+@media (max-width: 365px) {
+  :root .paneTopBar:has(.chapterHeadActions) {
+    height: auto; min-height: 44px; flex-wrap: wrap; padding-block: 4px;
+  }
+  :root .paneTopBar .chapterHeadActions { flex-wrap: wrap; }
+}

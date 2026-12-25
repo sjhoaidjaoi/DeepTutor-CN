@@ -21,8 +21,9 @@ const feed = {
   error: '',
   updated: '2026-01-02',
 }
+const restore = vi.hoisted(() => ({ bank: undefined as unknown }))
 vi.mock('@/components/student/shared', () => ({
-  useSection: (_name: string, start: unknown) => useState(start),
+  useSection: (name: string, start: unknown) => useState(name === 'exams' ? restore.bank ?? start : start),
   useFeed: () => feed,
   Assistant: () => null,
   word: vi.fn(),
@@ -53,9 +54,28 @@ const q: Question = {
 }
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
 afterEach(() => {
+  restore.bank = undefined
   feed.catalog = []
   feed.items = []
   history.replaceState(null, '', '#exams')
+})
+
+it('shows the full shelf before resuming a stored worksheet and preserves answers', () => {
+  const edition = catalog([], [], [])[0]
+  const stored = answerAt(openEdition(initial, edition, 50), 'A', 60)
+  restore.bank = stored
+  feed.catalog = [{ ...link, year: 2020, interactive: false }]
+  render(<ExamCenter />)
+  expect(screen.getByLabelText('搜索试卷')).toBeVisible()
+  expect(screen.getByText(/2020年6月大学英语四级/)).toBeVisible()
+  fireEvent.change(screen.getByLabelText('试卷年份'), { target: { value: '2020' } })
+  expect(screen.queryByText(edition.title)).toBeNull()
+  click('全部试卷')
+  click('继续作答')
+  expect(screen.getByText(/已答.*1.*10/)).toBeVisible()
+  click('返回试卷库')
+  expect(screen.getByRole('button', { name: '继续作答' })).toBeVisible()
+  expect(stored.run?.answers[0]).toBe('A')
 })
 
 it('keeps repeated stems in their original positions and orders periods before samples', () => {

@@ -218,13 +218,13 @@ export function Tutor() {
   return (
     <div className="study-tutor mb-3 flex items-center gap-2 font-semibold">
       <Image
-        src="/brand/color-logo.png"
+        src="/brand/zhiling-logo.svg"
         alt=""
         width={26}
         height={26}
         className="size-6 object-contain"
       />
-      DeepTutor
+      知翎
     </div>
   )
 }
@@ -298,6 +298,7 @@ export function StudyComposer({
   extra,
   locked,
   caption,
+  photo,
 }: {
   label: string
   placeholder: string
@@ -313,15 +314,37 @@ export function StudyComposer({
   extra?: ReactNode
   locked?: boolean
   caption?: ReactNode
+  photo?: {
+    attached: boolean
+    pick: (file: File) => void
+    preview: ReactNode
+    button: ReactNode
+  }
 }) {
   const chat = useStudyChat()
-  const invalid = disabled || !value.trim() || locked
+  const invalid = disabled || (!value.trim() && !photo?.attached) || locked
   return (
-    <div className="study-draft space-y-1.5">
+    <div className="study-draft space-y-1.5"
+      onDragOver={e => {
+        if (photo && e.dataTransfer.types.includes('Files')) e.preventDefault()
+      }}
+      onDrop={e => {
+        if (!photo || !e.dataTransfer.files.length) return
+        e.preventDefault()
+        if (!disabled) photo.pick(e.dataTransfer.files[0])
+      }}>
       {extra}
       <div className="dt-composer-surface rounded-[26px] border border-border bg-card p-2 shadow-[0_1px_2px_rgba(0,0,0,0.025),0_10px_28px_-10px_rgba(0,0,0,0.08)] transition-colors focus-within:border-primary/45">
+        {photo?.preview}
         <textarea
           ref={fieldRef}
+          onPaste={e => {
+            const file = photo && Array.from(e.clipboardData.files).find(f => f.type.startsWith('image/'))
+            if (file && photo) {
+              e.preventDefault()
+              photo.pick(file)
+            }
+          }}
           value={value}
           aria-label={label}
           placeholder={placeholder}
@@ -347,6 +370,7 @@ export function StudyComposer({
         <div className="flex items-center gap-1">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-0.5 max-sm:[&_button]:px-2">
             {tools}
+            {photo?.button}
             {chat && !answer && (
               <>
                 <button
@@ -427,13 +451,13 @@ export function Welcome({
     >
       {campus ? (
         <div className="campus-signature">
-          <Image src="/brand/color-logo.png" alt="" width={28} height={28} />
-          DeepTutor
+          <Image src="/brand/zhiling-logo.svg" alt="" width={28} height={28} />
+          知翎
         </div>
       ) : (
         <Image
-          src="/brand/color-logo.png"
-          alt="DeepTutor"
+          src="/brand/zhiling-logo.svg"
+          alt="知翎"
           width={54}
           height={54}
           className="mx-auto size-14 object-contain"

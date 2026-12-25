@@ -60,7 +60,8 @@ async function main() {
         await nav.getByText('竞赛发现').waitFor()
         await nav.getByText('四六级真题').click()
         await page.locator('.cet-gallery').waitFor()
-        await page.locator('.sv-brand').click()
+        await page.getByRole('link', { name: '返回课程对话' }).click()
+        await page.getByLabel('向课程提问', { exact: true }).waitFor()
         await page.getByRole('button', { name: '学习工具', exact: true }).click()
         await page.getByRole('navigation', { name: '全部学习工具' }).getByText('竞赛发现').click()
         await page.getByRole('region', { name: '竞赛中心' }).waitFor()
@@ -170,12 +171,14 @@ async function main() {
       await btn('保存资源').click()
       await btn('下载 study.md').waitFor()
       await sync()
-      const [file] = await Promise.all([page.waitForEvent('download'), btn('项目答辩 PPT').click()])
-      assert.match(file.suggestedFilename(), /pptx$/)
+      const [file] = await Promise.all([page.waitForEvent('download'), btn('下载 study.md').click()])
+      assert.equal(file.suggestedFilename(), 'study.md')
       await shot('resources')
     })
     await run('tools', async () => {
       await go('tools')
+      const [deck] = await Promise.all([page.waitForEvent('download'), btn('项目答辩 PPT').click()])
+      assert.match(deck.suggestedFilename(), /pptx$/)
       await page.getByLabel('选择文档').setInputFiles({
         name: 'test.png',
         mimeType: 'image/png',

@@ -1,11 +1,17 @@
 .hj {
-  --paper: #f9f8f2;
-  --ink: #143833;
-  --pine: #115c50;
-  --weak: #526861;
-  --rule: #d9dfd6;
-  --mint: #e5efe8;
-  --warm: #a74722;
+  --paper: #fff;
+  --quiet: #f7f8fa;
+  --text: #343840;
+  --option: #d9dde3;
+  --mark: #2563eb;
+  --sample: #9ebff7;
+  --other: #dce1e8;
+  --ink: #17181a;
+  --action: #245acd;
+  --weak: #60646c;
+  --rule: #e5e7eb;
+  --selection: #eff5ff;
+  --mistake: #ad3625;
   color-scheme: light;
   color: var(--ink);
   background: var(--paper);
@@ -48,7 +54,7 @@
 }
 .hj :is(button, summary):focus-visible,
 .hj label:focus-within {
-  outline: 3px solid #c47923;
+  outline: 3px solid var(--mark);
   outline-offset: 3px;
 }
 .hj button:disabled {
@@ -62,8 +68,8 @@
   flex-shrink: 0;
 }
 .hj button:hover:not(:disabled) {
-  background: var(--mint);
-  color: var(--pine);
+  background: var(--selection);
+  color: var(--action);
 }
 .hj-shell {
   max-width: 1250px;
@@ -113,7 +119,7 @@
   font-size: 14px;
   letter-spacing: -0.02em;
   font-weight: 600;
-  border-left: 1px solid #bec9be;
+  border-left: 1px solid var(--rule);
   padding-left: 13px;
   margin-left: 3px;
   color: var(--weak);
@@ -155,8 +161,8 @@
   border-radius: 7px;
 }
 .hj-topics button[aria-pressed='true'] {
-  color: var(--pine);
-  background: var(--mint);
+  color: var(--action);
+  background: var(--selection);
   font-weight: 650;
 }
 .hj-topics .lucide {
@@ -175,16 +181,16 @@
   font-size: 14px;
   letter-spacing: 0.03em;
   font-weight: 600;
-  color: var(--pine);
+  color: var(--action);
 }
 .hj-eyebrow span {
   font-weight: 750;
-  color: var(--warm);
+  color: var(--mistake);
 }
 .hj-eyebrow i {
   width: 24px;
   height: 1px;
-  background: #a3b6ab;
+  background: #b3bbc7;
 }
 .hj h2 {
   font-size: clamp(27px, 3.05cqw, 39px);
@@ -198,7 +204,7 @@
 .hj-copy p {
   font-size: 17px;
   line-height: 1.78;
-  color: #36534c;
+  color: var(--text);
 }
 .hj-copy .hj-ask {
   font-weight: 630;
@@ -224,8 +230,8 @@
 .hj label,
 .hj-budgets button {
   font-weight: 570;
-  border: 1px solid #cfdbd2;
-  background: #fffefa;
+  border: 1px solid var(--option);
+  background: var(--paper);
   border-radius: 10px;
   display: flex;
   align-items: center;
@@ -246,12 +252,12 @@
   cursor: pointer;
 }
 .hj label:hover {
-  border-color: var(--pine);
+  border-color: var(--action);
 }
 .hj label:has(input:checked) {
-  border-color: var(--pine);
-  background: #e1efe6;
-  box-shadow: inset 0 0 0 1px var(--pine);
+  border-color: var(--action);
+  background: var(--selection);
+  box-shadow: inset 0 0 0 1px var(--action);
 }
 .hj-options label {
   font-size: 19px;
@@ -262,13 +268,13 @@
   font-weight: 650;
   color: var(--weak);
   font-size: 14px;
-  background: #f0f2ed;
+  background: var(--quiet);
   border-radius: 6px;
   text-align: center;
 }
 .hj-options label:has(input:checked) span {
   color: #fff;
-  background: var(--pine);
+  background: var(--action);
 }
 .hj-options .lucide {
   margin-left: auto;
@@ -295,7 +301,7 @@
 }
 .hj-confidence u {
   display: block;
-  background: #cdd8d2;
+  background: var(--option);
   width: 4px;
   height: 6px;
   border-radius: 1px;
@@ -307,7 +313,7 @@
   height: 14px;
 }
 .hj-confidence u[data-on='true'] {
-  background: var(--pine);
+  background: var(--action);
 }
 .hj-actions {
   flex-wrap: wrap;
@@ -324,7 +330,7 @@
 }
 .hj button.hj-primary {
   font-size: 16px;
-  background: var(--pine);
+  background: var(--action);
   color: white;
   padding: 15px 24px;
   gap: 22px;
@@ -335,30 +341,28 @@
   background: var(--ink);
   color: white;
 }
-.hj-primary:disabled {
-  background: #315c51;
-}
 .hj-board {
-  background: #143f39;
-  color: #f5faf3;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  color: var(--ink);
   border-radius: 20px;
   padding: 27px clamp(20px, 2.65cqw, 38px) 31px;
   position: relative;
   overflow: hidden;
 }
 .hj-boardhead {
-  border-bottom: 1px solid #3e615c;
+  border-bottom: 1px solid var(--rule);
   padding-bottom: 17px;
   font-weight: 620;
   line-height: 1.4;
 }
 .hj-boardhead span:last-child {
   font-size: 14px;
-  color: #afd1c4;
+  color: var(--weak);
   font-weight: 450;
 }
 .hj-boardhead .lucide {
-  color: #ffca75;
+  color: var(--action);
 }
 .hj-plot {
   display: block;
@@ -374,7 +378,7 @@
   gap: 8px 5px;
   grid-template-columns: 1.35fr 1fr;
   font-size: 14px;
-  border-top: 1px solid #3e615c;
+  border-top: 1px solid var(--rule);
   padding-top: 19px;
 }
 .hj-key span {
@@ -389,9 +393,9 @@
   width: 15px;
   height: 15px;
   line-height: 15px;
-  background: #ffcb76;
+  background: var(--mark);
   border-radius: 50%;
-  color: #143f39;
+  color: white;
   font-size: 12px;
   font-style: normal;
   font-weight: bold;
@@ -404,30 +408,30 @@
 .hj-views button {
   padding: 7px 11px;
   font-size: 14px;
-  color: #d2e2db;
+  color: var(--text);
   border-radius: 7px;
 }
 .hj-views button[aria-pressed='true'] {
-  color: #143f39;
-  background: #ffcb76;
+  color: var(--action);
+  background: var(--selection);
 }
 .hj-equation,
 .hj-neutral {
-  border-top: 1px solid #3e615c;
+  border-top: 1px solid var(--rule);
   padding-top: 15px;
   text-align: center;
   font-size: 14px;
-  color: #c1ddd2;
+  color: var(--weak);
 }
 .hj-equation b {
   font-size: 26px;
   line-height: 1.4;
-  color: #ffcb76;
+  color: var(--action);
   letter-spacing: 0.01em;
 }
 .hj-equation i {
   font-style: normal;
-  color: white;
+  color: var(--weak);
 }
 .hj-equation p {
   margin-top: 5px;
@@ -442,11 +446,11 @@
 }
 .hj-answer b {
   font-size: 19px;
-  color: var(--pine);
+  color: var(--action);
 }
 .hj-answer b[data-ok='false'],
 .hj-result .hj-miss {
-  color: var(--warm);
+  color: var(--mistake);
 }
 .hj-result p {
   margin: 12px 0;
@@ -455,10 +459,10 @@
 .hj-copy .hj-rule,
 .hj-msg {
   padding: 12px 16px;
-  background: var(--mint);
-  border-left: 3px solid var(--pine);
+  background: var(--selection);
+  border-left: 3px solid var(--action);
   font-size: 15px;
-  color: var(--pine);
+  color: var(--action);
   font-weight: 570;
   margin: 18px 0;
 }
@@ -466,7 +470,7 @@
 .hj-link,
 .hj-secondary {
   font-size: 14px;
-  color: var(--pine);
+  color: var(--action);
 }
 .hj-note {
   margin-top: 14px;
@@ -475,7 +479,7 @@
   margin-top: 8px;
 }
 .hj .hj-link {
-  color: var(--pine);
+  color: var(--action);
   font-weight: 650;
   flex-shrink: 0;
 }
@@ -504,10 +508,10 @@
   height: 13px;
   border-radius: 3px;
   flex: 1;
-  background: #dce3d8;
+  background: var(--rule);
 }
 .hj-meter i[data-on='true'] {
-  background: var(--pine);
+  background: var(--action);
 }
 .hj-group {
   margin-bottom: 23px;
@@ -549,7 +553,7 @@
   padding: 6px;
 }
 .hj-log .lucide-x {
-  color: var(--warm);
+  color: var(--mistake);
 }
 .hj footer {
   border-top: 1px solid var(--rule);
@@ -702,7 +706,7 @@
 
 .hj-fix {
   margin-top: 14px;
-  background: #edece1;
+  background: var(--quiet);
   padding: 16px;
   border-radius: 10px;
   font-size: 15px;
@@ -728,7 +732,7 @@
 }
 .hj-fix p[role='status'] {
   font-size: 14px;
-  color: var(--warm);
+  color: var(--mistake);
 }
 .hj .hj-choice {
   font-size: 15px;
@@ -738,7 +742,8 @@
 }
 .hj button.hj-primary:disabled {
   opacity: 1;
-  background: #647d75;
+  background: #eef0f3;
+  color: #626975;
 }
 @media (max-height: 800px) {
   .hj .hj-layout {

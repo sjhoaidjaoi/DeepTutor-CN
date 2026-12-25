@@ -38,7 +38,7 @@ import {
 } from './engine'
 import './closebook.css'
 
-type Props = { ask?: (text: string) => void }
+type Props = { ask?: (text: string) => void; initialPlan?: { rows: History; minutes: number } }
 const letter = (i: number) => 'ABCD'[i]
 const stamp = (ms: number) =>
   new Date(ms).toLocaleString('zh-CN', {
@@ -49,7 +49,7 @@ const stamp = (ms: number) =>
     second: '2-digit',
     hour12: false,
   })
-const ink = ['#ffcb76', '#75d8bc', '#c1b6ed', '#628782']
+const ink = ['var(--mark)', 'var(--sample)', '#64748b', 'var(--other)']
 
 function Diagram({ q, show, neutral }: { q: Problem; show: boolean; neutral: boolean }) {
   const [idx, setIdx] = useState(0)
@@ -92,7 +92,7 @@ function Diagram({ q, show, neutral }: { q: Problem; show: boolean; neutral: boo
             y = Math.floor(i / 10) * 28 + 21
           const inSpace = view.space.includes(k),
             included = view.match.includes(k)
-          const color = neutral && !show ? '#87afa4' : ink[k]
+          const color = neutral && !show ? '#b4c1d3' : ink[k]
           return (
             <g
               key={i}
@@ -102,17 +102,17 @@ function Diagram({ q, show, neutral }: { q: Problem; show: boolean; neutral: boo
               {(show && !inSpace) || (neutral && !show) ? (
                 <circle r="8.3" stroke={color} fill="none" strokeWidth="1.6" />
               ) : (
-                <circle r="9.4" fill={show ? (included ? ink[0] : '#6ebdab') : color} />
+                <circle r="9.4" fill={show ? (included ? ink[0] : 'var(--sample)') : color} />
               )}
               {(show ? included : !neutral && k === 0) && (
                 <path
                   d="M-3.6 0h7.2M0-3.6v7.2"
-                  stroke="#143c37"
+                  stroke="#fff"
                   strokeWidth="1.9"
                   strokeLinecap="round"
                 />
               )}
-              {!show && !neutral && k === 2 && <circle r="3.4" fill="#173f39" />}
+              {!show && !neutral && k === 2 && <circle r="3.4" fill="#fff" />}
             </g>
           )
         })}
@@ -298,11 +298,11 @@ function Plan({
   )
 }
 
-export default function CloseBook({ ask }: Props) {
-  const [history, setHistory] = useState<History>(empty)
-  const [minutes, setMinutes] = useState(6)
+export default function CloseBook({ ask, initialPlan }: Props) {
+  const [history, setHistory] = useState<History>(initialPlan?.rows ?? empty)
+  const [minutes, setMinutes] = useState(initialPlan?.minutes ?? 6)
   const [now, tick] = useState(() => Date.now())
-  const [screen, setScreen] = useState({ t: 0, p: 0, plan: false })
+  const [screen, setScreen] = useState({ t: 0, p: 0, plan: !!initialPlan })
   const [drafts, draft] = useState<Record<string, { choice: number; certainty: number }>>({})
   const [message, notice] = useState('')
   const [review, setReview] = useState<number[]>([])
@@ -369,7 +369,7 @@ export default function CloseBook({ ask }: Props) {
   function download() {
     const link = document.createElement('a')
     link.href = URL.createObjectURL(new Blob([save(history)], { type: 'application/json' }))
-    link.download = '合卷-概率论-' + Date.now() + '.json'
+    link.download = '智能自测-概率论-' + Date.now() + '.json'
     link.click()
     const url = link.href
     setTimeout(() => URL.revokeObjectURL(url), 2000)
@@ -419,9 +419,9 @@ export default function CloseBook({ ask }: Props) {
                 d="M3 8q10 0 17 6v24q-7-6-17-6zM41 8q-10 0-17 6v24q7-6 17-6z"
                 fill="currentColor"
               />
-              <path d="M10 7l9 5 13-10v9L20 21l-10-6z" fill="#ef9247" />
+              <path d="M10 7l9 5 13-10v9L20 21l-10-6z" fill="var(--mark)" />
             </svg>
-            合卷<span>DeepTutor-CN</span>
+            概率论专项<span>知翎</span>
           </div>
           <nav>
             <button aria-pressed={!plan} onClick={() => go(t, p)}>
@@ -434,7 +434,7 @@ export default function CloseBook({ ask }: Props) {
             </button>
           </nav>
         </header>
-        <div role="region" aria-label="合卷自测" className="hj-stage" tabIndex={-1}>
+        <div role="region" aria-label="智能自测" className="hj-stage" tabIndex={-1}>
           {!plan && (
             <div className="hj-topics" aria-label="概率论知识点">
               <b>概率论</b>

@@ -4,13 +4,14 @@ import { Tooltip } from '@/shared/ui/Tooltip'
 import { useId } from 'react'
 import { usePathname } from 'next/navigation'
 import {
-  BookOpenCheck,
+  GitFork,
   GraduationCap,
   ClipboardList,
   Trophy,
   CalendarDays,
   NotebookPen,
   Library,
+  FileOutput,
   Shapes,
   ChartNoAxesCombined,
   CalendarClock,
@@ -33,7 +34,7 @@ import { scopedUrl } from '@/lib/workspace-scope'
 const primary = [
   [MessagesSquare, '课程对话', '/learning/practice'],
   ...(process.env.NEXT_PUBLIC_CN_CHAT_HOME === '1'
-    ? [[BookOpenCheck, '合卷自测', '/learning/practice#closebook'] as const]
+    ? [[GitFork, '课件精讲', '/learning/practice#closebook'] as const]
     : []),
   ...(process.env.NEXT_PUBLIC_CN_COMMUNITY === '1'
     ? [[Users, '学习社区', '/learning/student#community'] as const]
@@ -47,8 +48,9 @@ const daily = [
   [CalendarDays, '课表', '/learning/student#schedule'],
   [Library, '我的资料', '/learning/student#resources'],
   [CalendarClock, '学习规划', '/learning/student#planning'],
-  [Shapes, '工具箱', '/learning/student#tools'],
-  [ChartNoAxesCombined, '成长档案', '/learning/student#growth'],
+  [FileOutput, 'PDF 与文档', '/learning/student#documents'],
+  [ChartNoAxesCombined, '成绩与复盘', '/learning/student#growth'],
+  [Shapes, '学习工具', '/learning/student#tools'],
 ] as const
 
 const more = [

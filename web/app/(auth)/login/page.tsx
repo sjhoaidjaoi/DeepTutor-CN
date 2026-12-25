@@ -75,7 +75,7 @@ function LoginPageContent() {
       {/* Logo / Title */}
       <div className="text-center mb-8">
         <h1 className="font-serif text-2xl font-semibold text-[var(--foreground)] tracking-tight">
-          DeepTutor{group && " · 学习社区"}
+          知翎{group && " · 学习社区"}
         </h1>
         <p className="mt-1 text-sm text-[var(--muted-foreground)]">
           {group ? "欢迎回来" : t("Sign in to your account")}
@@ -173,7 +173,7 @@ function LoginPageContent() {
       </p>
 
       <p className="mt-3 text-center text-xs text-[var(--muted-foreground)]">
-        {group ? "仅本机成员可见 · 登录账号与社区昵称分开" : t("DeepTutor · Agent-Native Learning")}
+        {group ? "仅本机成员可见 · 登录账号与社区昵称分开" : "知翎 · 大学生学习工作台"}
       </p>
     </div>
   );

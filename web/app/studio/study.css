@@ -21,7 +21,7 @@
   box-shadow: var(--studio-raised);
 }
 [data-study] > dialog::backdrop {
-  background: rgb(13 33 31 / 30%);
+  background: rgb(0 0 0 / 30%);
 }
 [data-study] > dialog > div > div:first-child {
   padding: 15px 20px;
@@ -148,6 +148,13 @@
   z-index: -1;
   width: 53%;
   background: url('/brand/campus.svg') right bottom / contain no-repeat;
+}
+.theme-snow .campus-welcome::before {
+  filter: grayscale(1) sepia(0.22) hue-rotate(175deg) saturate(1.9);
+  opacity: 0.83;
+}
+.theme-snow .campus-signature {
+  color: var(--foreground);
 }
 :is(.dark, .theme-glass) .campus-welcome::before {
   opacity: 0.85;

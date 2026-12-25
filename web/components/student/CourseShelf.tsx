@@ -19,6 +19,7 @@ import {
   type CourseActions,
 } from '@/components/learning/practice/materialActions'
 import { courseBooks } from '@/components/learning/practice/TextbookMenu'
+import { lectureUrl } from '@/components/learning/closebook/lectureUrl'
 import { study, uploadLesson, type Course, type Preview } from '@/lib/course-library'
 
 const formats = '.pdf,.docx,.pptx,.md,.txt'
@@ -363,6 +364,9 @@ function Shelf({ port }: { port: CourseActions }) {
                       >
                         <MessagesSquare size={16} />
                         AI 问答
+                      </button>
+                      <button disabled={disabled} onClick={()=>{location.hash=lectureUrl(book.id)}}>
+                        <ListChecks size={16}/> 课件精讲
                       </button>
                       <button
                         disabled={disabled || !prepare}

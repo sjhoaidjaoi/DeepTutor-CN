@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useState } from 'react'
-import { Assistant, download, useFeed, useSection, useStudentTime } from './shared'
+import { Assistant, useFeed, useSection, useStudentTime } from './shared'
 import { DeadlineChange, deadlineChange, deadlineName } from './contests/Deadline'
 import { INITIAL, type Contest } from './contests/model'
 import {
@@ -11,11 +11,19 @@ import {
   occurrences,
   emptyAgenda,
   MAX_AGENDA_ROWS,
-  parseSchedule,
   propose,
   type EventKind,
   type EventRow,
 } from './agenda'
+import SchoolImport from './SchoolImport'
+import './schedule.css'
+
+function shift(day: string, delta: number) {
+  const date = new Date(day + 'T00:00')
+  date.setDate(date.getDate() + delta)
+  return local(date).slice(0, 10)
+}
+const mondayOf = (day: string) => shift(day, -((new Date(day + 'T00:00').getDay() + 6) % 7))
 export function Today({ compact = false }: { compact?: boolean }) {
   const [agenda, set] = useSection('schedule', emptyAgenda)
   const [time, tick] = useState(() => Date.now())
@@ -50,7 +58,7 @@ export function Today({ compact = false }: { compact?: boolean }) {
   const list = compact
     ? due
     : upcoming.filter(x => x.kind === '考试' || x.start - time < 86400000).slice(0, 6)
-  if (compact && !list.length) return null
+  if (!list.length) return null
   return (
     <section className="sv-card">
       <div className="sv-row">
@@ -93,7 +101,9 @@ export function Today({ compact = false }: { compact?: boolean }) {
 function initialWeek() {
   const day =
     typeof window !== 'undefined' && new URLSearchParams(location.hash.split('?')[1]).get('day')
-  return day && Number.isFinite(Date.parse(day)) ? agendaDay(day) : local(new Date()).slice(0, 10)
+  return day && Number.isFinite(Date.parse(day))
+    ? agendaDay(day)
+    : mondayOf(local(new Date()).slice(0, 10))
 }
 
 function EditDeadline({
@@ -153,6 +163,7 @@ export default function Schedule() {
     [msg, say] = useState('')
   const [plan, preview] = useState<EventRow[]>([])
   const [week, pick] = useState(initialWeek)
+  const [panel, open] = useState('')
   const [all, toggle] = useState(false)
   const [editing, edit] = useState('')
   const rows = agenda.rows,
@@ -186,13 +197,17 @@ export default function Schedule() {
     set({ ...agenda, rows: [...rows, ...fresh] })
     say('已加入 ' + fresh.length + ' 项，跳过 ' + (batch.length - fresh.length) + ' 个重复项')
     preview([])
+    open('')
+    if (fresh.length) {
+      pick(mondayOf(agendaDay(fresh.map(x => x.at).sort()[0])))
+      toggle(false)
+    }
   }
   const visible = occurrences(rows).filter(x => x.start >= +weekStart && x.start < +weekEnd)
   const now = useStudentTime()
   const exams = rows.filter(x => x.kind === '考试' && !x.done && Date.parse(x.at) > now)
   return (
     <div className="sv-stack">
-      <Today />
       {linked && (error || partial || contestSync?.state === 'offline') && (
         <p role="status" className="sv-muted">
           竞赛来源暂无法刷新，课表沿用已保存的截止时间。
@@ -201,135 +216,162 @@ export default function Schedule() {
       {changes.map(({ row, contest }) => (
         <DeadlineChange key={row.id} row={row} contest={contest} agenda={agenda} set={set} />
       ))}
-      <section className="sv-card">
-        <div className="sv-row">
-          <h2>课程与考试</h2>
-          <button
-            onClick={() =>
-              download(
-                '课表.csv',
-                new Blob([
-                  '\uFEFF课程名,首次日期,开始时间,时长分钟,连续周数,地点\n大学英语,' +
-                    week +
-                    ',09:00,90,16,教学楼 203',
-                ])
-              )
+      <header className="sv-row">
+        <h2 style={{ marginRight: 'auto' }}>我的课表</h2>
+        <button
+          aria-expanded={panel === 'manual'}
+          onClick={() => open(panel === 'manual' ? '' : 'manual')}
+        >
+          ＋ 添加日程
+        </button>
+        <button
+          onClick={async () => {
+            if (agenda.alerts) {
+              set({ ...agenda, alerts: false })
+              return
             }
-          >
-            下载课表模板
-          </button>
-          <label className="sv-btn">
-            导入课表
-            <input
-              type="file"
-              className="sr-only"
-              accept=".csv"
-              onChange={async e => {
-                const file = e.target.files?.[0]
-                e.target.value = ''
-                if (file)
-                  try {
-                    add(parseSchedule(await file.text()))
-                  } catch (err) {
-                    say(String(err))
-                  }
-              }}
-            />
-          </label>
-          <button
-            onClick={async () => {
-              if (agenda.alerts) {
-                set({ ...agenda, alerts: false })
-                return
-              }
-              if (
-                'Notification' in window &&
-                (await Notification.requestPermission()) === 'granted'
-              )
-                set({ ...agenda, alerts: true })
-              else say('未获得通知权限，保留站内提醒')
-            }}
-          >
-            {agenda.alerts ? '关闭' : '开启'}浏览器提醒
-          </button>
-        </div>
-        <p className="sv-muted">
-          按本地时间显示。学生中心打开时，课程与复习提前 15
-          分钟提醒，考试、作业与报名截止提前一天提醒。
-        </p>
-        <form
-          className="sv-row"
-          onSubmit={e => {
-            e.preventDefault()
-            const form = e.currentTarget,
-              data = new FormData(form)
-            const name = String(data.get('name')).trim()
-            if (!name) return
-            const at = String(data.get('at'))
-            pick(at.slice(0, 10))
-            add([
-              {
-                id: crypto.randomUUID(),
-                name,
-                kind,
-                at,
-                place: String(data.get('place')),
-                weeks: Number(data.get('weeks') || 1),
-                minutes: Number(data.get('minutes')),
-              },
-            ])
-            form.reset()
+            if ('Notification' in window && (await Notification.requestPermission()) === 'granted')
+              set({ ...agenda, alerts: true })
+            else say('未获得通知权限，保留站内提醒')
           }}
         >
-          <label>
-            类别
-            <select
-              aria-label="类别"
-              value={kind}
-              onChange={e => select(e.target.value as EventKind)}
-            >
-              {['课程', '作业', '考试', '复习'].map(k => (
-                <option key={k}>{k}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            名称
-            <input name="name" required maxLength={100} placeholder="如 高等数学" />
-          </label>
-          <label>
-            {kind === '作业' ? '截止时间' : '开始时间'}
-            <input type="datetime-local" name="at" required />
-          </label>
-          <label>
-            分钟
-            <input name="minutes" defaultValue={90} type="number" min={1} max={600} required />
-          </label>
-          {kind === '课程' && (
+          {agenda.alerts ? '关闭' : '开启'}浏览器提醒
+        </button>
+        <button
+          className="sv-primary"
+          aria-expanded={panel === 'import'}
+          onClick={() => open(panel === 'import' ? '' : 'import')}
+        >
+          {panel === 'import' ? '收起导入' : '导入教务课表'}
+        </button>
+      </header>
+      {panel === 'import' && (
+        <section className="sv-card">
+          <SchoolImport save={add} week={week} />
+        </section>
+      )}
+      {panel === 'manual' && (
+        <section className="sv-card">
+          <p className="sv-muted">
+            按本地时间显示。学生中心打开时，课程与复习提前 15
+            分钟提醒，考试、作业与报名截止提前一天提醒。
+          </p>
+          <form
+            className="sv-row"
+            onSubmit={e => {
+              e.preventDefault()
+              const form = e.currentTarget,
+                data = new FormData(form)
+              const name = String(data.get('name')).trim()
+              if (!name) return
+              const at = String(data.get('at'))
+              pick(at.slice(0, 10))
+              add([
+                {
+                  id: crypto.randomUUID(),
+                  name,
+                  kind,
+                  at,
+                  place: String(data.get('place')),
+                  weeks: Number(data.get('weeks') || 1),
+                  minutes: Number(data.get('minutes')),
+                },
+              ])
+              form.reset()
+            }}
+          >
             <label>
-              连续周数
-              <input name="weeks" type="number" defaultValue={16} min={1} max={30} required />
+              类别
+              <select
+                aria-label="类别"
+                value={kind}
+                onChange={e => select(e.target.value as EventKind)}
+              >
+                {['课程', '作业', '考试', '复习'].map(k => (
+                  <option key={k}>{k}</option>
+                ))}
+              </select>
             </label>
-          )}
-          <label>
-            地点
-            <input name="place" maxLength={60} />
-          </label>
-          <button className="sv-primary">添加日程</button>
-        </form>
-        <p role="status">{msg}</p>
-      </section>
+            <label>
+              名称
+              <input name="name" required maxLength={100} placeholder="如 高等数学" />
+            </label>
+            <label>
+              {kind === '作业' ? '截止时间' : '开始时间'}
+              <input type="datetime-local" name="at" required />
+            </label>
+            <label>
+              分钟
+              <input name="minutes" defaultValue={90} type="number" min={1} max={600} required />
+            </label>
+            {kind === '课程' && (
+              <label>
+                连续周数
+                <input name="weeks" type="number" defaultValue={16} min={1} max={30} required />
+              </label>
+            )}
+            <label>
+              地点
+              <input name="place" maxLength={60} />
+            </label>
+            <button className="sv-primary">添加日程</button>
+          </form>
+        </section>
+      )}
+      {msg && <p role="status">{msg}</p>}
       <section className="sv-card">
         <div className="sv-row">
           <h2>{all ? '全部日程' : '七日课表'}</h2>
-          <input
-            aria-label="课表起始日"
-            type="date"
-            value={week}
-            onChange={e => pick(e.target.value)}
-          />
+          {!all && (
+            <>
+              <button onClick={() => pick(shift(week, -7))}>上一周</button>
+              <button onClick={() => pick(mondayOf(local(new Date(now)).slice(0, 10)))}>
+                本周
+              </button>
+              <button onClick={() => pick(shift(week, 7))}>下一周</button>
+              <input
+                aria-label="课表起始日"
+                type="date"
+                value={week}
+                onChange={e => e.target.value && pick(e.target.value)}
+              />
+            </>
+          )}
           <button onClick={() => toggle(!all)}>{all ? '七日课表' : '全部日程'}</button>
         </div>
+        {!all && (
+          <div className="school-week">
+            {Array.from({ length: 7 }, (_, i) => {
+              const date = shift(week, i)
+              const events = visible.filter(x => agendaDay(x.at) === date)
+              return (
+                <section key={date} data-today={date === local(new Date(now)).slice(0, 10)}>
+                  <h3>
+                    周{'日一二三四五六'[new Date(date + 'T00:00').getDay()]}{' '}
+                    <small>{date.slice(5).replace('-', '/')}</small>
+                  </h3>
+                  {!events.length && <span>—</span>}
+                  {events.map(x => (
+                    <article
+                      key={x.key}
+                      data-kind={x.kind}
+                      className={x.done ? 'line-through' : ''}
+                    >
+                      <small>
+                        {isAgendaDate(x.at)
+                          ? '全天'
+                          : x.at.slice(11) + ' – ' + local(new Date(x.end)).slice(11)}
+                      </small>
+                      <strong>{x.name}</strong>
+                      <small>{x.place || x.kind}</small>
+                    </article>
+                  ))}
+                </section>
+              )
+            })}
+          </div>
+        )}
+        {!all && !!visible.length && <h3>本周日程管理</h3>}
         {(all ? rows : visible).map(x => (
           <div key={x.id + x.at} className="sv-item">
             <span className="sv-muted">
@@ -395,8 +437,11 @@ export default function Schedule() {
             </button>
           </div>
         ))}
-        {!(all ? rows : visible).length && <p className="sv-blank">当前范围内暂无日程</p>}
+        {!(all ? rows : visible).length && (
+          <p className="sv-blank">暂无日程 · 可导入教务课表或手动添加</p>
+        )}
       </section>
+      <Today />
       {!!exams.length && (
         <section className="sv-card">
           <h2>在空闲时间安排复习</h2>

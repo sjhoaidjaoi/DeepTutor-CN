@@ -33,6 +33,7 @@ const type = (name: string, value: string) =>
 describe('学生笔记本', () => {
   it('links an incorrect cloze back to the original note and supports a retry', async () => {
     render(<Notes />)
+    click('源码')
     type('Markdown 正文', '函数求导使用链式法则。')
     const area = screen.getByLabelText('Markdown 正文') as HTMLTextAreaElement
     area.focus()
@@ -66,16 +67,19 @@ describe('学生笔记本', () => {
   })
   it('creates nested books and moves, pins, stars, filters and restores a note', () => {
     render(<Notes />)
+    click('源码')
     for (const name of ['第一学期', '高等数学']) {
       click('新建笔记本')
       type('笔记本名称', name)
       click('创建笔记本')
     }
     click('新建笔记')
+    click('源码')
     expect(screen.getByLabelText('所属笔记本')).toHaveDisplayValue('第一学期 / 高等数学')
     type('笔记标题', '极限')
     type('笔记标签', '期末,理科')
     type('Markdown 正文', '数列的极限')
+    fireEvent.click(screen.getByText('更多'))
     click('置顶')
     click('收藏')
     click('收藏夹')
@@ -90,6 +94,7 @@ describe('学生笔记本', () => {
     click('回收站')
     expect(screen.getByLabelText('笔记标题')).toBeDisabled()
     click('恢复笔记')
+    click('源码')
     expect(screen.getByLabelText('Markdown 正文')).toHaveValue('数列的极限')
   })
   it('searches descendants, hides deleted notes and matches tags exactly', () => {
@@ -102,8 +107,10 @@ describe('学生笔记本', () => {
   })
   it('keeps exact Markdown, navigates wiki links and shows backlinks', () => {
     render(<Notes />)
+    click('源码')
     type('笔记标题', '基础篇')
     click('新建笔记')
+    click('源码')
     type('笔记标题', '复习篇')
     const body =
       '## 本章\n\n[[基础篇]] 与 **重点**\n\n| 符号 | 含义 |\n| --- | --- |\n| $x$ | 自变量 |'
@@ -116,6 +123,7 @@ describe('学生笔记本', () => {
       within(screen.getByLabelText('笔记预览')).getByRole('button', { name: '基础篇' })
     )
     expect(screen.getByLabelText('笔记标题')).toHaveValue('基础篇')
+    fireEvent.click(screen.getByText('更多'))
     click('目录与双链')
     fireEvent.click(
       within(screen.getByLabelText('笔记编辑区')).getByRole('button', { name: '复习篇' })
@@ -124,6 +132,7 @@ describe('学生笔记本', () => {
   })
   it('does not silently fetch external images or import raw HTML, script or dangerous links', () => {
     render(<Notes />)
+    click('源码')
     type(
       'Markdown 正文',
       '![x](https://invalid.test/ref.png) [点我](javascript:alert)\n\n<script>boom()</script>\n\n<img src="https://invalid.test/x">'
@@ -144,8 +153,10 @@ describe('学生笔记本', () => {
   })
   it('restores a checkpoint without losing latest version; exports exact original text', async () => {
     render(<Notes />)
+    click('源码')
     type('笔记标题', '导数')
     type('Markdown 正文', '初稿')
+    fireEvent.click(screen.getByText('更多'))
     click('历史版本')
     click('保存当前版本')
     type('Markdown 正文', '修订版')
@@ -163,12 +174,14 @@ describe('学生笔记本', () => {
   })
   it('sends selected text to the assistant and wraps it in Markdown via toolbar', () => {
     render(<Notes />)
+    click('源码')
     type('Markdown 正文', '仅选这段文字')
     const input = screen.getByLabelText('Markdown 正文') as HTMLTextAreaElement
     input.focus()
     input.setSelectionRange(2, 4)
     fireEvent.select(input)
     expect(screen.getByTestId('ai-text')).toHaveTextContent(/^这段$/)
+    fireEvent.click(screen.getByText('格式与插入'))
     click('加粗')
     expect(input.value).toBe('仅选**这段**文字')
   })

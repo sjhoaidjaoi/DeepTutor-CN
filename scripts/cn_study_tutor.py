@@ -93,7 +93,7 @@ class TutorClient(pilot.Client):
 
 
 def prepare(mode, *, trial_root=TRIAL, tag="06-I", embedding_limit=8, text_limit=12, priced_date=None, offline_root=None, personal_root=None):
-    live=mode in {"trial","personal"}
+    live=mode in {"trial","personal","lecture"}
     if live and (os.getenv("CAMPUS_MODEL_STOP")=="1" or
                  os.getenv("DEEPTUTOR_MODEL_RUNTIME_MODE")=="offline_test" or (mode=="trial" and pilot.current_day()!=(priced_date or pilot.PRICED_DATE))):
         raise pilot.Stop("模型已禁用或本次核价过期")
@@ -117,7 +117,13 @@ def prepare(mode, *, trial_root=TRIAL, tag="06-I", embedding_limit=8, text_limit
                       DEEPTUTOR_CN_STUDY="1",NEXT_TELEMETRY_DISABLED="1",
                       LITELLM_LOCAL_MODEL_COST_MAP="True",NO_PROXY="127.0.0.1,localhost,::1",
                       PRODUCTION_AUTO_ROUTING_ALLOWED="False")
-    if live:
+    if mode == "lecture":
+        if (not personal_root or os.environ.get("DEEPTUTOR_CN_LECTURE_USAGE_ONLY") != "1"
+                or os.environ.get("DEEPTUTOR_REGRESSION_MODE") == "OFFLINE"):
+            raise pilot.Stop("未启用本机课件模式")
+        os.environ.update(DEEPTUTOR_MODEL_RUNTIME_MODE="normal",
+                          DEEPTUTOR_MODEL_BUDGET_ENABLED="1")
+    elif live:
         os.environ.update(DEEPTUTOR_MODEL_RUNTIME_MODE="live_test",DEEPTUTOR_MODEL_LIVE_TEST_AUTHORIZED="1",
                           DEEPTUTOR_MODEL_BUDGET_ENABLED="1",DEEPTUTOR_MODEL_BUDGET_LIVE_MAX_CALLS=str(text_limit+embedding_limit),
                           DEEPTUTOR_MODEL_BUDGET_LLM_MAX_CALLS=str(text_limit),DEEPTUTOR_MODEL_BUDGET_EMBEDDING_MAX_CALLS=str(embedding_limit))

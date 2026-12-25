@@ -1,7 +1,8 @@
 'use client'
 import { useState } from 'react'
 import { type Entry, types, initialGrowth, gpa } from './growth-data'
-import { local } from './agenda'
+import { initial } from './exams/domain'
+import { local, emptyAgenda } from './agenda'
 import { useSection, Assistant, download } from './shared'
 
 export function Gpa() {
@@ -50,7 +51,15 @@ export function Gpa() {
               ? '已满足目标'
               : '新增课程需平均达到 ' + required.toFixed(2))}
       </div>
-      <a href="#growth">录入课程成绩</a>
+      <button
+        onClick={() => {
+          const form = document.querySelector<HTMLElement>('#record-entry form')
+          if (form) form.scrollIntoView({ block: 'center' })
+          else location.hash = 'growth'
+        }}
+      >
+        录入课程成绩
+      </button>
     </section>
   )
 }
@@ -85,10 +94,44 @@ export default function Growth() {
         x.summary
     )
     .join('\n\n')
+  const [bank] = useSection('exams', initial)
+  const [agenda] = useSection('schedule', emptyAgenda)
+  const wrong = Object.values(bank.records).filter(r => r.wrong).length
+  const revisions = bank.revisions?.filter(r => !r.done).length || 0
+  const completed = agenda.rows.filter(r => r.done && r.kind === '复习')
   const minutes = rows.filter(x => x.type === '学习时长').reduce((n, x) => n + x.score, 0)
   return (
     <div className="sv-stack">
       <section className="sv-card">
+        <h2>学习复盘</h2>
+        <div className="sv-metrics">
+          <div>
+            <span>已完成复习</span>
+            <strong>{completed.length}</strong> 项
+          </div>
+          <div>
+            <span>四六级错题</span>
+            <strong>{wrong}</strong> 道
+          </div>
+          <div>
+            <span>写作与翻译待订正</span>
+            <strong>{revisions}</strong> 篇
+          </div>
+        </div>
+        {bank.recent.slice(0, 3).map((r, i) => (
+          <div className="sv-item" key={i}>
+            <strong>{r.title}</strong>
+            {new Date(r.at).toLocaleDateString()} · 客观题答对 {r.correct} / {r.objective}
+          </div>
+        ))}
+        <div className="sv-row">
+          <a href="#exams">去练真题 →</a>
+          {revisions > 0 && <a href="#exams?tab=revise">继续订正 →</a>}
+          <a href="#planning">安排复习 →</a>
+        </div>
+      </section>
+      <Gpa />
+      <section className="sv-card" id="record-entry">
         <div className="sv-metrics">
           <div>
             <span>当前筛选经历</span>
@@ -170,7 +213,6 @@ export default function Growth() {
         </form>
         <p role="status">{error}</p>
       </section>
-      <Gpa />
       <section className="sv-card">
         <div className="sv-row">
           <select aria-label="年份" value={year} onChange={e => pick(e.target.value)}>

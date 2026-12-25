@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type SetStateAction } from 'react'
 import {
   BookOpenCheck,
   ChevronRight,
@@ -66,7 +66,21 @@ export default function ExamCenter() {
     window.addEventListener('hashchange', follow)
     return () => window.removeEventListener('hashchange', follow)
   }, [])
-  const [data, set] = useSection<Bank>('exams', initial)
+  const [stored, save] = useSection<Bank>('exams', initial)
+  // Present a restored worksheet on the shelf without writing to the bank on mount.
+  // Timed and single-question practice sessions keep their own resume rules.
+  const [restored] = useState(() => stored.run?.folio && !opensBook() ? stored.run : null)
+  const data = useMemo<Bank>(() => {
+    if (!restored || stored.run !== restored) return stored
+    const drafts = (stored.drafts || []).filter(d => d.folio !== restored.folio)
+    return { ...stored, run: null, drafts: [{ ...restored }, ...drafts] }
+  }, [stored, restored])
+  const set = useCallback((action: SetStateAction<Bank>) => {
+    save(current => {
+      const previous = current === stored ? data : current
+      return typeof action === 'function' ? action(previous) : action
+    })
+  }, [stored, data, save])
   const feed = useFeed<Question>('exams')
   const [classic, legacy] = useState(() => Boolean(data.run && !data.run.folio))
   const published = useMemo(

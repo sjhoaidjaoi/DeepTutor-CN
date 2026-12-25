@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<defs>
+  <linearGradient id="wing" x1="0" y1="1" x2="0.85" y2="0">
+    <stop stop-color="#2444e8"/><stop offset=".54" stop-color="#2878ff"/><stop offset="1" stop-color="#1ac6e4"/>
+  </linearGradient>
+  <linearGradient id="leaf" x2=".2" y2="1">
+    <stop stop-color="#559bff"/><stop offset="1" stop-color="#344af0"/>
+  </linearGradient>
+</defs>
+<path fill="url(#leaf)" d="M7 36Q6 32 11 33C32 36 45 47 46 66L46 91C42 83 32 78 22 75Q17 73 16 68Z"/>
+<path fill="url(#wing)" d="M51 90V61C51 37 67 24 91 15Q96 13 95 18L91 34Q89 41 83 44L66 54L84 49Q88 48 87 52L83 64Q82 70 75 73Q57 80 51 90Z"/>
+<path fill="#ff9c39" d="M39 7Q40 3 42 7C44 16 47 19 56 21Q60 22 56 24C47 26 44 29 42 38Q40 42 39 38C37 29 34 26 25 24Q21 22 25 21C34 19 37 16 39 7Z"/></svg>

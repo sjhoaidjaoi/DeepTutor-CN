@@ -99,8 +99,10 @@ async def reply(owner, model, messages, publish):
     from deeptutor.services.cn_study.home_chat import TemporaryFailure
     from deeptutor.services.llm import request_budget as rb, usage_ledger
 
+    authorized = (owner.runtime_authorized(rb) if isinstance(owner, pilot.Client)
+                  else rb.live_test_authorized())
     if (not owner.ark or model not in owner.ark.models or model not in RATES
-            or not rb.live_test_authorized() or pilot.current_day() != owner.priced_date
+            or not authorized or pilot.current_day() != owner.priced_date
             or sum(len(m["content"].encode()) for m in messages) > 3650):
         raise pilot.Stop("方舟配置、日期或请求范围不符")
     owner.check_budget(rb)

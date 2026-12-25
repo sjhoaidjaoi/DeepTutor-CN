@@ -24,7 +24,7 @@ CONFIG = KB / "kb_config.json"
 SCHEMA = "cn-study-local-1"
 TABLES = {"courses", "citations", "doubts", "drills", "receipts", "review_plans",
           "review_events", "c1_events", "study_tasks", "study_commands",
-          "course_lessons", "lesson_commands", "lesson_pages", "team_exposures", "team_runs"}
+          "course_lessons", "lesson_commands", "lesson_pages", "team_exposures", "team_runs", "material_tests"}
 
 
 def _check(path: Path) -> None:

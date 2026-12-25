@@ -10,6 +10,7 @@ import {
   CalendarDays,
   Library,
   CalendarClock,
+  FileOutput,
   Shapes,
   ChartNoAxesCombined,
   Settings,
@@ -68,14 +69,17 @@ const areas = [
     Page: dynamic(() => import('./LearningPlan'), { ssr: false, loading }),
   },
   {
+    key:'documents', name:'PDF 与文档', Icon:FileOutput,
+    Page:dynamic(()=>import('./Tools').then(m=>m.Documents),{ssr:false,loading}),
+  },{
     key: 'tools',
-    name: '工具箱',
+    name: '学习工具',
     Icon: Shapes,
     Page: dynamic(() => import('./Tools'), { ssr: false, loading }),
   },
   {
     key: 'growth',
-    name: '成长档案',
+    name: '成绩与复盘',
     Icon: ChartNoAxesCombined,
     Page: dynamic(() => import('./Growth'), { ssr: false, loading }),
   },
@@ -124,10 +128,10 @@ function Desk({ inlineArea }: { inlineArea?: string }) {
             }
             className="sv-brand"
             aria-current={!Page ? 'page' : undefined}
-            aria-label="DeepTutor 学生首页"
+            aria-label="知翎 学生首页"
           >
-            <Image src="/brand/color-logo.png" width={32} height={32} alt="" priority />
-            DeepTutor
+            <Image src="/brand/zhiling-logo.svg" width={32} height={32} alt="" priority />
+            知翎
           </a>
           <nav aria-label="学习工具">
             <a href={scopedUrl('/learning/practice')}>

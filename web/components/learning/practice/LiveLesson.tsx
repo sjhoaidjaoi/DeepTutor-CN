@@ -26,6 +26,7 @@ import { Plus, SlidersHorizontal, BookOpenCheck, ArrowUpRight } from 'lucide-rea
 import { useCourseDraft } from './courseBridge'
 import { StudyNext } from './StudyNext'
 import { HomeDialog } from './HomeDialog'
+import { usePhotoQuestion } from './PhotoQuestion'
 
 const copy = {
   recheck: (n: number) => `有 ${n} 个已订正的知识点，建议稍后无提示复练。`,
@@ -259,6 +260,7 @@ export function LiveLesson({
   const links = course.links.filter(s => !s.unavailable)
   const link = links.find(s => s.id === task?.ref)
   const current = selected && links.some(s => s.id === selected) ? selected : ''
+  const photo = usePhotoQuestion(workspace, course, selected, active, busy, question, setQuestion)
   const load = useCallback(async () => {
     const seq = Symbol()
     generation.current = seq
@@ -418,8 +420,8 @@ export function LiveLesson({
     task !== undefined &&
     (!task || ['ready', 'done', 'missing', 'clarify', 'cancelled'].includes(task.state))
   useEffect(() => {
-    onBlock?.(!canTeam || talking)
-  }, [canTeam, talking, onBlock])
+    onBlock?.(!canTeam || talking || photo.pending)
+  }, [canTeam, talking, onBlock, photo.pending])
   const preferences = (
     <>
       <select
@@ -1025,12 +1027,17 @@ export function LiveLesson({
         fieldRef={fieldRef}
         value={question}
         change={setQuestion}
-        placeholder={ready || follow ? '继续追问，或选择一道练习…' : '输入想弄懂的问题…'}
-        disabled={busy || task === undefined}
-        locked={invalidTime}
+        photo={photo.composer}
+        placeholder={photo.attached ? '可补充问题，或直接发送图片…' : photo.canFollow ? '继续追问，例如“第二步怎么算的？”或“换种方法讲”…' : ready || follow ? '继续追问，或选择一道练习…' : '输入想弄懂的问题…'}
+        disabled={busy || task === undefined || photo.pending}
+        locked={photo.reading || (photo.joint ? photo.invalid : invalidTime)}
         limit={500}
-        action={copy.ask}
-        send={() => void run('ask')}
+        action={photo.attached ? '发送图片答题' : photo.joint ? '发送问题' : copy.ask}
+        send={() => {
+          if (photo.joint) return void photo.send()
+          photo.leave()
+          void run('ask')
+        }}
         tools={
           <>
             {course.dialog_model && (
@@ -1047,7 +1054,7 @@ export function LiveLesson({
                 返回智能对话
               </button>
             )}
-            {!ready && !composing && (
+            {!ready && !composing && !photo.attached && (
               <Tooltip inlineAnchor label={copy.upload}>
                 <button
                   type="button"
@@ -1061,7 +1068,7 @@ export function LiveLesson({
                 </button>
               </Tooltip>
             )}
-            {ready && visible && (
+            {ready && visible && !photo.attached && (
               <button
                 type="button"
                 disabled={busy}
@@ -1075,7 +1082,7 @@ export function LiveLesson({
                 自测
               </button>
             )}
-            <Tooltip inlineAnchor label="自测设置与检索范围">
+            {!photo.attached && <Tooltip inlineAnchor label="自测设置与检索范围">
               <button
                 type="button"
                 aria-expanded={settings}
@@ -1090,11 +1097,11 @@ export function LiveLesson({
                 <SlidersHorizontal size={16} />
                 {course.cloud_available && '自测设置'}
               </button>
-            </Tooltip>
+            </Tooltip>}
           </>
         }
         caption={
-          cloud
+          photo.joint ? photo.caption : cloud
             ? '本次已选择北京百炼，发送前请核对范围'
             : current
               ? '仅检索 ' +
@@ -1107,7 +1114,7 @@ export function LiveLesson({
         }
         extra={
           <>
-            {quizMenu && ready && visible && (
+            {!photo.attached && quizMenu && ready && visible && (
               <div className="flex flex-wrap gap-2 p-1">
                 <button className={chip} disabled={busy} onClick={() => void run('practice')}>
                   原文填空
@@ -1120,15 +1127,15 @@ export function LiveLesson({
                 </button>
               </div>
             )}
-            {settings && (
+            {!photo.attached && settings && (
               <div className="space-y-2 rounded-2xl border border-border bg-card p-3 text-sm">
                 <div className="flex flex-wrap gap-2">{preferences}</div>
                 <p className="text-xs text-muted-foreground">{copy.description}</p>
                 {consentBox}
               </div>
             )}
-            {invalidTime && <p role="alert">{copy.short}</p>}
-            {(ready || task?.state === 'done') && (
+            {!photo.joint && invalidTime && <p role="alert">{copy.short}</p>}
+            {!photo.joint && (ready || task?.state === 'done') && (
               <label className="flex items-center gap-2 px-2 text-xs text-muted-foreground">
                 <input
                   type="checkbox"
@@ -1160,32 +1167,35 @@ export function LiveLesson({
     return (
       <ChatPane
         label={copy.title}
-        step={String(task?.id) + task?.state + task?.revision}
-        center={blank && !error}
+        step={String(task?.id) + task?.state + task?.revision + (photo.latest ? 'photo:' + photo.pending : '')}
+        center={blank && !error && !photo.latest}
         footer={answering ? answerBox : open || ready ? askBox : null}
       >
         {uploadField}
-        {blank && !error && (
+        {blank && !error && !photo.latest && (
           <Welcome
             title="今天想学点什么？"
             subtitle={
-              links.length
+              photo.joint ? '拍下难题，或直接提问。选中课程素材后，回答会优先查找教材依据。' : links.length
                 ? '结合「' + course.course + '」的教材提问，讲解后可以直接自测。'
                 : '上传课堂讲义，再围绕教材提问、练习和复习。'
             }
           >
-            <div className="flex flex-wrap justify-center gap-2">
+            <div className="lesson-start flex flex-wrap justify-center gap-2">
               <button className={chip} disabled={busy} onClick={upload}>
                 <FileUp size={15} />
                 上传讲义
+                <small aria-hidden="true">用课堂资料提问</small>
               </button>
               <button className={chip} disabled={busy} onClick={() => chat.show('training')}>
                 <BookOpenCheck size={15} />
                 独立复测
+                <small aria-hidden="true">检查掌握程度</small>
               </button>
               <button className={chip} disabled={busy} onClick={() => chat.show('notes')}>
                 记录疑问
                 <ArrowUpRight size={14} />
+                <small aria-hidden="true">留到课后再看</small>
               </button>
             </div>
             {links.length > 0 && (
@@ -1205,6 +1215,7 @@ export function LiveLesson({
             )}
           </Welcome>
         )}
+        {!photo.latest && !blank && photo.turns}
         {visible &&
           task.turns?.map((turn, i) => (
             <article key={i} className="space-y-3 pb-5">
@@ -1218,7 +1229,7 @@ export function LiveLesson({
             </article>
           ))}
         {task?.question && (
-          <div data-current-turn>
+          <div data-current-turn={photo.latest ? undefined : ''}>
             <Student>{task.question}</Student>
           </div>
         )}
@@ -1247,6 +1258,7 @@ export function LiveLesson({
         )}
         {desk?.question === question && question && <p>{copy.from}</p>}
         {content}
+        {photo.latest && photo.turns}
       </ChatPane>
     )
   }

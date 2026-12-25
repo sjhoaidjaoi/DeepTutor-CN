@@ -10,7 +10,10 @@ const result = await build({
   build: {
     write: false,
     lib: {
-      entry: resolve('components/learning/closebook/standalone.tsx'),
+      entry: resolve(
+        'components/learning/closebook/',
+        process.argv.includes('--studio') ? 'studio.tsx' : 'standalone.tsx'
+      ),
       formats: ['iife'],
       name: 'HeJuan',
     },

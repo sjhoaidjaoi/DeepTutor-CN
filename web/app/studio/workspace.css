@@ -249,7 +249,7 @@ nav.dt-page-bar {
   animation: studio-in var(--studio-enter) var(--studio-ease);
 }
 [data-settings-shell] {
-  background: rgb(11 30 28 / 30%);
+  background: rgb(0 0 0 / 30%);
 }
 [data-settings-card] [data-desktop-sidebar] {
   background: var(--secondary);

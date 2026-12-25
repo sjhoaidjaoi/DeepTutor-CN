@@ -346,3 +346,21 @@ main.sv {
     flex-direction: column;
   }
 }
+
+.sv .sv-body:is([data-area='exams'],[data-area='contests'],[data-area='schedule']) {
+  --studio-content: 100%;
+  padding-inline: clamp(12px, 2.2vw, 44px);
+}
+.sv .sv-body[data-area='exams'] .cet-reader { max-width: none; width:100%; container: sheet / inline-size; }
+@container sheet (min-width: 1150px) {
+  .sv .cet-reader .ex-answers:not(.cet-words):has(> button:nth-child(4):last-child) {
+    display:grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+}
+
+.sv .doc-convert button[aria-pressed=true] {background:var(--studio-wash);color:var(--primary);border-color:var(--studio-edge)}
+.sv .sv-body[data-area=documents] .doc-convert {display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+.sv .sv-body[data-area=documents] input[type=file] {border:1px dashed var(--studio-edge);padding:32px 18px;background:var(--studio-wash);width:100%;height:auto}
+.sv .sv-body:is([data-area=planning],[data-area=tools],[data-area=growth]) .sv-row a {color:var(--primary);margin-right:12px}
+.sv .sv-body[data-area=planning] input[type=number] {width:94px}
