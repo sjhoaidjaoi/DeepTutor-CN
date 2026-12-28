@@ -33,6 +33,10 @@ const CloseBookPanel = dynamic(() => import('../closebook/CloseBookPanel'), {
   ssr: false,
   loading: Loading,
 })
+const Classroom = dynamic(() => import('../classroom/Classroom'), {
+  ssr: false,
+  loading: Loading,
+})
 const Knowledge = dynamic(() => import('@/components/knowledge/KnowledgePage'), {
   ssr: false,
   loading: Loading,
@@ -42,7 +46,7 @@ const Knowledge = dynamic(() => import('@/components/knowledge/KnowledgePage'), 
  * Keep a single save queue alive once the first student tool has opened. */
 export function StudyWorkspace({ children }: { children: ReactNode }) {
   const tool = useHomeTool(homePath)
-  const studentArea = tool === 'knowledge' || tool === 'closebook' ? '' : tool
+  const studentArea = tool === 'classroom' || tool === 'knowledge' || tool === 'closebook' ? '' : tool
   const [openedReview, setOpenedReview] = useState(false)
   const [course, publishCourse] = useState<CourseActions | null>(null)
   const [dialog, publishDialog] = useState<DialogActions | null>(null)
@@ -116,6 +120,13 @@ export function StudyWorkspace({ children }: { children: ReactNode }) {
                   <Student inlineArea={studentArea} />
                 </CurrentDialog.Provider>
               </CurrentCourse.Provider>
+            </CapabilityGate>
+          </div>
+        )}
+        {tool === 'classroom' && (
+          <div className="home-knowledge">
+            <CapabilityGate route="/learning/student">
+              <Classroom port={course} />
             </CapabilityGate>
           </div>
         )}

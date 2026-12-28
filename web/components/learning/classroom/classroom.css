@@ -1,0 +1,85 @@
+.maic-shell {
+  max-width: 1024px;
+  padding: 24px var(--tool-pad);
+  margin: auto;
+  color: var(--foreground);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.maic-shell:has(.maic-lesson) {
+  max-width: none;
+  padding: 12px;
+}
+.maic-shell :is(.maic-row, article, label, button, h2) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.maic-shell :is(.maic-row, article) {
+  justify-content: space-between;
+}
+.maic-shell form {
+  margin: 24px auto;
+  padding: clamp(14px, 3vw, 32px);
+  background: linear-gradient(120deg, var(--studio-wash), var(--card));
+  border: 1px solid var(--border);
+  border-radius: 18px;
+}
+.maic-shell h2 {
+  font-size: 18px;
+  font-weight: 650;
+}
+.maic-shell form h2 {
+  font-size: 22px;
+}
+.maic-shell :is(textarea, select, button) {
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  border-radius: 9px;
+  max-width: 100%;
+}
+.maic-shell label {
+  max-width: 100%;
+}
+.maic-shell textarea {
+  width: 100%;
+  min-height: 106px;
+  margin: 20px 0 12px;
+  resize: vertical;
+}
+.maic-shell small,
+.maic-shell p {
+  display: block;
+  margin-top: 10px;
+  color: var(--muted-foreground);
+}
+.maic-shell button:enabled:hover {
+  border-color: var(--primary);
+  cursor: pointer;
+}
+.maic-shell button:disabled {
+  opacity: 0.55;
+}
+.maic-shell .maic-create {
+  margin-left: auto;
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.maic-shell article {
+  padding: 18px 0;
+  border-bottom: 1px solid var(--border);
+}
+.maic-shell [role='status']:not(:empty) {
+  padding: 12px 0;
+  color: var(--primary);
+}
+.maic-shell iframe {
+  width: 100%;
+  height: calc(100dvh - 228px);
+  min-height: 480px;
+  margin-top: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}

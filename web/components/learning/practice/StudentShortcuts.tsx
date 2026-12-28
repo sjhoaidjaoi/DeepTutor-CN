@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation'
 import {
   FlaskConical,
   GitFork,
+  Presentation,
   GraduationCap,
   Layers,
   ClipboardList,
@@ -37,6 +38,9 @@ const primary = [
   [MessagesSquare, '课程对话', '/learning/practice'],
   ...(process.env.NEXT_PUBLIC_CN_CHAT_HOME === '1'
     ? [[GitFork, '课件精讲', '/learning/practice#closebook'] as const]
+    : []),
+  ...(process.env.NEXT_PUBLIC_CN_CHAT_HOME === '1' && process.env.NEXT_PUBLIC_CN_COMMUNITY !== '1'
+    ? [[Presentation, 'AI 互动课堂', '/learning/practice#classroom'] as const]
     : []),
   [FlaskConical, '科研工作台', '/learning/student#research'],
   ...(process.env.NEXT_PUBLIC_CN_COMMUNITY === '1'

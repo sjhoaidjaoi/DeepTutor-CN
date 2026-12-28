@@ -5,6 +5,7 @@ import { createContext, useSyncExternalStore } from 'react'
 export const homePath = '/learning/practice'
 export const HomeSurface = createContext(false)
 export const toolNames = {
+  classroom: 'AI 互动课堂',
   closebook: '课件精讲',
   research: '科研工作台',
   community: '学习社区',
