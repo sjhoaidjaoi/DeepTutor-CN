@@ -43,8 +43,12 @@ it('preselects the exact material page and waits for confirmation', async () => 
   await load({ material: third })
   expect((screen.getByLabelText('参考教材') as HTMLSelectElement).value).toBe('first')
   expect((screen.getByLabelText('参考页') as HTMLSelectElement).value).toBe('3')
+  vi.mocked(study).mockImplementationOnce(async (_workspace, _path, payload) => ({
+    jobs: [{ ...payload, stage: 'quiz', status: 'succeeded', created: 100, topic: '第三页' }],
+  }))
   fireEvent.click(screen.getByText('生成随堂练习'))
   await screen.findByText(/随堂练习已创建/)
+  expect(screen.getByRole('region', { name: '本次课堂' }).textContent).toContain('进入课堂')
   expect(study).toHaveBeenLastCalledWith(
     '',
     'courses/c1/classroom',

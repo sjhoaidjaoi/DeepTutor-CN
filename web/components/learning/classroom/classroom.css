@@ -168,3 +168,33 @@
     margin-block: 14px;
   }
 }
+
+.maic-generation,
+.maic-meter {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.maic-generation {
+  border-top: 1px solid var(--border);
+  margin-top: 18px;
+  padding-top: 16px;
+}
+.maic-generation > div {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.maic-generation [role='status'] {
+  padding: 4px 0;
+}
+.maic-meter progress {
+  accent-color: var(--primary);
+  max-width: 72%;
+}
+@media (max-width: 600px) {
+  .maic-generation button {
+    width: 100%;
+    justify-content: center;
+  }
+}

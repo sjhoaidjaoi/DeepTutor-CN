@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { BookOpen, Presentation } from 'lucide-react'
 import type { Course } from '@/lib/course-library'
 import { courseBooks } from '../practice/TextbookMenu'
@@ -16,13 +17,23 @@ type Props = {
   engine?: Engine
   busy: boolean
   pending: boolean
+  result?: ReactNode
   submit: (
     action: 'practice' | 'start',
     data: { book: string; page: number; topic?: string }
   ) => void
 }
 
-export default function Composer({ course, draft, change, engine, busy, pending, submit }: Props) {
+export default function Composer({
+  course,
+  draft,
+  change,
+  engine,
+  busy,
+  pending,
+  result,
+  submit,
+}: Props) {
   const { practice, topic } = draft
   const { book, page, digest } = practice ? draft.exercise : draft.reference
   const books = courseBooks(course)
@@ -96,7 +107,7 @@ export default function Composer({ course, draft, change, engine, busy, pending,
       aria-label="创建课堂"
       onSubmit={e => {
         e.preventDefault()
-        if (busy || hint) return
+        if (busy || hint || result) return
         if (practice) submit('practice', { book, page })
         else submit('start', { topic: topic.trim(), book, page })
       }}
@@ -142,24 +153,26 @@ export default function Composer({ course, draft, change, engine, busy, pending,
           </details>
         </>
       )}
-      <div className="maic-footer">
-        <div>
-          {hint && <p id="maic-reason">{hint}</p>}
-          {!practice && (
-            <small>
-              {engine === 'ready' && '本机 OpenMAIC · Qwen2.5 1.5B。'}
-              {valid && '仅引用所选页前 3000 字。'}生成内容请与教材核对。
-            </small>
-          )}
+      {result || (
+        <div className="maic-footer">
+          <div>
+            {hint && <p id="maic-reason">{hint}</p>}
+            {!practice && (
+              <small>
+                {engine === 'ready' && '本机 OpenMAIC · Qwen2.5 1.5B。'}
+                {valid && '仅引用所选页前 3000 字。'}生成内容请与教材核对。
+              </small>
+            )}
+          </div>
+          <button
+            className="maic-create"
+            disabled={busy || !!hint}
+            aria-describedby={hint ? 'maic-reason' : undefined}
+          >
+            {practice ? '生成随堂练习' : '生成课堂'}
+          </button>
         </div>
-        <button
-          className="maic-create"
-          disabled={busy || !!hint}
-          aria-describedby={hint ? 'maic-reason' : undefined}
-        >
-          {practice ? '生成随堂练习' : '生成课堂'}
-        </button>
-      </div>
+      )}
     </form>
   )
 }
