@@ -6,6 +6,7 @@ import { study, type Course } from '@/lib/course-library'
 import { CurrentCourse, type CourseActions } from '../practice/materialActions'
 import { courseBooks } from '../practice/TextbookMenu'
 import Player from './Player'
+import { referencePages } from './references'
 import './classroom.css'
 
 import { labels, type Job } from './job'
@@ -66,17 +67,7 @@ export function Lessons({ course, port }: { course: Course; port: CourseActions 
   const [notice, notify] = useState('')
   const gate = useRef(false)
   const books = courseBooks(course)
-  const anchor = course.links.find(l => l.id === book && !l.unavailable)
-  const pages = course.links
-    .filter(
-      l =>
-        anchor &&
-        !l.unavailable &&
-        l.kb === anchor.kb &&
-        l.filename === anchor.filename &&
-        l.digest === anchor.digest
-    )
-    .sort((a, b) => a.page - b.page)
+  const pages = referencePages(course, book)
   const source = pages.find(p => p.page === page)
   const selected = jobs.find(j => j.request === current && j.stage)
   const pending = jobs.find(

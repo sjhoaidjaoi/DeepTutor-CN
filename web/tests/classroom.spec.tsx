@@ -95,3 +95,39 @@ it('keeps history readable and disables generation while the engine is offline',
   expect(screen.queryByText('进入课堂')).toBeNull()
   expect(screen.getByText('成本', { selector: 'strong' })).toBeTruthy()
 })
+
+const first = { ...course.links[0], id: 'first', page: 1 }
+const third = { ...course.links[0], id: 'third' }
+async function openLesson(links: Course['links'], book = 'first', page = 3) {
+  vi.mocked(study).mockResolvedValue({ jobs: [{ ...jobs[0], book, page }], engine: 'ready' })
+  render(<Lessons course={{ ...course, links }} port={port} />)
+  fireEvent.click(await screen.findByText('进入课堂'))
+}
+it.each([
+  [1, 'first'],
+  [3, 'third'],
+] as const)('hands off the exact citation for page %i', async (page, id) => {
+  await openLesson([first, { ...third, id: 'other', kb: 'other' }, third], 'first', page)
+  fireEvent.click(screen.getByText('独立复测与复习'))
+  expect(port.open).toHaveBeenCalledWith('training', { id, minutes: 10, goal: '' })
+})
+it.each([
+  [first],
+  [first, { ...third, unavailable: true }],
+  [first, { ...third, digest: 'another' }],
+  [first, third, { ...third, id: 'duplicate' }],
+  [third],
+])('requires explicit reselection for stale or ambiguous references %j', async (...links) => {
+  await openLesson(links)
+  expect(screen.getByText(/原教材页不可用/)).toBeTruthy()
+  fireEvent.click(screen.getByText('独立复测与复习'))
+  expect(port.open).not.toHaveBeenCalled()
+  fireEvent.change(screen.getByLabelText('重新选择训练来源'), { target: { value: links[0].id } })
+  fireEvent.click(screen.getByText('独立复测与复习'))
+  expect(port.open).toHaveBeenCalledWith('training', { id: links[0].id, minutes: 10, goal: '' })
+})
+it('keeps topic-only review free of implicit references', async () => {
+  await openLesson([first, third], '', 0)
+  fireEvent.click(screen.getByText('独立复测与复习'))
+  expect(port.open).toHaveBeenCalledWith('training', undefined)
+})

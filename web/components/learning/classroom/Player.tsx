@@ -1,6 +1,7 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
+import { exactReference } from './references'
 import type { Course } from '@/lib/course-library'
 import type { CourseActions } from '../practice/materialActions'
 import type { Job } from './job'
@@ -17,6 +18,11 @@ type Props = {
 }
 
 export default function Player({ selected, course, port, busy, back, sync, feedback }: Props) {
+  const [replacement, choose] = useState('')
+  const original = exactReference(course, selected.book, selected.page)
+  const missing = !!selected.book && !original
+  const available = course.links.filter(link => !link.unavailable)
+  const source = missing ? available.find(link => link.id === replacement) : original
   return (
     <div className="maic-lesson">
       <div className="maic-row">
@@ -32,18 +38,37 @@ export default function Player({ selected, course, port, busy, back, sync, feedb
           同步错题到课程疑问
         </button>
         <button
+          disabled={busy || port.busy || port.locked || (missing && !source)}
           onClick={() =>
-            port.open(
-              'training',
-              selected.book && course.links.some(l => l.id === selected.book && !l.unavailable)
-                ? { id: selected.book, goal: '', minutes: 10 }
-                : undefined
-            )
+            port.open('training', source ? { id: source.id, goal: '', minutes: 10 } : undefined)
           }
         >
           独立复测与复习
         </button>
       </div>
+      {missing && (
+        <label>
+          原教材页不可用，请重新选择
+          <select
+            aria-label="重新选择训练来源"
+            value={source?.id ?? ''}
+            onChange={e => choose(e.target.value)}
+          >
+            <option value="">选择训练来源</option>
+            {available.map(link => (
+              <option key={link.id} value={link.id}>
+                {link.filename} · 第 {link.page} 页 · {link.kb} · {link.digest.slice(0, 8)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {source && (
+        <small>
+          复测来源：{source.filename} · 第 {source.page} 页，预填 10 分钟，请自行选择目标。
+        </small>
+      )}
+      {!selected.book && <small>本课堂未关联教材，进入复测后可查看并调整训练设置。</small>}
       {selected.status !== 'succeeded' && (
         <small>当前是部分内容。请返回「我的课堂」查看最新生成进度。</small>
       )}
