@@ -33,11 +33,15 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--quiet", action="store_true")
     parser.add_argument("--verify-reader", action="store_true")
+    parser.add_argument("--general-ai", action="store_true",
+                        help="Enable the main model catalog alongside the isolated course model")
     args = parser.parse_args()
     ports = (19063, 19064) if args.verify_reader else (19065, 19066)
     companion = 19068 if args.verify_reader else 19067
     for port in (*ports, companion):
         with socket.socket() as probe:
+            if os.name == "posix":
+                probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             probe.bind(("127.0.0.1", port))
     os.environ.update(DEEPTUTOR_CN_SKIP_OPEN="1", NEXT_PUBLIC_CN_CHAT_HOME="1",
                       DEEPTUTOR_CN_LIVE_STUDY="1", DEEPTUTOR_CN_EXTRACT="1", DEEPTUTOR_CN_CET_INDEX="1",
@@ -48,7 +52,10 @@ def main():
     library = None if args.verify_reader else study.tutor.PROJECT / "data" / "student-reader-13"
     if not args.verify_reader:
         os.environ["DEEPTUTOR_LOCAL_CAMPUS"] = f"http://127.0.0.1:{ports[1]}"
-    root = study.tutor.prepare("check", tag="lecture14", offline_root=library)
+    if args.general_ai and not args.verify_reader and not model_stopped:
+        root = study.tutor.prepare("workspace", personal_root=library)
+    else:
+        root = study.tutor.prepare("check", tag="lecture14", offline_root=library)
     study.tutor.web.seed(root, term="研读" if library else "课程")
     if not (root/"reader-seeded").exists():
         prepare()
@@ -64,8 +71,7 @@ def main():
     env.update(FORKLEARN_HOME=str(home), HOME=str(home), USERPROFILE=str(home),
                APPDATA=str(home), LOCALAPPDATA=str(home))
     # The course model runs in a separate Python process. No credentials go to
-    # the browser or the companion's Node environment, and the main app keeps
-    # its existing offline policy. Verification uses no live model.
+    # the browser or the companion's Node environment. Verification stays offline.
     if not args.verify_reader and not model_stopped:
         default = study.tutor.PROJECT.parent.parent / "data/user/settings/model_catalog.json"
         env.update(LECTURE_PYTHON=sys.executable, PYTHONUTF8="1",
@@ -102,4 +108,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except KeyboardInterrupt:
+        pass

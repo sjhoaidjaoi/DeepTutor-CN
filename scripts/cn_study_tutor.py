@@ -117,7 +117,16 @@ def prepare(mode, *, trial_root=TRIAL, tag="06-I", embedding_limit=8, text_limit
                       DEEPTUTOR_CN_STUDY="1",NEXT_TELEMETRY_DISABLED="1",
                       LITELLM_LOCAL_MODEL_COST_MAP="True",NO_PROXY="127.0.0.1,localhost,::1",
                       PRODUCTION_AUTO_ROUTING_ALLOWED="False")
-    if mode == "lecture":
+    if mode == "workspace":
+        from deeptutor.services.llm import request_budget as rb
+        if (not personal_root or os.getenv("CAMPUS_MODEL_STOP") == "1"
+                or os.getenv("DEEPTUTOR_REGRESSION_MODE") == "OFFLINE"
+                or rb.model_runtime_mode() is not rb.ModelRuntimeMode.NORMAL
+                or (root / "STOP").exists()):
+            raise pilot.Stop("本机通用模型已停止或运行模式不匹配")
+        os.environ["DEEPTUTOR_MODEL_RUNTIME_MODE"] = "normal"
+        os.environ.setdefault("DEEPTUTOR_MODEL_LIVE_TEST_AUTHORIZED", "0")
+    elif mode == "lecture":
         if (not personal_root or os.environ.get("DEEPTUTOR_CN_LECTURE_USAGE_ONLY") != "1"
                 or os.environ.get("DEEPTUTOR_REGRESSION_MODE") == "OFFLINE"):
             raise pilot.Stop("未启用本机课件模式")

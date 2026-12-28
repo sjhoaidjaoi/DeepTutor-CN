@@ -7162,6 +7162,23 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/api/question-notebook/practice/cn/v1/courses/{course_id}/lecture-file": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /** Course Lecture File */
+    readonly post: operations["course_lecture_file_api_question_notebook_practice_cn_v1_courses__course_id__lecture_file_post"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/api/question-notebook/practice/cn/v1/courses/{course_id}/lesson": {
     readonly parameters: {
       readonly query?: never;
@@ -7214,6 +7231,23 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/api/question-notebook/practice/cn/v1/courses/{course_id}/photo-question": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /** Photo Question */
+    readonly post: operations["photo_question_api_question_notebook_practice_cn_v1_courses__course_id__photo_question_post"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/api/question-notebook/practice/cn/v1/courses/{course_id}/progress": {
     readonly parameters: {
       readonly query?: never;
@@ -7225,6 +7259,40 @@ export interface paths {
     readonly get: operations["course_progress_api_question_notebook_practice_cn_v1_courses__course_id__progress_get"];
     readonly put?: never;
     readonly post?: never;
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/api/question-notebook/practice/cn/v1/courses/{course_id}/reader": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /** Course Reader */
+    readonly post: operations["course_reader_api_question_notebook_practice_cn_v1_courses__course_id__reader_post"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/api/question-notebook/practice/cn/v1/courses/{course_id}/self-test": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /** Course Self Test */
+    readonly post: operations["course_self_test_api_question_notebook_practice_cn_v1_courses__course_id__self_test_post"];
     readonly delete?: never;
     readonly options?: never;
     readonly head?: never;
@@ -7422,6 +7490,23 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/api/question-notebook/practice/cn/v1/student/campus": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /** Campus */
+    readonly post: operations["campus_api_question_notebook_practice_cn_v1_student_campus_post"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/api/question-notebook/practice/cn/v1/student/cet/{edition}": {
     readonly parameters: {
       readonly query?: never;
@@ -7519,6 +7604,57 @@ export interface paths {
     readonly get: operations["next_steps_api_question_notebook_practice_cn_v1_student_next_get"];
     readonly put?: never;
     readonly post?: never;
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/api/question-notebook/practice/cn/v1/student/research/compare": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /** Research Compare */
+    readonly post: operations["research_compare_api_question_notebook_practice_cn_v1_student_research_compare_post"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/api/question-notebook/practice/cn/v1/student/research/parse": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /** Research Parse */
+    readonly post: operations["research_parse_api_question_notebook_practice_cn_v1_student_research_parse_post"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/api/question-notebook/practice/cn/v1/student/research/verify": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /** Research Verify */
+    readonly post: operations["research_verify_api_question_notebook_practice_cn_v1_student_research_verify_post"];
     readonly delete?: never;
     readonly options?: never;
     readonly head?: never;
@@ -13725,7 +13861,8 @@ export interface components {
        * Mode
        * @enum {string}
        */
-      readonly mode: "extract" | "pdf" | "docx" | "pptx";
+      readonly mode:
+        "extract" | "pdf" | "docx" | "pptx" | "images_pdf" | "text_pdf";
       /**
        * Pages
        * @default
@@ -14272,6 +14409,24 @@ export interface components {
     readonly CalendarSearchResponse: {
       /** Events */
       readonly events: readonly components["schemas"]["CalendarSearchHit"][];
+    };
+    /** CampusAction */
+    readonly CampusAction: {
+      /**
+       * Cancel
+       * @default false
+       */
+      readonly cancel: boolean;
+      /**
+       * Domain
+       * @default
+       */
+      readonly domain: string;
+      /**
+       * Token
+       * @default
+       */
+      readonly token: string;
     };
     /** CatalogPayload */
     readonly CatalogPayload: {
@@ -16618,6 +16773,11 @@ export interface components {
         "books" | "mastery" | "practice" | "reading"
       )[];
     };
+    /** LectureFile */
+    readonly LectureFile: {
+      /** Book */
+      readonly book: string;
+    };
     /** LessonCommand */
     readonly LessonCommand: {
       /**
@@ -16963,11 +17123,8 @@ export interface components {
       readonly model_id: string;
       /** Profile Id */
       readonly profile_id: string;
-      /**
-       * Reasoning Effort
-       * @default null
-       */
-      readonly reasoning_effort: string | null;
+      /** Reasoning Effort */
+      readonly reasoning_effort?: string | null;
     };
     /**
      * LoginRequest
@@ -17062,11 +17219,8 @@ export interface components {
      *     recover the pairing from prose.
      */
     readonly MasteryCardAnswer: {
-      /**
-       * Answers
-       * @default null
-       */
-      readonly answers: {
+      /** Answers */
+      readonly answers?: {
         readonly [key: string]: string;
       } | null;
       /** Question Id */
@@ -17086,6 +17240,13 @@ export interface components {
     readonly MasteryCardSkip: {
       /** Question Id */
       readonly question_id: string;
+    };
+    /** MaterialAnswer */
+    readonly MaterialAnswer: {
+      /** Confidence */
+      readonly confidence: number;
+      /** Text */
+      readonly text: string;
     };
     /** MaterialDetail */
     readonly MaterialDetail: {
@@ -17255,6 +17416,37 @@ export interface components {
       readonly unit: string;
       /** Unit Count */
       readonly unit_count: number;
+    };
+    /** MaterialTestCommand */
+    readonly MaterialTestCommand: {
+      /**
+       * Action
+       * @enum {string}
+       */
+      readonly action:
+        "view" | "start" | "submit" | "plan" | "review" | "cancel";
+      /** Answers */
+      readonly answers?: readonly components["schemas"]["MaterialAnswer"][];
+      /**
+       * Book
+       * @default
+       */
+      readonly book: string;
+      /**
+       * Count
+       * @default 3
+       */
+      readonly count: number;
+      /**
+       * Minutes
+       * @default 10
+       */
+      readonly minutes: number;
+      /**
+       * Revision
+       * @default
+       */
+      readonly revision: string;
     };
     /**
      * MCPServerConfig
@@ -18203,33 +18395,18 @@ export interface components {
     };
     /** OutgoingAttachment */
     readonly OutgoingAttachment: {
-      /**
-       * Base64
-       * @default null
-       */
-      readonly base64: string | null;
-      /**
-       * Filename
-       * @default null
-       */
-      readonly filename: string | null;
-      /**
-       * Id
-       * @default null
-       */
-      readonly id: string | null;
-      /**
-       * Mime Type
-       * @default null
-       */
-      readonly mime_type: string | null;
+      /** Base64 */
+      readonly base64?: string | null;
+      /** Filename */
+      readonly filename?: string | null;
+      /** Id */
+      readonly id?: string | null;
+      /** Mime Type */
+      readonly mime_type?: string | null;
       /** Type */
       readonly type: string;
-      /**
-       * Url
-       * @default null
-       */
-      readonly url: string | null;
+      /** Url */
+      readonly url?: string | null;
     };
     /** PageChatSessionRequest */
     readonly PageChatSessionRequest: {
@@ -18570,7 +18747,8 @@ export interface components {
         | "growth"
         | "tools"
         | "schedule"
-        | "resources";
+        | "resources"
+        | "research";
       /** Text */
       readonly text: string;
     };
@@ -18871,6 +19049,16 @@ export interface components {
       /** Locator */
       readonly locator: number;
     };
+    /** ReaderPage */
+    readonly ReaderPage: {
+      /** Book */
+      readonly book: string;
+      /**
+       * Page
+       * @default 0
+       */
+      readonly page: number;
+    };
     /**
      * ReadingActivityRecord
      * @description One successful Reading-extension action, without source content.
@@ -18956,21 +19144,12 @@ export interface components {
     };
     /** ReadingViewport */
     readonly ReadingViewport: {
-      /**
-       * Locator
-       * @default null
-       */
-      readonly locator: number | null;
-      /**
-       * Selection
-       * @default null
-       */
-      readonly selection: string | null;
-      /**
-       * Time Seconds
-       * @default null
-       */
-      readonly time_seconds: number | null;
+      /** Locator */
+      readonly locator?: number | null;
+      /** Selection */
+      readonly selection?: string | null;
+      /** Time Seconds */
+      readonly time_seconds?: number | null;
     };
     /** RebuildBookRequest */
     readonly RebuildBookRequest: {
@@ -19108,6 +19287,32 @@ export interface components {
     readonly RenderCleanupPayload: {
       /** Fingerprint */
       readonly fingerprint: string;
+    };
+    /** ResearchCompare */
+    readonly ResearchCompare: {
+      /** Papers */
+      readonly papers: readonly {
+        readonly [key: string]: unknown;
+      }[];
+    };
+    /** ResearchParse */
+    readonly ResearchParse: {
+      /**
+       * Filename
+       * @default paper.txt
+       */
+      readonly filename: string;
+      /** Text */
+      readonly text: string;
+    };
+    /** ResearchVerify */
+    readonly ResearchVerify: {
+      /** Draft */
+      readonly draft: string;
+      /** Papers */
+      readonly papers?: readonly {
+        readonly [key: string]: unknown;
+      }[];
     };
     /** ResolveRequest */
     readonly ResolveRequest: {
@@ -19374,16 +19579,10 @@ export interface components {
        * @enum {string}
        */
       readonly coordination_mode: "memory" | "redis";
-      /**
-       * Leader Healthy
-       * @default null
-       */
-      readonly leader_healthy: boolean | null;
-      /**
-       * Leader Id
-       * @default null
-       */
-      readonly leader_id: string | null;
+      /** Leader Healthy */
+      readonly leader_healthy?: boolean | null;
+      /** Leader Id */
+      readonly leader_id?: string | null;
       /** Lease Ttl Seconds */
       readonly lease_ttl_seconds: number;
       /**
@@ -20575,18 +20774,12 @@ export interface components {
      *     clients continue to work while receiving a deprecation warning.
      */
     readonly TurnRequest: {
-      /**
-       * Answer By
-       * @default null
-       */
-      readonly answer_by: string | null;
+      /** Answer By */
+      readonly answer_by?: string | null;
       /** Attachments */
       readonly attachments?: readonly components["schemas"]["OutgoingAttachment"][];
-      /**
-       * Auto Route
-       * @default null
-       */
-      readonly auto_route: boolean | null;
+      /** Auto Route */
+      readonly auto_route?: boolean | null;
       /** Book References */
       readonly book_references?: readonly components["schemas"]["BookReference"][];
       /**
@@ -20599,95 +20792,58 @@ export interface components {
        * @default false
        */
       readonly capability_once: boolean;
-      /**
-       * Client Submission Id
-       * @default null
-       */
-      readonly client_submission_id: string | null;
+      /** Client Submission Id */
+      readonly client_submission_id?: string | null;
       /** Config */
       readonly config?: {
         readonly [key: string]: unknown;
       };
-      /**
-       * Consult Partner Id
-       * @default null
-       */
-      readonly consult_partner_id: string | null;
+      /** Consult Partner Id */
+      readonly consult_partner_id?: string | null;
       /** Content */
       readonly content: string;
-      /**
-       * Course Receipt
-       * @default null
-       */
-      readonly course_receipt: string | null;
-      /**
-       * Create Target
-       * @default null
-       */
-      readonly create_target: string | null;
-      /**
-       * Followup Question Context
-       * @default null
-       */
-      readonly followup_question_context: {
+      /** Course Receipt */
+      readonly course_receipt?: string | null;
+      /** Create Target */
+      readonly create_target?: string | null;
+      /** Followup Question Context */
+      readonly followup_question_context?: {
         readonly [key: string]: unknown;
       } | null;
       /** History References */
       readonly history_references?: readonly string[];
       /** Knowledge Bases */
       readonly knowledge_bases?: readonly string[];
-      /**
-       * Language
-       * @default null
-       */
-      readonly language: string | null;
-      /** @default null */
-      readonly llm_selection: components["schemas"]["LLMSelection"] | null;
-      /** @default null */
-      readonly mastery_answer:
+      /** Language */
+      readonly language?: string | null;
+      readonly llm_selection?: components["schemas"]["LLMSelection"] | null;
+      readonly mastery_answer?:
         components["schemas"]["MasteryCardAnswer"] | null;
-      /**
-       * Mastery Path Id
-       * @default null
-       */
-      readonly mastery_path_id: string | null;
+      /** Mastery Path Id */
+      readonly mastery_path_id?: string | null;
       /**
        * Mastery Path Lease Managed
        * @default false
        */
       readonly mastery_path_lease_managed: boolean;
-      /**
-       * Mastery Session Mode
-       * @default null
-       */
-      readonly mastery_session_mode: string | null;
-      /** @default null */
-      readonly mastery_skip: components["schemas"]["MasteryCardSkip"] | null;
+      /** Mastery Session Mode */
+      readonly mastery_session_mode?: string | null;
+      readonly mastery_skip?: components["schemas"]["MasteryCardSkip"] | null;
       /** Mcp */
       readonly mcp?: readonly string[];
       /** Memory References */
       readonly memory_references?: readonly (
         "recent" | "profile" | "scope" | "preferences" | "summary"
       )[];
-      /**
-       * Note Document Id
-       * @default null
-       */
-      readonly note_document_id: string | null;
-      /** @default null */
-      readonly note_generation: components["schemas"]["NoteGeneration"] | null;
+      /** Note Document Id */
+      readonly note_document_id?: string | null;
+      readonly note_generation?: components["schemas"]["NoteGeneration"] | null;
       /** Notebook References */
       readonly notebook_references?: readonly components["schemas"]["NotebookReference"][];
-      /**
-       * Parent Message Id
-       * @default null
-       */
-      readonly parent_message_id: number | null;
-      /**
-       * Partner Discussion Group Id
-       * @default null
-       */
-      readonly partner_discussion_group_id: string | null;
+      /** Parent Message Id */
+      readonly parent_message_id?: number | null;
+      /** Partner Discussion Group Id */
+      readonly partner_discussion_group_id?: string | null;
       /** Partner Group References */
       readonly partner_group_references?: readonly {
         readonly [key: string]: unknown;
@@ -20697,11 +20853,8 @@ export interface components {
        * @default true
        */
       readonly persist_user_message: boolean;
-      /**
-       * Persona
-       * @default null
-       */
-      readonly persona: string | null;
+      /** Persona */
+      readonly persona?: string | null;
       /**
        * Preserve Session Preferences
        * @default false
@@ -20709,88 +20862,47 @@ export interface components {
       readonly preserve_session_preferences: boolean;
       /** Question Notebook References */
       readonly question_notebook_references?: readonly number[];
-      /**
-       * Reading Material Id
-       * @default null
-       */
-      readonly reading_material_id: string | null;
-      /**
-       * Reading Material Revision
-       * @default null
-       */
-      readonly reading_material_revision: number | null;
+      /** Reading Material Id */
+      readonly reading_material_id?: string | null;
+      /** Reading Material Revision */
+      readonly reading_material_revision?: number | null;
       /** Reading References */
       readonly reading_references?: readonly components["schemas"]["ReadingReference"][];
-      /** @default null */
-      readonly reading_viewport:
+      readonly reading_viewport?:
         components["schemas"]["ReadingViewport"] | null;
-      /**
-       * Reading Workspace Id
-       * @default null
-       */
-      readonly reading_workspace_id: string | null;
+      /** Reading Workspace Id */
+      readonly reading_workspace_id?: string | null;
       /**
        * Regenerate
        * @default false
        */
       readonly regenerate: boolean;
-      /**
-       * Regenerated From Message Id
-       * @default null
-       */
-      readonly regenerated_from_message_id: number | string | null;
-      /**
-       * Reply Language Override
-       * @default null
-       */
-      readonly reply_language_override: string | null;
-      /**
-       * Selection Tutor Context
-       * @default null
-       */
-      readonly selection_tutor_context: {
+      /** Regenerated From Message Id */
+      readonly regenerated_from_message_id?: number | string | null;
+      /** Reply Language Override */
+      readonly reply_language_override?: string | null;
+      /** Selection Tutor Context */
+      readonly selection_tutor_context?: {
         readonly [key: string]: unknown;
       } | null;
-      /**
-       * Session Id
-       * @default null
-       */
-      readonly session_id: string | null;
+      /** Session Id */
+      readonly session_id?: string | null;
       /** Skills */
       readonly skills?: readonly string[];
-      /**
-       * Subagent Consult Budget
-       * @default null
-       */
-      readonly subagent_consult_budget: number | null;
-      /**
-       * Superseded Turn Id
-       * @default null
-       */
-      readonly superseded_turn_id: string | null;
-      /**
-       * Timed Media Id
-       * @default null
-       */
-      readonly timed_media_id: string | null;
-      /** @default null */
-      readonly timed_media_viewport:
+      /** Subagent Consult Budget */
+      readonly subagent_consult_budget?: number | null;
+      /** Superseded Turn Id */
+      readonly superseded_turn_id?: string | null;
+      /** Timed Media Id */
+      readonly timed_media_id?: string | null;
+      readonly timed_media_viewport?:
         components["schemas"]["TimedMediaViewport"] | null;
-      /**
-       * Tools
-       * @default null
-       */
-      readonly tools: readonly string[] | null;
-      /**
-       * Workspace Id
-       * @default null
-       */
-      readonly workspace_id: string | null;
-      /**
-       * Workspace Mode
-       * @default null
-       */
-      readonly workspace_mode: string | null;
+      /** Tools */
+      readonly tools?: readonly string[] | null;
+      /** Workspace Id */
+      readonly workspace_id?: string | null;
+      /** Workspace Mode */
+      readonly workspace_mode?: string | null;
     };
     /**
      * TurnStatus
@@ -22729,6 +22841,7 @@ export type SchemaCalendarSearchHit =
   components["schemas"]["CalendarSearchHit"];
 export type SchemaCalendarSearchResponse =
   components["schemas"]["CalendarSearchResponse"];
+export type SchemaCampusAction = components["schemas"]["CampusAction"];
 export type SchemaCatalogPayload = components["schemas"]["CatalogPayload"];
 export type SchemaCatalogRefreshPayload =
   components["schemas"]["CatalogRefreshPayload"];
@@ -22968,6 +23081,7 @@ export type SchemaLearningCaptureUpdateRequest =
   components["schemas"]["LearningCaptureUpdateRequest"];
 export type SchemaLearningPageCustomization =
   components["schemas"]["LearningPageCustomization"];
+export type SchemaLectureFile = components["schemas"]["LectureFile"];
 export type SchemaLessonCommand = components["schemas"]["LessonCommand"];
 export type SchemaLightRagConfigUpdate =
   components["schemas"]["LightRagConfigUpdate"];
@@ -23006,8 +23120,11 @@ export type SchemaMarkSuggestionRequest =
 export type SchemaMasteryCardAnswer =
   components["schemas"]["MasteryCardAnswer"];
 export type SchemaMasteryCardSkip = components["schemas"]["MasteryCardSkip"];
+export type SchemaMaterialAnswer = components["schemas"]["MaterialAnswer"];
 export type SchemaMaterialDetail = components["schemas"]["MaterialDetail"];
 export type SchemaMaterialInfo = components["schemas"]["MaterialInfo"];
+export type SchemaMaterialTestCommand =
+  components["schemas"]["MaterialTestCommand"];
 export type SchemaMcpServerConfig = components["schemas"]["MCPServerConfig"];
 export type SchemaMcpSettingsPayload =
   components["schemas"]["MCPSettingsPayload"];
@@ -23119,6 +23236,7 @@ export type SchemaReactEditResponse =
   components["schemas"]["ReactEditResponse"];
 export type SchemaReadAloudAudioPayload =
   components["schemas"]["ReadAloudAudioPayload"];
+export type SchemaReaderPage = components["schemas"]["ReaderPage"];
 export type SchemaReadingActivityRecord =
   components["schemas"]["ReadingActivityRecord"];
 export type SchemaReadingLearningRecords =
@@ -23147,6 +23265,9 @@ export type SchemaRenamePathRequest =
 export type SchemaRenameTagRequest = components["schemas"]["RenameTagRequest"];
 export type SchemaRenderCleanupPayload =
   components["schemas"]["RenderCleanupPayload"];
+export type SchemaResearchCompare = components["schemas"]["ResearchCompare"];
+export type SchemaResearchParse = components["schemas"]["ResearchParse"];
+export type SchemaResearchVerify = components["schemas"]["ResearchVerify"];
 export type SchemaResolveRequest = components["schemas"]["ResolveRequest"];
 export type SchemaRestoreBody = components["schemas"]["RestoreBody"];
 export type SchemaResumeBookRequest =
@@ -39432,6 +39553,45 @@ export interface operations {
       };
     };
   };
+  readonly course_lecture_file_api_question_notebook_practice_cn_v1_courses__course_id__lecture_file_post: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path: {
+        readonly course_id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["LectureFile"];
+      };
+    };
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   readonly latest_lesson_api_question_notebook_practice_cn_v1_courses__course_id__lesson_get: {
     readonly parameters: {
       readonly query?: never;
@@ -39586,6 +39746,41 @@ export interface operations {
       };
     };
   };
+  readonly photo_question_api_question_notebook_practice_cn_v1_courses__course_id__photo_question_post: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path: {
+        readonly course_id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody?: never;
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   readonly course_progress_api_question_notebook_practice_cn_v1_courses__course_id__progress_get: {
     readonly parameters: {
       readonly query?: never;
@@ -39600,6 +39795,84 @@ export interface operations {
       };
     };
     readonly requestBody?: never;
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly course_reader_api_question_notebook_practice_cn_v1_courses__course_id__reader_post: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path: {
+        readonly course_id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["ReaderPage"];
+      };
+    };
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly course_self_test_api_question_notebook_practice_cn_v1_courses__course_id__self_test_post: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path: {
+        readonly course_id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["MaterialTestCommand"];
+      };
+    };
     readonly responses: {
       /** @description Successful Response */
       readonly 200: {
@@ -40063,6 +40336,43 @@ export interface operations {
       };
     };
   };
+  readonly campus_api_question_notebook_practice_cn_v1_student_campus_post: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path?: never;
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["CampusAction"];
+      };
+    };
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   readonly practice_api_question_notebook_practice_cn_v1_student_cet__edition__get: {
     readonly parameters: {
       readonly query?: never;
@@ -40291,6 +40601,117 @@ export interface operations {
       };
     };
     readonly requestBody?: never;
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly research_compare_api_question_notebook_practice_cn_v1_student_research_compare_post: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path?: never;
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["ResearchCompare"];
+      };
+    };
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly research_parse_api_question_notebook_practice_cn_v1_student_research_parse_post: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path?: never;
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["ResearchParse"];
+      };
+    };
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly research_verify_api_question_notebook_practice_cn_v1_student_research_verify_post: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path?: never;
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["ResearchVerify"];
+      };
+    };
     readonly responses: {
       /** @description Successful Response */
       readonly 200: {

@@ -1,10 +1,29 @@
 import asyncio
 import json
+import os
 
 import pytest
 
 from scripts import cn_study_ark as ark
 from scripts.defense_local import Budget
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows uses its user environment")
+def test_isolated_worker_catalog(tmp_path, monkeypatch):
+    for name in (*ark.VARS, "DEEPTUTOR_CN_SINGLE_MODEL"):
+        monkeypatch.delenv(name, raising=False)
+    path = tmp_path / "catalog.json"
+    monkeypatch.setenv("DEEPTUTOR_CN_CATALOG_PATH", str(path))
+    assert ark.connection() is None
+    settings = dict(zip(ark.VARS, ("x" * 24, ark.DOUBAO, ark.DEEPSEEK)))
+    path.write_text(json.dumps({"local_ark": settings}))
+    assert ark.connection().models == (ark.DOUBAO, ark.DEEPSEEK)
+    monkeypatch.setenv("ARK_API_KEY", "y" * 24)
+    assert ark.connection() is None  # Never combine credentials from two sources.
+    monkeypatch.setenv("ARK_MODEL_ID", ark.DOUBAO)
+    assert ark.connection().models == (ark.DOUBAO,)
+    monkeypatch.setenv("DEEPTUTOR_CN_SINGLE_MODEL", "1")
+    assert ark.connection() is None
 
 
 def test_ark_configuration(monkeypatch):

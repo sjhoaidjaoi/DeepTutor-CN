@@ -32,8 +32,11 @@ def _json_text(payload: dict[str, Any]) -> str:
 def _merge_model_schema(components: dict[str, Any], model: type[BaseModel]) -> None:
     schema = model.model_json_schema(ref_template="#/components/schemas/{model}")
     definitions = schema.pop("$defs", {})
-    components.update(definitions)
-    components[model.__name__] = schema
+    # FastAPI owns HTTP types. Supplement missing WebSocket types without
+    # overwriting FastAPI's serialization of defaults on shared models.
+    for name, definition in definitions.items():
+        components.setdefault(name, definition)
+    components.setdefault(model.__name__, schema)
 
 
 def _assert_unique_operation_ids(openapi: dict[str, Any]) -> None:

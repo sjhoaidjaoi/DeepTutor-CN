@@ -127,7 +127,12 @@ def seed(root, *, term="06-H"):
 def stop(child):
     if child.poll() is None:
         child.terminate()
-        child.wait(timeout=10)
+        try:
+            child.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            # Long-lived browser streams can keep Next.js draining forever.
+            child.kill()
+            child.wait()
 
 
 def serve(root,check,live, *, batch="06-H", ports=(API, WEB), trial=False, browser_script=None, dist_dir=None):
@@ -167,6 +172,10 @@ def serve(root,check,live, *, batch="06-H", ports=(API, WEB), trial=False, brows
             wait_until(api)
             env=os.environ|dict(HOSTNAME=HOST,PORT=str(web_port),DEEPTUTOR_API_BASE_URL=api,
                                 NEXT_PUBLIC_API_BASE=api,BACKEND_PORT=str(api_port))
+            # The Python LLM client exports SDK defaults during startup.
+            # The standalone frontend only needs the backend URL.
+            for name in ("OPENAI_API_KEY", "DASHSCOPE_API_KEY", "ARK_API_KEY", "DEEPTUTOR_CN_CATALOG_PATH"):
+                env.pop(name, None)
             frontend=subprocess.Popen(["node",f"{dist_dir}/standalone/server.js"],cwd=PROJECT/"web",
                 env=env,stdout=log,stderr=log,creationflags=subprocess.CREATE_NO_WINDOW if os.name=="nt" else 0)
             stack.callback(stop,frontend)

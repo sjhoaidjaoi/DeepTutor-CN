@@ -1,6 +1,7 @@
 import asyncio
 from contextlib import AsyncExitStack, asynccontextmanager
 import logging
+import os
 import sys
 from uuid import uuid4
 
@@ -82,6 +83,9 @@ def _build_cors_settings() -> dict[str, object]:
     """Build CORS settings for both localhost and remote Docker deployments."""
     if campus():
         return dict(allow_origins=[campus_origin()], allow_origin_regex=None, mode="campus")
+    local_origin = os.getenv("DEEPTUTOR_LOCAL_CAMPUS")
+    if local_origin and os.getenv("DEEPTUTOR_CN_STUDY") == "1":
+        return dict(allow_origins=[local_origin], allow_origin_regex=None, mode="local_study")
     system_settings = load_system_settings()
     auth_settings = load_auth_settings()
     frontend_port = str(system_settings["frontend_port"])
@@ -582,7 +586,6 @@ except Exception:
 
 # Runtime settings must be initialized before a router module is imported.
 # The native profile defers unrelated feature schemas until their first request.
-import os  # noqa: E402
 
 from deeptutor.api.router_loader import RouterLoader  # noqa: E402
 

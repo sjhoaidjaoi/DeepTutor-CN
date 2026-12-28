@@ -7,6 +7,15 @@ from fastapi.testclient import TestClient
 from deeptutor.api import main as api_main
 
 
+def test_local_study_cors_is_limited_to_launcher_origin(monkeypatch):
+    origin = "http://127.0.0.1:19066"
+    monkeypatch.setenv("DEEPTUTOR_LOCAL_CAMPUS", origin)
+    monkeypatch.setenv("DEEPTUTOR_CN_STUDY", "1")
+    settings = api_main._build_cors_settings()
+    assert settings["allow_origins"] == [origin]
+    assert settings["allow_origin_regex"] is None
+
+
 def test_cors_allows_remote_http_origins_when_auth_disabled(
     monkeypatch,
 ) -> None:

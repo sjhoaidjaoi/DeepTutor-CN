@@ -1233,7 +1233,9 @@
               "extract",
               "pdf",
               "docx",
-              "pptx"
+              "pptx",
+              "images_pdf",
+              "text_pdf"
             ],
             "title": "Mode",
             "type": "string"
@@ -2443,6 +2445,29 @@
           "events"
         ],
         "title": "CalendarSearchResponse",
+        "type": "object"
+      },
+      "CampusAction": {
+        "properties": {
+          "cancel": {
+            "default": false,
+            "title": "Cancel",
+            "type": "boolean"
+          },
+          "domain": {
+            "default": "",
+            "maxLength": 80,
+            "title": "Domain",
+            "type": "string"
+          },
+          "token": {
+            "default": "",
+            "maxLength": 80,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "title": "CampusAction",
         "type": "object"
       },
       "CatalogPayload": {
@@ -7427,7 +7452,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Reasoning Effort"
           }
         },
@@ -7687,6 +7711,21 @@
           }
         },
         "title": "LearningPageCustomization",
+        "type": "object"
+      },
+      "LectureFile": {
+        "additionalProperties": false,
+        "properties": {
+          "book": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Book",
+            "type": "string"
+          }
+        },
+        "required": [
+          "book"
+        ],
+        "title": "LectureFile",
         "type": "object"
       },
       "LessonCommand": {
@@ -8830,7 +8869,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Answers"
           },
           "question_id": {
@@ -8865,6 +8903,29 @@
           "question_id"
         ],
         "title": "MasteryCardSkip",
+        "type": "object"
+      },
+      "MaterialAnswer": {
+        "additionalProperties": false,
+        "properties": {
+          "confidence": {
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "type": "integer"
+          },
+          "text": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "confidence"
+        ],
+        "title": "MaterialAnswer",
         "type": "object"
       },
       "MaterialDetail": {
@@ -9094,6 +9155,62 @@
           "unit_count"
         ],
         "title": "MaterialInfo",
+        "type": "object"
+      },
+      "MaterialTestCommand": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "view",
+              "start",
+              "submit",
+              "plan",
+              "review",
+              "cancel"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/MaterialAnswer"
+            },
+            "maxItems": 5,
+            "title": "Answers",
+            "type": "array"
+          },
+          "book": {
+            "default": "",
+            "pattern": "^(?:[a-f0-9]{32})?$",
+            "title": "Book",
+            "type": "string"
+          },
+          "count": {
+            "default": 3,
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "minutes": {
+            "default": 10,
+            "maximum": 60.0,
+            "minimum": 2.0,
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "revision": {
+            "default": "",
+            "pattern": "^(?:[a-f0-9]{32})?$",
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "title": "MaterialTestCommand",
         "type": "object"
       },
       "MinerUModelDownloadPayload": {
@@ -10718,7 +10835,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Base64"
           },
           "filename": {
@@ -10730,7 +10846,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Filename"
           },
           "id": {
@@ -10742,7 +10857,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Id"
           },
           "mime_type": {
@@ -10754,7 +10868,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Mime Type"
           },
           "type": {
@@ -10770,7 +10883,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Url"
           }
         },
@@ -11590,7 +11702,8 @@
               "growth",
               "tools",
               "schedule",
-              "resources"
+              "resources",
+              "research"
             ],
             "title": "Task",
             "type": "string"
@@ -12185,6 +12298,28 @@
         "title": "ReadAloudAudioPayload",
         "type": "object"
       },
+      "ReaderPage": {
+        "additionalProperties": false,
+        "properties": {
+          "book": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Book",
+            "type": "string"
+          },
+          "page": {
+            "default": 0,
+            "maximum": 100000.0,
+            "minimum": 0.0,
+            "title": "Page",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "book"
+        ],
+        "title": "ReaderPage",
+        "type": "object"
+      },
       "ReadingActivityRecord": {
         "description": "One successful Reading-extension action, without source content.",
         "properties": {
@@ -12315,7 +12450,7 @@
             "type": "string"
           },
           "revision": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Revision",
             "type": "integer"
           }
@@ -12378,14 +12513,13 @@
           "locator": {
             "anyOf": [
               {
-                "minimum": 0,
+                "minimum": 0.0,
                 "type": "integer"
               },
               {
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Locator"
           },
           "selection": {
@@ -12397,20 +12531,18 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Selection"
           },
           "time_seconds": {
             "anyOf": [
               {
-                "minimum": 0,
+                "minimum": 0.0,
                 "type": "number"
               },
               {
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Time Seconds"
           }
         },
@@ -12753,6 +12885,73 @@
           "fingerprint"
         ],
         "title": "RenderCleanupPayload",
+        "type": "object"
+      },
+      "ResearchCompare": {
+        "additionalProperties": false,
+        "properties": {
+          "papers": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "maxItems": 6,
+            "minItems": 2,
+            "title": "Papers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "papers"
+        ],
+        "title": "ResearchCompare",
+        "type": "object"
+      },
+      "ResearchParse": {
+        "additionalProperties": false,
+        "properties": {
+          "filename": {
+            "default": "paper.txt",
+            "maxLength": 200,
+            "title": "Filename",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 200000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "ResearchParse",
+        "type": "object"
+      },
+      "ResearchVerify": {
+        "additionalProperties": false,
+        "properties": {
+          "draft": {
+            "maxLength": 30000,
+            "minLength": 1,
+            "title": "Draft",
+            "type": "string"
+          },
+          "papers": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "maxItems": 12,
+            "title": "Papers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "draft"
+        ],
+        "title": "ResearchVerify",
         "type": "object"
       },
       "ResolveRequest": {
@@ -13396,7 +13595,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Leader Healthy"
           },
           "leader_id": {
@@ -13408,11 +13606,10 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Leader Id"
           },
           "lease_ttl_seconds": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Lease Ttl Seconds",
             "type": "integer"
           },
@@ -13424,7 +13621,7 @@
           },
           "owner_turn_count": {
             "default": 0,
-            "minimum": 0,
+            "minimum": 0.0,
             "title": "Owner Turn Count",
             "type": "integer"
           },
@@ -13436,12 +13633,12 @@
           },
           "recovery_backlog": {
             "default": 0,
-            "minimum": 0,
+            "minimum": 0.0,
             "title": "Recovery Backlog",
             "type": "integer"
           },
           "recovery_interval_seconds": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Recovery Interval Seconds",
             "type": "integer"
           },
@@ -13459,12 +13656,12 @@
             "type": "string"
           },
           "renew_interval_seconds": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Renew Interval Seconds",
             "type": "integer"
           },
           "worker_count": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Worker Count",
             "type": "integer"
           },
@@ -15495,7 +15692,7 @@
         "additionalProperties": false,
         "properties": {
           "time_seconds": {
-            "minimum": 0,
+            "minimum": 0.0,
             "title": "Time Seconds",
             "type": "number"
           }
@@ -15901,7 +16098,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Answer By"
           },
           "attachments": {
@@ -15920,7 +16116,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Auto Route"
           },
           "book_references": {
@@ -15958,7 +16153,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Client Submission Id"
           },
           "config": {
@@ -15975,7 +16169,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Consult Partner Id"
           },
           "content": {
@@ -15992,7 +16185,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Course Receipt"
           },
           "create_target": {
@@ -16005,7 +16197,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Create Target"
           },
           "followup_question_context": {
@@ -16018,7 +16209,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Followup Question Context"
           },
           "history_references": {
@@ -16044,7 +16234,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Language"
           },
           "llm_selection": {
@@ -16055,8 +16244,7 @@
               {
                 "type": "null"
               }
-            ],
-            "default": null
+            ]
           },
           "mastery_answer": {
             "anyOf": [
@@ -16066,8 +16254,7 @@
               {
                 "type": "null"
               }
-            ],
-            "default": null
+            ]
           },
           "mastery_path_id": {
             "anyOf": [
@@ -16078,7 +16265,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Mastery Path Id"
           },
           "mastery_path_lease_managed": {
@@ -16095,7 +16281,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Mastery Session Mode"
           },
           "mastery_skip": {
@@ -16106,8 +16291,7 @@
               {
                 "type": "null"
               }
-            ],
-            "default": null
+            ]
           },
           "mcp": {
             "items": {
@@ -16140,7 +16324,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Note Document Id"
           },
           "note_generation": {
@@ -16151,8 +16334,7 @@
               {
                 "type": "null"
               }
-            ],
-            "default": null
+            ]
           },
           "notebook_references": {
             "items": {
@@ -16170,7 +16352,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Parent Message Id"
           },
           "partner_discussion_group_id": {
@@ -16182,7 +16363,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Partner Discussion Group Id"
           },
           "partner_group_references": {
@@ -16207,7 +16387,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Persona"
           },
           "preserve_session_preferences": {
@@ -16231,20 +16410,18 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Reading Material Id"
           },
           "reading_material_revision": {
             "anyOf": [
               {
-                "minimum": 1,
+                "minimum": 1.0,
                 "type": "integer"
               },
               {
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Reading Material Revision"
           },
           "reading_references": {
@@ -16262,8 +16439,7 @@
               {
                 "type": "null"
               }
-            ],
-            "default": null
+            ]
           },
           "reading_workspace_id": {
             "anyOf": [
@@ -16274,7 +16450,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Reading Workspace Id"
           },
           "regenerate": {
@@ -16294,7 +16469,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Regenerated From Message Id"
           },
           "reply_language_override": {
@@ -16306,7 +16480,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Reply Language Override"
           },
           "selection_tutor_context": {
@@ -16319,7 +16492,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Selection Tutor Context"
           },
           "session_id": {
@@ -16331,7 +16503,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Session Id"
           },
           "skills": {
@@ -16344,14 +16515,13 @@
           "subagent_consult_budget": {
             "anyOf": [
               {
-                "minimum": 0,
+                "minimum": 0.0,
                 "type": "integer"
               },
               {
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Subagent Consult Budget"
           },
           "superseded_turn_id": {
@@ -16363,7 +16533,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Superseded Turn Id"
           },
           "timed_media_id": {
@@ -16375,7 +16544,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Timed Media Id"
           },
           "timed_media_viewport": {
@@ -16386,8 +16554,7 @@
               {
                 "type": "null"
               }
-            ],
-            "default": null
+            ]
           },
           "tools": {
             "anyOf": [
@@ -16401,7 +16568,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Tools"
           },
           "workspace_id": {
@@ -16413,7 +16579,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Workspace Id"
           },
           "workspace_mode": {
@@ -16425,7 +16590,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Workspace Mode"
           }
         },
@@ -53499,6 +53663,88 @@
         ]
       }
     },
+    "/api/question-notebook/practice/cn/v1/courses/{course_id}/lecture-file": {
+      "post": {
+        "operationId": "course_lecture_file_api_question_notebook_practice_cn_v1_courses__course_id__lecture_file_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "course_id",
+            "required": true,
+            "schema": {
+              "title": "Course Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LectureFile"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Course Lecture File",
+        "tags": [
+          "practice"
+        ]
+      }
+    },
     "/api/question-notebook/practice/cn/v1/courses/{course_id}/lesson": {
       "get": {
         "operationId": "latest_lesson_api_question_notebook_practice_cn_v1_courses__course_id__lesson_get",
@@ -53825,6 +54071,78 @@
         ]
       }
     },
+    "/api/question-notebook/practice/cn/v1/courses/{course_id}/photo-question": {
+      "post": {
+        "operationId": "photo_question_api_question_notebook_practice_cn_v1_courses__course_id__photo_question_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "course_id",
+            "required": true,
+            "schema": {
+              "title": "Course Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Photo Question",
+        "tags": [
+          "practice"
+        ]
+      }
+    },
     "/api/question-notebook/practice/cn/v1/courses/{course_id}/progress": {
       "get": {
         "operationId": "course_progress_api_question_notebook_practice_cn_v1_courses__course_id__progress_get",
@@ -53892,6 +54210,170 @@
           }
         },
         "summary": "Course Progress",
+        "tags": [
+          "practice"
+        ]
+      }
+    },
+    "/api/question-notebook/practice/cn/v1/courses/{course_id}/reader": {
+      "post": {
+        "operationId": "course_reader_api_question_notebook_practice_cn_v1_courses__course_id__reader_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "course_id",
+            "required": true,
+            "schema": {
+              "title": "Course Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReaderPage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Course Reader",
+        "tags": [
+          "practice"
+        ]
+      }
+    },
+    "/api/question-notebook/practice/cn/v1/courses/{course_id}/self-test": {
+      "post": {
+        "operationId": "course_self_test_api_question_notebook_practice_cn_v1_courses__course_id__self_test_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "course_id",
+            "required": true,
+            "schema": {
+              "title": "Course Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MaterialTestCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Course Self Test",
         "tags": [
           "practice"
         ]
@@ -54797,6 +55279,79 @@
         ]
       }
     },
+    "/api/question-notebook/practice/cn/v1/student/campus": {
+      "post": {
+        "operationId": "campus_api_question_notebook_practice_cn_v1_student_campus_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampusAction"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Campus",
+        "tags": [
+          "practice"
+        ]
+      }
+    },
     "/api/question-notebook/practice/cn/v1/student/cet/{edition}": {
       "get": {
         "operationId": "practice_api_question_notebook_practice_cn_v1_student_cet__edition__get",
@@ -55329,6 +55884,225 @@
           }
         },
         "summary": "Next Steps",
+        "tags": [
+          "practice"
+        ]
+      }
+    },
+    "/api/question-notebook/practice/cn/v1/student/research/compare": {
+      "post": {
+        "operationId": "research_compare_api_question_notebook_practice_cn_v1_student_research_compare_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResearchCompare"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Research Compare",
+        "tags": [
+          "practice"
+        ]
+      }
+    },
+    "/api/question-notebook/practice/cn/v1/student/research/parse": {
+      "post": {
+        "operationId": "research_parse_api_question_notebook_practice_cn_v1_student_research_parse_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResearchParse"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Research Parse",
+        "tags": [
+          "practice"
+        ]
+      }
+    },
+    "/api/question-notebook/practice/cn/v1/student/research/verify": {
+      "post": {
+        "operationId": "research_verify_api_question_notebook_practice_cn_v1_student_research_verify_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResearchVerify"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Research Verify",
         "tags": [
           "practice"
         ]

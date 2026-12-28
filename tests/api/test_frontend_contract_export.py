@@ -77,3 +77,36 @@ def test_check_mode_reports_drift_without_writing(tmp_path) -> None:
 
     assert changed == ["turn-protocol.json"]
     assert target.read_text(encoding="utf-8") == "{}\n"
+
+
+def test_export_preserves_fastapi_http_components() -> None:
+    from deeptutor.api.main import app
+
+    http = app.openapi()["components"]["schemas"]
+    exported = json.loads(render_contracts()["openapi.json"])["components"]["schemas"]
+    assert all(exported[name] == schema for name, schema in http.items())
+
+
+def test_cli_includes_optional_desktop_contract_without_enabling_server_route(tmp_path) -> None:
+    import os
+    from pathlib import Path
+    import subprocess
+    import sys
+
+    from deeptutor.api.main import app
+
+    path = "/api/question-notebook/practice/cn/v1/student/campus"
+    was_enabled = path in app.openapi()["paths"]
+    env = {**os.environ, "DEEPTUTOR_HOME": str(tmp_path)}
+    env.pop("DEEPTUTOR_LOCAL_CAMPUS", None)
+    subprocess.run(
+        [sys.executable, "scripts/export_frontend_contracts.py", "--output-dir", str(tmp_path)],
+        cwd=Path(__file__).resolve().parents[2],
+        env=env,
+        check=True,
+        timeout=90,
+    )
+    schema = json.loads((tmp_path / "openapi.json").read_text(encoding="utf-8"))
+    assert "post" in schema["paths"][path]
+    assert "CampusAction" in schema["components"]["schemas"]
+    assert (path in app.openapi()["paths"]) == was_enabled

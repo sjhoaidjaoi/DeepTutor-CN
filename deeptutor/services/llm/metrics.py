@@ -599,7 +599,16 @@ class MeasuredStream:
         await self.close()
 
 
-def instrument_client(client: Any, *, model: str = "", provider: str = "") -> Any:
+def instrument_client(
+    client: Any,
+    *,
+    model: str = "",
+    provider: str = "",
+    profile_id: str = "",
+    catalog_entry_id: str = "",
+    canonical_model_key: str = "",
+    service_type: str = "llm",
+) -> Any:
     create = client.chat.completions.create
 
     async def measured_create(**kwargs: Any) -> Any:
@@ -611,10 +620,14 @@ def instrument_client(client: Any, *, model: str = "", provider: str = "") -> An
             reset_measurement_meter,
         )
 
+        requested_model = kwargs.get("model") or model
         with model_call_scope(
             provider_id=provider,
-            model_id=kwargs.get("model") or model,
-            service_type="llm",
+            model_id=requested_model,
+            profile_id=profile_id,
+            catalog_entry_id=catalog_entry_id if requested_model == model else "",
+            canonical_model_key=canonical_model_key if requested_model == model else "",
+            service_type=service_type,
             source="agentic-client",
         ) as span:
             meter = CallMeasurement(

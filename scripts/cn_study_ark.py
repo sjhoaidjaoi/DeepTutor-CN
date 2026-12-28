@@ -38,7 +38,19 @@ def _values():
                     return values
         except OSError:
             return {}
-    return {name: os.getenv(name) for name in VARS}
+    values = {name: os.getenv(name) for name in VARS}
+    # The integrated launcher isolates the Python worker from the parent
+    # environment. Read optional Ark settings here, never in the Node process.
+    catalog = os.getenv("DEEPTUTOR_CN_CATALOG_PATH")
+    if os.name != "nt" and catalog and not any(values.values()):
+        try:
+            with open(catalog, encoding="utf-8-sig") as stream:
+                settings = json.load(stream)
+            if isinstance(settings, dict) and isinstance(settings.get("local_ark"), dict):
+                return {name: settings["local_ark"].get(name) for name in VARS}
+        except (OSError, ValueError):
+            pass
+    return values
 
 
 def connection():

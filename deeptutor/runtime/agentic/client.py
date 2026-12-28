@@ -125,6 +125,9 @@ def _client_cache_key(
         loop,
         config.binding,
         config.profile_id,
+        config.canonical_model_key,
+        config.catalog_entry_id,
+        config.service_type,
         config.model or "",
         secret,
         config.base_url or "",
@@ -321,6 +324,10 @@ def build_openai_client(config: LLMClientConfig) -> Any:
             _build_openai_client(config, disable_ssl_verify=disable_ssl_verify),
             model=config.model or "",
             provider=config.binding,
+            profile_id=config.profile_id,
+            catalog_entry_id=config.catalog_entry_id,
+            canonical_model_key=config.canonical_model_key,
+            service_type=config.service_type,
         )
 
     key = _client_cache_key(config, loop, disable_ssl_verify)
@@ -333,6 +340,10 @@ def build_openai_client(config: LLMClientConfig) -> Any:
             _build_openai_client(config, disable_ssl_verify=disable_ssl_verify),
             model=config.model or "",
             provider=config.binding,
+            profile_id=config.profile_id,
+            catalog_entry_id=config.catalog_entry_id,
+            canonical_model_key=config.canonical_model_key,
+            service_type=config.service_type,
         )
         _agentic_client_pool[key] = client
         _agentic_client_pool.move_to_end(key)

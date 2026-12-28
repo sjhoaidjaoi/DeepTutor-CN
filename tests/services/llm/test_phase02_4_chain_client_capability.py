@@ -72,7 +72,7 @@ def _setup_budget(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, *, max_calls:
     REGISTRY.reset()
 
 
-def _ok_chat_payload(model: str = "qwen-vl-max") -> bytes:
+def _ok_chat_payload(model: str = "qwen3-vl-plus") -> bytes:
     return json.dumps(
         {
             "id": "chatcmpl-ok",
@@ -90,7 +90,7 @@ def _ok_chat_payload(model: str = "qwen-vl-max") -> bytes:
     ).encode("utf-8")
 
 
-def _ok_sse_chunks(model: str = "qwen-vl-max") -> list[bytes]:
+def _ok_sse_chunks(model: str = "qwen3-vl-plus") -> list[bytes]:
     c1 = json.dumps(
         {
             "id": "chatcmpl-stream",
@@ -120,14 +120,14 @@ async def test_chain_client_capability_closure_cases_1_to_6(
     def handler(entry, idx):
         body = entry["body"]
         if body.get("stream"):
-            return 200, {"Content-Type": "text/event-stream"}, _ok_sse_chunks(body.get("model", "qwen-vl-max"))
-        return 200, {"Content-Type": "application/json"}, _ok_chat_payload(body.get("model", "qwen-vl-max"))
+            return 200, {"Content-Type": "text/event-stream"}, _ok_sse_chunks(body.get("model", "qwen3-vl-plus"))
+        return 200, {"Content-Type": "application/json"}, _ok_chat_payload(body.get("model", "qwen3-vl-plus"))
 
     with _mock_openai_http_server(handler) as (url, captured):
         # 1. Supported capability succeeds & strips internal keys
         tpl_ok = LLMClientConfig(
             binding="dashscope",
-            model="qwen-vl-max",
+            model="qwen3-vl-plus",
             api_key="sk-test-local",
             base_url=f"{url}/v1",
             profile_id="p-vl",
@@ -145,8 +145,18 @@ async def test_chain_client_capability_closure_cases_1_to_6(
                 ],
             }
         ]
+        # Vision alone does not imply tool support. Reject this combination before any send.
+        from dataclasses import replace
+
+        vision_only = build_chain_client(replace(tpl_ok, model="qwen-vl-max"), owner_id="u1")
+        with pytest.raises(UnsupportedModelCapabilityError) as exc_tools:
+            await vision_only.chat.completions.create(model="qwen-vl-max", messages=img_msgs)
+        assert "tool_calling" in exc_tools.value.missing_capabilities
+        assert not captured
+        await vision_only.close()
+
         resp = await c_ok.chat.completions.create(
-            model="qwen-vl-max",
+            model="qwen3-vl-plus",
             messages=img_msgs,
             tools=[{"type": "function", "function": {"name": "search", "parameters": {"type": "object", "properties": {}}}}],
             amor_decision_id="amor-123",
@@ -163,7 +173,7 @@ async def test_chain_client_capability_closure_cases_1_to_6(
         # 2. Tool-calling follow-up round retains constraint & rejects if a required capability is missing
         with pytest.raises(UnsupportedModelCapabilityError):
             await c_ok.chat.completions.create(
-                model="qwen-vl-max",
+                model="qwen3-vl-plus",
                 messages=img_msgs + [{"role": "assistant", "content": "calling"}, {"role": "tool", "tool_call_id": "1", "content": "done"}],
                 required_capabilities=["audio_input"],
                 require_verified_capabilities=True,
@@ -171,7 +181,7 @@ async def test_chain_client_capability_closure_cases_1_to_6(
         assert len(captured) == 1  # Still 1: 0 extra sends!
 
         # 3. Streaming supported works, streaming unsupported sends 0 requests
-        stream = await c_ok.chat.completions.create(model="qwen-vl-max", messages=img_msgs, stream=True)
+        stream = await c_ok.chat.completions.create(model="qwen3-vl-plus", messages=img_msgs, stream=True)
         chunks = [ch async for ch in stream]
         assert len(chunks) >= 1
         assert len(captured) == 2
@@ -193,9 +203,9 @@ async def test_chain_client_capability_closure_cases_1_to_6(
         # 4. Fallback re-checks target backup model BEFORE sending -> 0 sends to incapable backup!
         cand_primary = Candidate(
             "p-vl",
-            "qwen-vl-max",
+            "qwen3-vl-plus",
             LLMConfig(
-                model="qwen-vl-max",
+                model="qwen3-vl-plus",
                 api_key="sk-test-local",
                 base_url=f"{url}/v1",
                 binding="dashscope",
@@ -224,7 +234,7 @@ async def test_chain_client_capability_closure_cases_1_to_6(
         next_cand = chain_fb.advance()
         assert next_cand is not None and next_cand.model_id == "qwen-plus"
         with pytest.raises(UnsupportedModelCapabilityError) as exc_fb:
-            await chain_fb.chat.completions.create(model="qwen-vl-max", messages=img_msgs)
+            await chain_fb.chat.completions.create(model="qwen3-vl-plus", messages=img_msgs)
         assert "image_input" in exc_fb.value.missing_capabilities
         assert len(captured) == 2  # Still 2! Incapable backup received 0 HTTP requests!
         await c_ok.close()

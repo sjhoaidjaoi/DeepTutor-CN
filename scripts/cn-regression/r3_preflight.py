@@ -14,9 +14,6 @@ import subprocess
 import sys
 import tempfile
 import time
-import winreg
-
-from r2_preflight import token_identity
 
 
 REPO = Path(__file__).resolve().parents[2]
@@ -41,6 +38,8 @@ def _extended(path: Path) -> str:
 
 
 def _registry() -> dict[str, object]:
+    import winreg
+
     values: dict[str, object] = {}
     try:
         with winreg.OpenKey(
@@ -479,6 +478,8 @@ def _external_probe(timeout: float = 0.75) -> dict[str, object]:
 
 
 def main() -> int:
+    from r2_preflight import token_identity
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scratch", type=Path, default=REPO / ".pytest_tmp")
     parser.add_argument("--json", type=Path)

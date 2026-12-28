@@ -1,10 +1,40 @@
 import asyncio
 import base64
 import json
+import os
 
 import pytest
 
 from scripts import lecture_model as lecture
+
+
+def test_general_workspace_keeps_test_authorization_off(tmp_path, monkeypatch):
+    from scripts.cn_study_tutor import prepare
+
+    for key in ("CAMPUS_MODEL_STOP", "DEEPTUTOR_REGRESSION_MODE",
+                "DEEPTUTOR_MODEL_BUDGET_TEST_MODE", "DEEPTUTOR_MODEL_LIVE_TEST_AUTHORIZED"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("DEEPTUTOR_MODEL_RUNTIME_MODE", "normal")
+    assert prepare("workspace", personal_root=tmp_path) == tmp_path
+    assert os.environ["DEEPTUTOR_MODEL_LIVE_TEST_AUTHORIZED"] == "0"
+    assert os.environ["DEEPTUTOR_MODEL_RUNTIME_MODE"] == "normal"
+    (tmp_path / "STOP").touch()
+    with pytest.raises(lecture.pilot.Stop):
+        prepare("workspace", personal_root=tmp_path)
+
+
+@pytest.mark.parametrize("key,value", [
+    ("CAMPUS_MODEL_STOP", "1"),
+    ("DEEPTUTOR_MODEL_RUNTIME_MODE", "offline_test"),
+    ("DEEPTUTOR_MODEL_RUNTIME_MODE", "live_test"),
+    ("DEEPTUTOR_REGRESSION_MODE", "OFFLINE"),
+])
+def test_general_workspace_respects_stop_conditions(tmp_path, monkeypatch, key, value):
+    from scripts.cn_study_tutor import prepare
+
+    monkeypatch.setenv(key, value)
+    with pytest.raises(lecture.pilot.Stop):
+        prepare("workspace", personal_root=tmp_path)
 
 
 def test_platform_accepts_only_text_history_and_inline_images():

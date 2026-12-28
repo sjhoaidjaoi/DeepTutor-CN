@@ -342,6 +342,15 @@ class ModelCatalogService:
         return cls._instances[key]
 
     def load(self) -> dict[str, Any]:
+        return self._load_catalog(persist_defaults=True)
+
+    def load_readonly(self) -> dict[str, Any]:
+        """Resolve a preview without creating, repairing or migrating the catalog on disk."""
+        return self._load_catalog(persist_defaults=False)
+
+    def _load_catalog(self, *, persist_defaults: bool) -> dict[str, Any]:
+        if not persist_defaults and not self.path.exists():
+            return _default_catalog()
         # Reads may migrate defaults. Serialize the complete read/migrate/write
         # with settings updates so an older snapshot cannot overwrite a save
         # or hold the destination open during this instance's replace (#1984).
@@ -354,13 +363,14 @@ class ModelCatalogService:
                 merged_defaults = catalog != loaded
                 before = deepcopy(catalog)
                 self._normalize(catalog)
-                if merged_defaults or catalog != before:
+                if persist_defaults and (merged_defaults or catalog != before):
                     self.save(catalog)
                 return catalog
 
             catalog = _default_catalog()
             self._normalize(catalog)
-            self.save(catalog)
+            if persist_defaults:
+                self.save(catalog)
             return catalog
 
     def _read_existing_catalog(self) -> dict[str, Any]:
