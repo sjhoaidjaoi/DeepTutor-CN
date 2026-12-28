@@ -1,4 +1,5 @@
 'use client'
+import { ClassroomEntry } from '../classroom/ClassroomBridge'
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import {
@@ -542,6 +543,7 @@ export default function Reader({ port, workspace, course, book, name, exit }: Pr
           )}
           <section className="hj-paper">
             <div className="hj-tools">
+              <ClassroomEntry course={course} entry={{book, page: data.page}} disabled={busy} />
               <button
                 aria-label="上一页"
                 disabled={busy || index < 1}

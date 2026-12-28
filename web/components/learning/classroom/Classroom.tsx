@@ -6,6 +6,7 @@ import { study, type Course } from '@/lib/course-library'
 import { CurrentCourse, type CourseActions } from '../practice/materialActions'
 import Composer, { initialDraft, type Engine } from './Composer'
 import Player from './Player'
+import { ClassroomSeed } from './ClassroomBridge'
 import './classroom.css'
 
 import { labels, type Job } from './job'
@@ -56,11 +57,18 @@ export default function Classroom() {
 export function Lessons({ course, port }: { course: Course; port: CourseActions }) {
   const [engine, setEngine] = useState<Engine>()
   const [jobs, setJobs] = useState<Job[]>([])
-  const [draft, change] = useState(initialDraft)
+  const seed = useContext(ClassroomSeed)
+  const [draft, change] = useState(() => {
+    if (seed?.course !== course.id || port.workspace) return initialDraft
+    if (seed.exercise) return { ...initialDraft, practice: true, exercise: seed.exercise }
+    return { ...initialDraft, topic: seed.topic?.slice(0, 180) ?? '' }
+  })
   const [current, show] = useState('')
   const [message, tell] = useState('')
   const [busy, setBusy] = useState(false)
-  const [notice, notify] = useState('')
+  const [notice, notify] = useState(
+    (seed?.topic?.length ?? 0) > 180 ? '仅带入问题前 180 字，请核对后生成。' : ''
+  )
   const gate = useRef(false)
   const selected = jobs.find(j => j.request === current && j.stage)
   const pending = jobs.find(
@@ -68,7 +76,10 @@ export function Lessons({ course, port }: { course: Course; port: CourseActions 
       ['running', 'queued', 'starting'].includes(j.status) && Date.now() / 1000 - j.created < 1800
   )
   const send = useCallback(
-    async (action: string, params: { request?: string; topic?: string; book?: string; page?: number } = {}) => {
+    async (
+      action: string,
+      params: { request?: string; topic?: string; book?: string; page?: number } = {}
+    ) => {
       if (gate.current) return
       gate.current = true
       setBusy(true)

@@ -15,6 +15,7 @@ import {
   type CourseActions,
 } from './materialActions'
 import { MaterialTabs } from './MaterialTabs'
+import { ClassroomBridge } from '../classroom/ClassroomBridge'
 import './workspace.css'
 
 function Loading() {
@@ -84,6 +85,7 @@ export function StudyWorkspace({ children }: { children: ReactNode }) {
 
   return (
     <HomeSurface.Provider value>
+      <ClassroomBridge port={course}>
       <div className="home-lesson" hidden={!!tool} inert={!!tool}>
         <PublishCourse.Provider value={publishCourse}>
           <PublishDialog.Provider value={publishDialog}>{children}</PublishDialog.Provider>
@@ -139,6 +141,7 @@ export function StudyWorkspace({ children }: { children: ReactNode }) {
           </div>
         )}
       </div>
+      </ClassroomBridge>
     </HomeSurface.Provider>
   )
 }

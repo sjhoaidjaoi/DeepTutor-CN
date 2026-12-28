@@ -1,4 +1,5 @@
 'use client'
+import { ClassroomEntry } from '../classroom/ClassroomBridge'
 
 import { Tooltip } from '@/shared/ui/Tooltip'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
@@ -1040,6 +1041,9 @@ export function LiveLesson({
         }}
         tools={
           <>
+            {question.trim() && !answering && !photo.attached && (
+              <ClassroomEntry course={course} entry={{ question }} disabled={busy || photo.pending} />
+            )}
             {course.dialog_model && (
               <button
                 type="button"
@@ -1231,6 +1235,9 @@ export function LiveLesson({
         {task?.question && (
           <div data-current-turn={photo.latest ? undefined : ''}>
             <Student>{task.question}</Student>
+            {!question.trim() && !answering && !photo.latest && (
+              <ClassroomEntry course={course} entry={{ question: task.question }} disabled={busy} />
+            )}
           </div>
         )}
         {!blank && <Tutor />}

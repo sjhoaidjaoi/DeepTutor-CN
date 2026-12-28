@@ -1,6 +1,7 @@
 'use client'
 
 import { PublishCourse } from './materialActions'
+import { ClassroomEntry } from '../classroom/ClassroomBridge'
 import { useContext, useCallback, useEffect, useId, useState, useRef } from 'react'
 import { StudyFrame, Welcome, displayName, chip, type Panel } from './StudyChat'
 import type { ReactNode } from 'react'
@@ -403,7 +404,7 @@ function CatalogPanel({ extras, workspace, doubts, refresh, selection, select }:
               }}
             />
           }
-          preview={link => <SourceLink link={link} workspace={workspace} />}
+          preview={link => <SourceLink link={link} workspace={workspace} course={current} />}
           transfer={(ref, lesson) => {
             training.current?.chooseReference(ref, lesson)
             if (extras) setPanel('training')
@@ -422,6 +423,7 @@ function CatalogPanel({ extras, workspace, doubts, refresh, selection, select }:
   const materials = current && catalog && (
     <>
       <Materials
+        close={() => setPanel(null)}
         key={JSON.stringify([current.id, current.revision, Object.keys(catalog.libraries)])}
         course={current}
         workspace={workspace}
@@ -595,7 +597,7 @@ function SourceContent({ data, filename }: { data: Preview; filename: string }) 
 const unitKey = (name: string) =>
   /\.pdf$/i.test(name) ? 'study.page' : /\.pptx$/i.test(name) ? 'study.slide' : 'study.section'
 
-export function SourceLink({ link, workspace }: { link: Citation; workspace: string }) {
+export function SourceLink({ link, workspace, course }: { link: Citation; workspace: string; course?: Course }) {
   const { t } = useTranslation()
   const [data, setData] = useState<Preview>()
   const [loading, setLoading] = useState(false)
@@ -630,11 +632,13 @@ export function SourceLink({ link, workspace }: { link: Citation; workspace: str
       </button>
       {failed && <p role="alert">{t('study.invalid')}</p>}
       {data && <SourceContent data={data} filename={filename} />}
+      {data && course && data.digest === link.digest && <ClassroomEntry course={course} entry={{material: link}} />}
     </div>
   )
 }
 
 function Materials({
+  close,
   workspace,
   course,
   libraries,
@@ -651,6 +655,7 @@ function Materials({
   doubts: Doubt[]
   change: (a: string, v: object) => Promise<void>
   choose?: (id: string) => void
+  close: () => void
   busy: boolean
 }) {
   const { t } = useTranslation()
@@ -829,6 +834,7 @@ function Materials({
             {view.data.count ? ' / ' + view.data.count : ''}
           </p>
           <SourceContent data={view.data} filename={view.selection.filename} />
+          {view.existing && <ClassroomEntry course={course} entry={{material: view.selection}} close={close} disabled={busy || loading} />}
           {!course.archived && (
             <details>
               <summary className="cursor-pointer text-primary">{t('study.annotate')}</summary>

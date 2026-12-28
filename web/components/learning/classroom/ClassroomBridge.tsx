@@ -1,0 +1,109 @@
+'use client'
+
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import type { Course, Material } from '@/lib/course-library'
+import type { CourseActions } from '../practice/materialActions'
+import { referencePages } from './references'
+
+type Entry = { question: string } | { material: Material } | { book: string; page?: number }
+
+type Seed = {
+  course: string
+  topic?: string
+  exercise?: { book: string; page: number; digest: string }
+}
+
+const Bridge = createContext<{ port: CourseActions; open: (seed: Seed) => void } | null>(null)
+export const ClassroomSeed = createContext<Seed | null>(null)
+
+// Only the current workspace holds the draft. No raw question or file details in the URL.
+export function ClassroomBridge({
+  port,
+  children,
+}: {
+  port: CourseActions | null
+  children: ReactNode
+}) {
+  const [seed, setSeed] = useState<Seed | null>(null)
+  if (seed && port && (port.workspace || port.locked || port.current?.id !== seed.course)) {
+    setSeed(null)
+  }
+  useEffect(() => {
+    function leave() {
+      if (location.hash !== '#classroom') setSeed(null)
+    }
+    window.addEventListener('hashchange', leave)
+    return () => window.removeEventListener('hashchange', leave)
+  }, [])
+  const local =
+    port &&
+    !port.workspace &&
+    process.env.NEXT_PUBLIC_CN_COMMUNITY !== '1' &&
+    process.env.NEXT_PUBLIC_AUTH_ENABLED !== 'true' &&
+    typeof location !== 'undefined' &&
+    location.origin === 'http://127.0.0.1:19066'
+  return (
+    <Bridge.Provider value={local ? { port, open: setSeed } : null}>
+      <ClassroomSeed.Provider value={local && seed?.course === port.current?.id ? seed : null}>
+        {children}
+      </ClassroomSeed.Provider>
+    </Bridge.Provider>
+  )
+}
+
+export function prepareEntry(course: Course, entry: Entry): Seed | null {
+  if ('question' in entry) {
+    const topic = entry.question.trim()
+    return topic ? { course: course.id, topic } : null
+  }
+  const anchor = course.links.find(
+    link =>
+      !link.unavailable &&
+      ('material' in entry
+        ? link.kb === entry.material.kb &&
+          link.filename === entry.material.filename &&
+          link.digest === entry.material.digest &&
+          link.page === entry.material.page
+        : link.id === entry.book)
+  )
+  if (!anchor) return null
+  const pages = referencePages(course, anchor.id)
+  const page = 'material' in entry ? entry.material.page : (entry.page ?? 0)
+  if (page && !pages.some(link => link.page === page)) return null
+  const book = pages
+    .filter(link => link.page === pages[0].page)
+    .sort((a, b) => a.id.localeCompare(b.id))[0].id
+  return { course: course.id, exercise: { book, page, digest: anchor.digest } }
+}
+
+export function ClassroomEntry({
+  course,
+  entry,
+  close,
+  disabled,
+}: {
+  course: Course
+  entry: Entry
+  close?: () => void
+  disabled?: boolean
+}) {
+  const bridge = useContext(Bridge)
+  if (!bridge || course.archived || bridge.port.current?.id !== course.id || bridge.port.locked)
+    return null
+  const seed = prepareEntry(course, entry)
+  if (!seed) return null
+  return (
+    <button
+      type="button"
+      className="rounded-lg border border-border px-3 py-2 text-sm text-primary hover:bg-muted disabled:opacity-50"
+      disabled={disabled || bridge.port.busy}
+      onClick={() => {
+        bridge.open(seed)
+        close?.()
+        location.hash = 'classroom'
+      }}
+    >
+      {seed.topic ? '用此问题生成课堂' : seed.exercise?.page ? '用本页练习' : '选页做随堂练习'}
+    </button>
+  )
+}
