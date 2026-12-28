@@ -39,6 +39,8 @@ def create_router(resolve):
             if payload.action != "list" and not payload.request:
                 raise ValueError
             if payload.action == "start":
+                if not classroom.model_enabled():
+                    raise HTTPException(503, "MODEL_DISABLED")
                 if not payload.topic or bool(payload.book) != bool(payload.page):
                     raise ValueError
                 classroom.start(store, course_id, key, payload.topic, payload.book, payload.page)
@@ -50,7 +52,10 @@ def create_router(resolve):
                 classroom.refresh(store, course_id, key)
             elif payload.action == "mistakes":
                 count = classroom.mistakes(store, course_id, key)
-            return {"jobs": classroom.history(store, course_id), "added": count}
+            result = {"jobs": classroom.history(store, course_id), "added": count}
+            if payload.action == "list":
+                result["engine"] = classroom.availability()
+            return result
         except training.SourceUnavailable as exc:
             raise HTTPException(410, "SOURCE_UNAVAILABLE") from exc
         except RevisionConflict as exc:

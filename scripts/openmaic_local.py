@@ -10,6 +10,10 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("checkout", type=Path)
     args = parser.parse_args()
+    if (os.getenv("CAMPUS_MODEL_STOP") == "1"
+            or os.getenv("DEEPTUTOR_MODEL_RUNTIME_MODE") == "offline_test"
+            or os.getenv("DEEPTUTOR_REGRESSION_MODE") == "OFFLINE"):
+        parser.error("当前会话已禁用模型服务")
     root = args.checkout.resolve()
     package = json.loads((root / "package.json").read_text(encoding="utf-8"))
     if package["name"] != "openmaic" or package["version"] != "1.7.0":

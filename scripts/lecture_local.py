@@ -52,6 +52,10 @@ def main():
     model_stopped = (os.getenv("CAMPUS_MODEL_STOP") == "1"
                      or os.getenv("DEEPTUTOR_MODEL_RUNTIME_MODE") == "offline_test"
                      or os.getenv("DEEPTUTOR_REGRESSION_MODE") == "OFFLINE")
+    # Like the separate lecture adapter, take the caller's policy before prepare()
+    # switches the main study process to its isolated offline profile.
+    if args.classroom and not args.verify_reader:
+        os.environ["DEEPTUTOR_CN_CLASSROOM_LOCAL_MODEL"] = "0" if model_stopped else "1"
     library = None if args.verify_reader else study.tutor.PROJECT / "data" / "student-reader-13"
     if not args.verify_reader:
         os.environ["DEEPTUTOR_LOCAL_CAMPUS"] = f"http://127.0.0.1:{ports[1]}"

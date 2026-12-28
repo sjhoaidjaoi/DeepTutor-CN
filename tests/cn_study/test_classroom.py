@@ -127,3 +127,46 @@ def test_aged_submission_does_not_block_forever(bridge):
     with key[0].write() as db:
         db.execute("UPDATE classroom_jobs SET status='starting',created=1")
     assert c.history(*key[:2])[0]["status"] == "unknown"
+
+
+def test_preview_only_from_matching_snapshot(bridge):
+    key, replies, calls = bridge
+    progress = dict(jobId="j", status="running", progress=54, scenesGenerated=2)
+    replies.extend([{"jobId":"j"}, progress, dict(id="other", stageId="wrong"),
+                    progress, dict(id="j", stageId="part-1"),
+                    dict(jobId="j", status="failed", progress=54)])
+    c.start(*key, "成本")
+    c.refresh(*key)
+    assert c.history(*key[:2])[0]["stage"] is None
+    c.refresh(*key)
+    assert calls[-1][0] == "/api/v1/generations/j/snapshot"
+    c.refresh(*key)
+    row = c.history(*key[:2])[0]
+    assert row["stage"] == "part-1" and row["status"] == "failed"
+
+def test_personal_api_guard(flow, monkeypatch):
+    from types import SimpleNamespace
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from deeptutor.api.routers import classroom as routes
+
+    app = FastAPI()
+    app.include_router(routes.create_router(lambda _: flow.store))
+    client = TestClient(app)
+    path = f"/cn/v1/courses/{flow.cid}/classroom"
+    body = {"action": "list"}
+    headers = {"Origin": routes.LOCAL}
+    monkeypatch.setenv("DEEPTUTOR_CN_CLASSROOM", "1")
+    monkeypatch.setattr(routes, "current_workspace_id", lambda: "")
+    monkeypatch.setattr(routes, "get_current_user", lambda: SimpleNamespace(id="local-admin"))
+    monkeypatch.setattr(c, "availability", lambda: "offline")
+    assert client.post(path, json=body).status_code == 403
+    assert client.post(path, json=body, headers=headers).json()["engine"] == "offline"
+    monkeypatch.setenv("CAMPUS_MODEL_STOP","1")
+    assert client.post(path, headers=headers, json=dict(action="start", topic="x",
+                                                       request=uuid4().hex)).status_code == 503
+    monkeypatch.setattr(routes, "current_workspace_id", lambda: "another")
+    assert client.post(path, json=body, headers=headers).status_code == 403
+    monkeypatch.setattr(routes, "current_workspace_id", lambda: "")
+    monkeypatch.setattr(routes, "get_current_user", lambda: SimpleNamespace(id="student"))
+    assert client.post(path, json=body, headers=headers).status_code == 403

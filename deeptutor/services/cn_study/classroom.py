@@ -1,5 +1,6 @@
 """Personal classroom bridge. OpenMAIC owns the slides, audio and quiz attempts."""
 from hashlib import sha256
+import os
 import re
 import time
 
@@ -41,6 +42,33 @@ def call(path, payload=None):
             return data
     except (httpx.HTTPError, ValueError) as exc:
         raise Unavailable from exc
+
+
+def model_enabled():
+    policy = os.getenv("DEEPTUTOR_CN_CLASSROOM_LOCAL_MODEL")
+    if policy is not None:
+        return policy == "1"
+    return (os.getenv("CAMPUS_MODEL_STOP") != "1"
+            and os.getenv("DEEPTUTOR_MODEL_RUNTIME_MODE") != "offline_test"
+            and os.getenv("DEEPTUTOR_REGRESSION_MODE") != "OFFLINE")
+
+
+def availability():
+    # Health is advisory. An unavailable engine never hides local history.
+    with httpx.Client(timeout=3, trust_env=False) as client:
+        try:
+            if client.get(ORIGIN + "/api/health").json().get("status") != "ok":
+                return "offline"
+        except (httpx.HTTPError, ValueError, AttributeError):
+            return "offline"
+        if model_enabled():
+            try:
+                models = client.get("http://127.0.0.1:11434/api/tags").json()["models"]
+                if any(item["name"] == "qwen2.5:1.5b" for item in models):
+                    return "ready"
+            except (httpx.HTTPError, ValueError, KeyError, TypeError):
+                pass
+        return "practice"
 
 
 def check(db, scope):
@@ -135,7 +163,7 @@ def refresh(store, cid, request):
     key = store.owner, cid, request
     with store.write() as db:
         check(db, key[:2])
-        row = db.execute("SELECT job,status FROM classroom_jobs WHERE owner=? AND course_id=? "
+        row = db.execute("SELECT job,status,stage FROM classroom_jobs WHERE owner=? AND course_id=? "
                          "AND request=?", key).fetchone()
         if not row:
             raise LookupError
@@ -146,7 +174,16 @@ def refresh(store, cid, request):
     if (data.get("jobId") != row["job"] or status not in ("queued","running","failed","succeeded")
             or type(progress) is not int or not 0 <= progress <= 100):
         raise Unavailable
-    stage = None
+    stage = row["stage"]
+    if not stage and status in ("running", "failed") and data.get("scenesGenerated"):
+        try:
+            snapshot = call("/api/v1/generations/" + row["job"] + "/snapshot")
+            preview = snapshot.get("stageId")
+            if (snapshot.get("id") == row["job"] and isinstance(preview, str)
+                    and IDENTIFIER.fullmatch(preview)):
+                stage = preview
+        except Unavailable:
+            pass  # A preview outage must not stop progress updates.
     if status == "succeeded":
         result = data.get("result")
         stage = result.get("classroomId") if isinstance(result, dict) else None
@@ -164,28 +201,39 @@ def mistakes(store, cid, request):
     with store.write() as db:
         check(db, key[:2])
         row = db.execute("SELECT stage,topic FROM classroom_jobs WHERE owner=? AND course_id=? "
-                         "AND request=? AND status='succeeded'", key).fetchone()
+                         "AND request=? AND stage IS NOT NULL", key).fetchone()
         if not row:
             raise LookupError
     data = call(f"/api/v1/courses/{row['stage']}/quizzes")
     if not isinstance(data.get("attempts"), list):
         raise Unavailable
+    try:
+        wrong = list(_incorrect(data["attempts"]))
+    except (KeyError, TypeError, AttributeError) as exc:
+        raise Unavailable from exc
     count = 0
     with store.write() as db:
         course, term = check(db, key[:2])
-        for attempt in data["attempts"]:
-            if attempt.get("phase") != "graded":
-                continue
-            questions = {q["id"]: q["question"] for q in attempt["questions"]}
-            for result in attempt["results"]:
-                qid = result["questionId"]
-                if result["status"] != "incorrect" or not questions.get(qid):
-                    continue
-                identity = [*key, attempt["sceneId"], attempt["attemptId"], qid]
-                uid = sha256(repr(identity).encode()).hexdigest()[:32]
-                source = f"互动课堂 · {row['stage']} · {row['topic']}"[:160]
-                count += db.execute(
-                    "INSERT INTO doubts VALUES(?,?,?,?,?,?,0,1,?) ON CONFLICT(owner,id) DO NOTHING",
-                    (store.owner, uid, course, term, source, questions[qid][:1200],
-                     time.time_ns()//1_000_000)).rowcount
+        for scene, attempt, qid, prompt in wrong:
+            uid = sha256(repr([*key, scene, attempt, qid]).encode()).hexdigest()[:32]
+            source = f"互动课堂 · {row['stage']} · {row['topic']}"[:160]
+            count += db.execute(
+                "INSERT INTO doubts VALUES(?,?,?,?,?,?,0,1,?) ON CONFLICT(owner,id) DO NOTHING",
+                (store.owner, uid, course, term, source, prompt[:1200],
+                 time.time_ns()//1_000_000)).rowcount
     return count
+
+
+def _incorrect(attempts):
+    for attempt in attempts:
+        if attempt["phase"] != "graded":
+            continue
+        questions = {q["id"]: q["question"] for q in attempt["questions"]}
+        for result in attempt["results"]:
+            qid = result["questionId"]
+            if result["status"] != "incorrect":
+                continue
+            fields = attempt["sceneId"], attempt["attemptId"], qid, questions[qid]
+            if not all(isinstance(v, str) and v.strip() for v in fields):
+                raise Unavailable
+            yield fields
