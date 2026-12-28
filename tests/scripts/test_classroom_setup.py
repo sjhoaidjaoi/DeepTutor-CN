@@ -164,6 +164,24 @@ def test_ensure_ports_free_names_busy_port(monkeypatch):
         setup.ensure_ports_free()
 
 
+def test_python_deps_repairs_missing_calendar_even_with_cached_stamp(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(setup, "STATE", tmp_path)
+    monkeypatch.setattr(setup, "PYTHON", Path(setup.sys.executable))
+    calls = []
+    monkeypatch.setattr(setup, "run", lambda *args, **kwargs: calls.append(args))
+    monkeypatch.setattr(setup.subprocess, "call", lambda *args, **kwargs: 0)
+    setup.python_deps()
+    assert not calls
+
+    def missing_calendar(args, **kwargs):
+        return int("dateutil.rrule" in args[-1])
+
+    monkeypatch.setattr(setup.subprocess, "call", missing_calendar)
+    setup.python_deps()
+    assert "requirements/modules/calendar.txt" in calls[0]
+    assert calls[-1][1] == "-c" and "dateutil.rrule" in calls[-1][2]
+
+
 def test_engine_deps_installs_once_and_rechecks_artifacts(tmp_path: Path, monkeypatch):
     runs = []
 

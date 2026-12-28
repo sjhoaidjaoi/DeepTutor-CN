@@ -93,20 +93,21 @@ def remember(stamp, value):
 
 def python_deps():
     stamp = STATE / "python"
+    modules = [f"requirements/modules/{name}.txt" for name in ("server", "parsing", "calendar")]
     key = fingerprint([ROOT / "pyproject.toml", ROOT / "requirements/core.txt",
-                       ROOT / "requirements/modules/server.txt", ROOT / "requirements/modules/parsing.txt"])
+                       *(ROOT / path for path in modules)])
     new = not PYTHON.is_file()
     if new:
         if (ROOT / ".venv").exists():
             raise RuntimeError("现有 .venv 不完整，请检查虚拟环境。")
         run(sys.executable, "-m", "venv", ".venv")
     probe = ("import deeptutor, fastapi, uvicorn, pymupdf, httpx, PIL, jwt, pptx, "
-             "multipart, psutil; from scripts import lecture_local")
+             "multipart, psutil, dateutil.rrule, croniter; from scripts import lecture_local")
     if (new or saved(stamp) not in ("", key) or
             subprocess.call([PYTHON, "-c", probe], cwd=ROOT, stderr=subprocess.DEVNULL)):
-        print("安装知翎后台和教材解析依赖…", flush=True)
+        print("安装知翎后台、日历和教材解析依赖…", flush=True)
         run(PYTHON, "-m", "pip", "install", "--disable-pip-version-check",
-            "-r", "requirements/modules/server.txt", "-r", "requirements/modules/parsing.txt",
+            *(arg for path in modules for arg in ("-r", path)),
             "PyJWT[crypto]>=2.8.0,<3.0.0")
         run(PYTHON, "-m", "pip", "install", "-e", ".", "--no-deps")
         run(PYTHON, "-c", probe)
