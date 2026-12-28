@@ -16,14 +16,14 @@ DIST = ".next-cn34-research"
 URL = "http://127.0.0.1:19066/learning/practice?dt_workspace=#closebook"
 
 
-def open_when_ready():
+def open_when_ready(url=URL):
     opener = build_opener(ProxyHandler({}))
     for _ in range(60):
         time.sleep(1)
         try:
-            with opener.open(URL, timeout=2) as response:
+            with opener.open(url, timeout=2) as response:
                 if response.status == 200:
-                    webbrowser.open(URL)
+                    webbrowser.open(url)
                     return
         except OSError:
             pass
@@ -31,9 +31,16 @@ def open_when_ready():
 
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument("--classroom", action="store_true")
     parser.add_argument("--quiet", action="store_true")
     parser.add_argument("--verify-reader", action="store_true")
     args = parser.parse_args()
+    dist = DIST
+    url = URL
+    if args.classroom and not args.verify_reader:
+        dist = ".next-cn-maic"
+        url = URL.replace("#closebook", "#classroom")
+        os.environ["DEEPTUTOR_CN_CLASSROOM"] = "1"
     ports = (19063, 19064) if args.verify_reader else (19065, 19066)
     companion = 19068 if args.verify_reader else 19067
     for port in (*ports, companion):
@@ -41,7 +48,7 @@ def main():
             probe.bind(("127.0.0.1", port))
     os.environ.update(DEEPTUTOR_CN_SKIP_OPEN="1", NEXT_PUBLIC_CN_CHAT_HOME="1",
                       DEEPTUTOR_CN_LIVE_STUDY="1", DEEPTUTOR_CN_EXTRACT="1", DEEPTUTOR_CN_CET_INDEX="1",
-                      NEXT_PUBLIC_CN_HOME="1", DEEPTUTOR_NEXT_DIST_DIR=DIST)
+                      NEXT_PUBLIC_CN_HOME="1", DEEPTUTOR_NEXT_DIST_DIR=dist)
     model_stopped = (os.getenv("CAMPUS_MODEL_STOP") == "1"
                      or os.getenv("DEEPTUTOR_MODEL_RUNTIME_MODE") == "offline_test"
                      or os.getenv("DEEPTUTOR_REGRESSION_MODE") == "OFFLINE")
@@ -92,9 +99,9 @@ def main():
         else:
             raise RuntimeError("ForkLearn 服务没有就绪")
         if not args.quiet and not args.verify_reader:
-            threading.Thread(target=open_when_ready, daemon=True).start()
+            threading.Thread(target=open_when_ready, args=(url,), daemon=True).start()
         print("课件精讲 · ForkLearn", root, flush=True)
-        study.tutor.web.serve(root, args.verify_reader, False, batch="06-X", ports=ports, dist_dir=DIST,
+        study.tutor.web.serve(root, args.verify_reader, False, batch="06-X", ports=ports, dist_dir=dist,
             browser_script=study.tutor.PROJECT / "web/tests/e2e/forklearn.cjs")
     finally:
         child.stdin.close()
