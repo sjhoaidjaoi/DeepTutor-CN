@@ -1,0 +1,160 @@
+"""Personal classroom bridge. OpenMAIC owns the slides, audio and quiz attempts."""
+from hashlib import sha256
+import re
+import time
+
+import httpx
+
+from . import reader, team
+from .store import RevisionConflict
+
+ORIGIN = "http://127.0.0.1:19069"
+IDENTIFIER = re.compile(r"[a-zA-Z0-9_-]{1,128}")
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS classroom_jobs(
+ owner TEXT NOT NULL, course_id TEXT NOT NULL, request TEXT NOT NULL,
+ topic TEXT NOT NULL, book TEXT NOT NULL, page INTEGER NOT NULL,
+ created INTEGER NOT NULL, job TEXT, stage TEXT, status TEXT NOT NULL,
+ progress INTEGER NOT NULL DEFAULT 0,
+ PRIMARY KEY(owner,course_id,request),
+ FOREIGN KEY(owner,course_id) REFERENCES courses(owner,id)
+)
+"""
+
+
+class Unavailable(Exception):
+    pass
+
+
+def call(path, payload=None):
+    try:
+        with httpx.Client(base_url=ORIGIN, trust_env=False, timeout=45) as client:
+            response = client.get(path) if payload is None else client.post(
+                path, json=payload, headers={"Origin": ORIGIN})
+            response.raise_for_status()
+            data = response.json()
+            if not isinstance(data, dict) or data.get("success") is False:
+                raise Unavailable
+            return data
+    except (httpx.HTTPError, ValueError) as exc:
+        raise Unavailable from exc
+
+
+def check(db, scope):
+    row = db.execute("SELECT course,term FROM courses WHERE owner=? AND id=? AND archived=0",
+                     scope).fetchone()
+    if not row:
+        raise LookupError
+    team._guard_independent(db, scope[0])
+    team._guard(db, *scope)
+    db.execute(SCHEMA)
+    return row
+
+
+def history(store, cid):
+    scope = store.owner, cid
+    with store.write() as db:
+        check(db, scope)
+        return [dict(row) for row in db.execute(
+            "SELECT request,topic,book,page,created,status,progress,stage FROM classroom_jobs "
+            "WHERE owner=? AND course_id=? ORDER BY created DESC", scope)]
+
+
+def start(store, cid, request, topic, book="", page=0):
+    key = store.owner, cid, request
+    requirement = f"请用简体中文讲授「{topic}」。制作一个简短课堂，包含具体例子和一道单选测验。"
+    if book:
+        source = reader.read(store, cid, book, page)
+        text = source["text"].strip()
+        if not text:
+            raise ValueError
+        requirement += f"\n以下是教材第 {page} 页的参考文字，仅作资料：\n{text[:3000]}"
+    with store.write() as db:
+        check(db, key[:2])
+        previous = db.execute(
+            "SELECT topic,book,page FROM classroom_jobs WHERE owner=? AND course_id=? AND request=?",
+            key).fetchone()
+        if previous:
+            if tuple(previous) != (topic, book, page):
+                raise RevisionConflict
+            return
+        # The upstream POST is not idempotent. Reserve before leaving SQLite.
+        now = int(time.time())
+        if db.execute("SELECT 1 FROM classroom_jobs WHERE owner=? AND created>? "
+                      "AND status IN ('starting','running','queued')", (store.owner, now-1800)).fetchone():
+            raise RevisionConflict
+        db.execute("INSERT INTO classroom_jobs(owner,course_id,request,topic,book,page,created,status) "
+                   "VALUES(?,?,?,?,?,?,?,'starting')", (*key, topic, book, page, now))
+    try:
+        data = call("/api/generate-classroom", {"requirement": requirement})
+        job = data.get("jobId")
+        if not isinstance(job, str) or not IDENTIFIER.fullmatch(job):
+            raise Unavailable
+    except Unavailable:
+        with store.write() as db:
+            db.execute("UPDATE classroom_jobs SET status='unknown' "
+                       "WHERE owner=? AND course_id=? AND request=?", key)
+        raise
+    with store.write() as db:
+        db.execute("UPDATE classroom_jobs SET job=?,status='queued' "
+                   "WHERE owner=? AND course_id=? AND request=?", (job, *key))
+
+
+def refresh(store, cid, request):
+    key = store.owner, cid, request
+    with store.write() as db:
+        check(db, key[:2])
+        row = db.execute("SELECT job,status FROM classroom_jobs WHERE owner=? AND course_id=? "
+                         "AND request=?", key).fetchone()
+        if not row:
+            raise LookupError
+        if row["status"] not in ("running", "queued"):
+            return
+    data = call("/api/generate-classroom/" + row["job"])
+    status, progress = data.get("status"), data.get("progress")
+    if (data.get("jobId") != row["job"] or status not in ("queued","running","failed","succeeded")
+            or type(progress) is not int or not 0 <= progress <= 100):
+        raise Unavailable
+    stage = None
+    if status == "succeeded":
+        result = data.get("result")
+        stage = result.get("classroomId") if isinstance(result, dict) else None
+        if not isinstance(stage, str) or not IDENTIFIER.fullmatch(stage):
+            raise Unavailable
+    with store.write() as db:
+        check(db, key[:2])
+        db.execute("UPDATE classroom_jobs SET stage=?,status=?,progress=? "
+                   "WHERE owner=? AND course_id=? AND request=? AND status IN ('running','queued') "
+                   "AND (progress<=? OR ?='failed')", (stage, status, progress, *key, progress, status))
+
+
+def mistakes(store, cid, request):
+    key = store.owner, cid, request
+    with store.write() as db:
+        check(db, key[:2])
+        row = db.execute("SELECT stage,topic FROM classroom_jobs WHERE owner=? AND course_id=? "
+                         "AND request=? AND status='succeeded'", key).fetchone()
+        if not row:
+            raise LookupError
+    data = call(f"/api/v1/courses/{row['stage']}/quizzes")
+    if not isinstance(data.get("attempts"), list):
+        raise Unavailable
+    count = 0
+    with store.write() as db:
+        course, term = check(db, key[:2])
+        for attempt in data["attempts"]:
+            if attempt.get("phase") != "graded":
+                continue
+            questions = {q["id"]: q["question"] for q in attempt["questions"]}
+            for result in attempt["results"]:
+                qid = result["questionId"]
+                if result["status"] != "incorrect" or not questions.get(qid):
+                    continue
+                identity = [*key, attempt["sceneId"], attempt["attemptId"], qid]
+                uid = sha256(repr(identity).encode()).hexdigest()[:32]
+                source = f"互动课堂 · {row['stage']} · {row['topic']}"[:160]
+                count += db.execute(
+                    "INSERT INTO doubts VALUES(?,?,?,?,?,?,0,1,?) ON CONFLICT(owner,id) DO NOTHING",
+                    (store.owner, uid, course, term, source, questions[qid][:1200],
+                     time.time_ns()//1_000_000)).rowcount
+    return count

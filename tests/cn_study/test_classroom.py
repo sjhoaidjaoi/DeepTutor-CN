@@ -1,0 +1,93 @@
+from uuid import uuid4
+
+import pytest
+
+from deeptutor.services.cn_study import classroom as c
+from deeptutor.services.cn_study.store import DoubtStore, RevisionConflict
+
+
+@pytest.fixture
+def bridge(flow, monkeypatch):
+    replies = []
+    calls = []
+
+    def call(path, payload=None):
+        calls.append((path, payload))
+        reply = replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+    monkeypatch.setattr(c, "call", call)
+    return (flow.store, flow.cid, uuid4().hex), replies, calls
+
+
+def test_duplicate_and_scope(bridge):
+    key, replies, calls = bridge
+    store, cid, rid = key
+    replies.append({"jobId": "job-1"})
+    c.start(*key, "极限")
+    c.start(*key, "极限")
+    assert len(calls) == 1
+    with pytest.raises(RevisionConflict):
+        c.start(*key, "积分")
+    with pytest.raises(RevisionConflict):
+        c.start(store, cid, uuid4().hex, "积分")
+    other = store.course_change("", 0, "create", dict(course="力学", term=""))
+    assert c.history(store, other) == []
+    with pytest.raises(LookupError):
+        c.refresh(store, other, rid)
+    with pytest.raises(LookupError):
+        c.history(DoubtStore(store.path.parent, "other", None, ""), cid)
+
+
+def test_timeout_cannot_replay(bridge):
+    key, replies, calls = bridge
+    replies.append(c.Unavailable())
+    with pytest.raises(c.Unavailable):
+        c.start(*key, "力")
+    c.start(*key, "力")
+    assert len(calls) == 1 and c.history(*key[:2])[0]["status"] == "unknown"
+
+
+def test_page_and_active_guard(flow, bridge):
+    key, replies, calls = bridge
+    flow.upload("机会成本是放弃的最优选择的价值。")
+    book = flow.store.catalog()[0]["links"][0]["id"]
+    replies.append({"jobId": "j"})
+    c.start(*key, "成本", book, 1)
+    assert "最优选择" in calls[0][1]["requirement"]
+    flow("ask", question="如何理解成本？")
+    with pytest.raises(RevisionConflict):
+        c.history(*key[:2])
+
+
+@pytest.mark.parametrize("bad", ["../oops", "http://other", "", None])
+def test_never_load_arbitrary_frame(bridge, bad):
+    key, replies, _ = bridge
+    replies.extend([{"jobId": "j"}, dict(jobId="j", status="succeeded", progress=100,
+                                         result=dict(classroomId=bad))])
+    c.start(*key, "力")
+    with pytest.raises(c.Unavailable):
+        c.refresh(*key)
+    assert c.history(*key[:2])[0]["stage"] is None
+
+
+def test_quiz_import_is_idempotent_and_not_evidence(bridge):
+    key, replies, calls = bridge
+    store, cid, rid = key
+    quiz = dict(attempts=[dict(phase="grading"), dict(phase="graded", sceneId="s", attemptId="a",
+        questions=[dict(id=k, question=k) for k in ("q1","q2","q3")],
+        results=[dict(questionId="q1", status="incorrect"),dict(questionId="q2",status="correct"),
+                 dict(questionId="q3",status="ungraded")])])
+    replies.extend([{"jobId":"j"}, dict(jobId="j", status="succeeded", progress=100,
+                                       result=dict(classroomId="lesson")), quiz, quiz])
+    c.start(*key, "力")
+    c.refresh(*key)
+    assert c.mistakes(*key) == 1
+    assert c.mistakes(*key) == 0
+    assert calls[-1][0] == "/api/v1/courses/lesson/quizzes"
+    assert [d["question"] for d in store.list_all()] == ["q1"]
+    with store.read() as db:
+        for table in ("drills","c1_events","review_plans"):
+            assert db.execute("SELECT count(*) FROM " + table).fetchone()[0] == 0
