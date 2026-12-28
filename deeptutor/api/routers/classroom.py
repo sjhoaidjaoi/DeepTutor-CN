@@ -17,7 +17,7 @@ LOCAL = "http://127.0.0.1:19066"
 
 class Command(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-    action: Literal["list", "start", "refresh", "mistakes"]
+    action: Literal["practice", "list", "start", "refresh", "mistakes"]
     request: UUID | None = None
     topic: str = Field(default="", max_length=180)
     book: str = Field(default="", pattern="^(?:[a-f0-9]{32})?$")
@@ -42,6 +42,10 @@ def create_router(resolve):
                 if not payload.topic or bool(payload.book) != bool(payload.page):
                     raise ValueError
                 classroom.start(store, course_id, key, payload.topic, payload.book, payload.page)
+            elif payload.action == "practice":
+                if not payload.book or not payload.page:
+                    raise ValueError
+                classroom.practice(store, course_id, key, payload.book, payload.page)
             elif payload.action == "refresh":
                 classroom.refresh(store, course_id, key)
             elif payload.action == "mistakes":

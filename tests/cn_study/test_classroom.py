@@ -91,3 +91,39 @@ def test_quiz_import_is_idempotent_and_not_evidence(bridge):
     with store.read() as db:
         for table in ("drills","c1_events","review_plans"):
             assert db.execute("SELECT count(*) FROM " + table).fetchone()[0] == 0
+
+def test_material_practice(flow, monkeypatch):
+    flow.upload("机会成本是指选择一个方案时放弃的其他方案中的最高收益。\n边际成本是增加一个单位产量带来的额外成本。")
+    book = flow.store.catalog()[0]["links"][0]["id"]
+    key = flow.store, flow.cid, uuid4().hex
+    calls = []
+
+    def create(path, body):
+        stage = body["stage"]["id"]
+        assert path == f"/api/v1/courses/{stage}/create"
+        questions = body["scenes"][0]["content"]["questions"]
+        assert questions and len(questions) <= 5
+        for q in questions:
+            correct = next(o["label"] for o in q["options"] if o["value"] == q["answer"][0])
+            assert correct in q["analysis"]
+        calls.append(path)
+        return {"resource": {"type":"course","id":stage}}
+
+    monkeypatch.setattr(c, "call", create)
+    c.practice(*key, book, 1)
+    c.practice(*key, book, 1)
+    assert len(calls) == 1 and c.history(*key[:2])[0]["status"] == "succeeded"
+
+
+def test_material_practice_no_invented_terms():
+    with pytest.raises(ValueError):
+        c.classroom_quiz.build("s", "t", {"points":[]}, 0)
+
+
+def test_aged_submission_does_not_block_forever(bridge):
+    key, replies, _ = bridge
+    replies.append({"jobId":"j"})
+    c.start(*key, "图")
+    with key[0].write() as db:
+        db.execute("UPDATE classroom_jobs SET status='starting',created=1")
+    assert c.history(*key[:2])[0]["status"] == "unknown"

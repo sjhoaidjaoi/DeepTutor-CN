@@ -5,7 +5,7 @@ import time
 
 import httpx
 
-from . import reader, team
+from . import classroom_quiz, reader, team
 from .store import RevisionConflict
 
 ORIGIN = "http://127.0.0.1:19069"
@@ -28,9 +28,12 @@ class Unavailable(Exception):
 
 def call(path, payload=None):
     try:
+        headers = {"Origin": ORIGIN}
+        if path.endswith("/create"):
+            headers["Idempotency-Key"] = path.split("/")[-2]
         with httpx.Client(base_url=ORIGIN, trust_env=False, timeout=45) as client:
             response = client.get(path) if payload is None else client.post(
-                path, json=payload, headers={"Origin": ORIGIN})
+                path, json=payload, headers=headers)
             response.raise_for_status()
             data = response.json()
             if not isinstance(data, dict) or data.get("success") is False:
@@ -48,6 +51,8 @@ def check(db, scope):
     team._guard_independent(db, scope[0])
     team._guard(db, *scope)
     db.execute(SCHEMA)
+    db.execute("UPDATE classroom_jobs SET status='unknown' WHERE owner=? AND course_id=? "
+               "AND status='starting' AND created<?", (*scope, int(time.time())-120))
     return row
 
 
@@ -58,6 +63,32 @@ def history(store, cid):
         return [dict(row) for row in db.execute(
             "SELECT request,topic,book,page,created,status,progress,stage FROM classroom_jobs "
             "WHERE owner=? AND course_id=? ORDER BY created DESC", scope)]
+
+
+def practice(store, cid, request, book, page):
+    key = store.owner, cid, request
+    source = reader.read(store, cid, book, page)
+    stage = "dt-" + sha256(repr(key).encode()).hexdigest()[:24]
+    name = f"教材随堂练习 · 第 {page} 页"
+    now = int(time.time())
+    with store.write() as db:
+        check(db, key[:2])
+        previous = db.execute(
+            "SELECT book,page,stage,created FROM classroom_jobs WHERE owner=? AND course_id=? AND request=?",
+            key).fetchone()
+        if previous:
+            if tuple(previous)[:3] != (book, page, stage):
+                raise RevisionConflict
+            return
+    payload = classroom_quiz.build(stage, name, source, now)
+    result = call(f"/api/v1/courses/{stage}/create", payload)
+    if result.get("resource") != {"type":"course", "id":stage}:
+        raise Unavailable
+    with store.write() as db:
+        check(db, key[:2])
+        db.execute("INSERT INTO classroom_jobs(owner,course_id,request,topic,book,page,created,"
+                   "stage,status,progress) VALUES(?,?,?,?,?,?,?,?,'succeeded',100) "
+                   "ON CONFLICT(owner,course_id,request) DO NOTHING", (*key, name, book, page, now, stage))
 
 
 def start(store, cid, request, topic, book="", page=0):
@@ -80,8 +111,8 @@ def start(store, cid, request, topic, book="", page=0):
             return
         # The upstream POST is not idempotent. Reserve before leaving SQLite.
         now = int(time.time())
-        if db.execute("SELECT 1 FROM classroom_jobs WHERE owner=? AND created>? "
-                      "AND status IN ('starting','running','queued')", (store.owner, now-1800)).fetchone():
+        if db.execute("SELECT 1 FROM classroom_jobs WHERE owner=? AND course_id=? AND created>? "
+                      "AND status IN ('starting','running','queued')", (store.owner, cid, now-1800)).fetchone():
             raise RevisionConflict
         db.execute("INSERT INTO classroom_jobs(owner,course_id,request,topic,book,page,created,status) "
                    "VALUES(?,?,?,?,?,?,?,'starting')", (*key, topic, book, page, now))

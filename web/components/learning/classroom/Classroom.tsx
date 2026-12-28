@@ -92,7 +92,10 @@ export function Lessons({ course, port }: { course: Course; port: CourseActions 
     .sort((a, b) => a.page - b.page)
   const source = pages.find(p => p.page === page)
   const selected = jobs.find(j => j.request === current && j.stage)
-  const pending = jobs.find(j => ['running', 'queued', 'starting'].includes(j.status))
+  const pending = jobs.find(
+    j =>
+      ['running', 'queued', 'starting'].includes(j.status) && Date.now() / 1000 - j.created < 1800
+  )
   const send = useCallback(
     async (action: string, params: object = {}) => {
       if (gate.current) return
@@ -105,6 +108,7 @@ export function Lessons({ course, port }: { course: Course; port: CourseActions 
           ...params,
         })
         setJobs(data.jobs)
+        if (action === 'practice') notify('随堂练习已创建，题目取自所选教材页。')
         if (action === 'start') {
           setTopic('')
           notify('已提交，离开页面后仍会继续生成。')
@@ -123,7 +127,7 @@ export function Lessons({ course, port }: { course: Course; port: CourseActions 
               '403': '请用个人版课堂启动选项打开知翎。',
               '409': '当前有生成任务或独立作答，请稍后刷新。',
               '410': '教材已变更，请重新选择。',
-              '422': '请检查主题和教材页，该页需包含可读取的文字。',
+              '422': '请检查主题和教材页。随堂练习需要至少两个可区分的知识点。',
               '502': '课堂服务没有返回有效结果。请检查 OpenMAIC 和模型状态，先刷新记录再重试。',
             } as Record<string, string>
           )[code] || '暂时无法读取课堂，请刷新记录。'
@@ -191,7 +195,7 @@ export function Lessons({ course, port }: { course: Course; port: CourseActions 
       <form
         onSubmit={e => {
           e.preventDefault()
-          if (!busy && topic.trim() && (!book || source))
+          if (!busy && !pending && topic.trim() && (!book || source))
             void send('start', { request: crypto.randomUUID(), topic: topic.trim(), book, page })
         }}
       >
@@ -237,6 +241,21 @@ export function Lessons({ course, port }: { course: Course; port: CourseActions 
               ))}
             </select>
           )}
+          {source && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                void send('practice', {
+                  request: crypto.randomUUID(),
+                  book,
+                  page,
+                })
+              }
+            >
+              教材随堂练习
+            </button>
+          )}
           <button
             className="maic-create"
             disabled={busy || !topic.trim() || (!!book && !source) || !!pending}
@@ -266,6 +285,11 @@ export function Lessons({ course, port }: { course: Course; port: CourseActions 
             </small>
             {j.status === 'running' && <progress value={j.progress} max={100} />}
           </div>
+          {['running', 'queued'].includes(j.status) && !pending && (
+            <button disabled={busy} onClick={() => void send('refresh', { request: j.request })}>
+              查询进度
+            </button>
+          )}
           {j.stage && (
             <button
               onClick={() => {
