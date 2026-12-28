@@ -74,6 +74,7 @@ export function Lessons({ course, port }: { course: Course; port: CourseActions 
   const [tracking, track] = useState({ start: '', practice: '' })
   const [sending, setSending] = useState('')
   const selected = jobs.find(j => j.request === current && j.stage)
+  const recent = engine !== 'offline' && jobs.find(job => job.stage && job.status === 'succeeded')
   const pending = jobs.find(
     j =>
       ['running', 'queued', 'starting'].includes(j.status) && Date.now() / 1000 - j.created < 1800
@@ -99,6 +100,7 @@ export function Lessons({ course, port }: { course: Course; port: CourseActions 
       gate.current = true
       setBusy(true)
       tell('')
+      if (action === 'mistakes') notify('')
       const creating = action === 'start' || action === 'practice'
       if (creating && params.request) {
         const request = params.request
@@ -139,7 +141,7 @@ export function Lessons({ course, port }: { course: Course; port: CourseActions 
         }
         if (creating && ['403', '404', '409', '410', '422'].includes(code))
           track(previous => ({ ...previous, [action]: '' }))
-        tell(
+        const reason =
           (
             {
               '403': '请用个人版课堂启动选项打开知翎，并使用通用工作区。',
@@ -151,7 +153,7 @@ export function Lessons({ course, port }: { course: Course; port: CourseActions 
               '502': '课堂服务没有返回有效结果。请检查 OpenMAIC 和模型状态，先刷新记录再重试。',
             } as Record<string, string>
           )[code] || '暂时无法读取课堂，请刷新记录。'
-        )
+        tell(action === 'mistakes' ? '错题同步未完成。' + reason : reason)
       } finally {
         gate.current = false
         setBusy(false)
@@ -231,6 +233,7 @@ export function Lessons({ course, port }: { course: Course; port: CourseActions 
         <article key={j.request}>
           <div>
             <strong>{j.topic}</strong>
+            {j === recent && <span className="maic-recent">最近创建的可进入课堂</span>}
             <small>
               {new Date(j.created * 1000).toLocaleString('zh-CN')} · {labels[j.status]}
               {j.book && ' · 教材第 ' + j.page + ' 页'}

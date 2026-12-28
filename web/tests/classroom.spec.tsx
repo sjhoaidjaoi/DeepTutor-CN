@@ -183,3 +183,42 @@ it('explains insufficient material and keeps the selection for another try', asy
   await screen.findByText(/换一页重试/)
   expect((screen.getByLabelText('参考页') as HTMLSelectElement).value).toBe('3')
 })
+
+it('reports sync errors and empty retries without blocking direct review', async () => {
+  vi.mocked(study)
+    .mockResolvedValueOnce({ jobs, engine: 'ready' })
+    .mockRejectedValueOnce(new Error('502'))
+    .mockResolvedValueOnce({ jobs, added: 0 })
+  render(<Lessons course={course} port={port} />)
+  fireEvent.click(await screen.findByText('进入课堂'))
+  fireEvent.click(screen.getByText('同步错题到课程疑问'))
+  await screen.findByText(/错题同步未完成/)
+  expect(screen.getByText('独立复测与复习').hasAttribute('disabled')).toBe(false)
+  fireEvent.click(screen.getByText('同步错题到课程疑问'))
+  await screen.findByText(/没有新的已批改错题/)
+  expect(screen.queryByText(/错题同步未完成/)).toBeNull()
+  expect(port.open).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByText('← 我的课堂'))
+  expect(screen.queryByTitle('OpenMAIC 互动课堂')).toBeNull()
+})
+it('labels the most recently created playable lesson, skipping incomplete jobs', async () => {
+  vi.mocked(study).mockResolvedValue({
+    engine: 'ready',
+    jobs: [
+      {
+        ...jobs[0],
+        created: 200,
+        stage: null,
+        request: 'failed',
+        status: 'failed',
+        topic: '未完成',
+      },
+      jobs[0],
+      { ...jobs[0], request: 'older', topic: '旧课堂', created: 10 },
+    ],
+  })
+  render(<Lessons course={course} port={port} />)
+  const badge = await screen.findByText('最近创建的可进入课堂')
+  expect(badge.closest('article')?.textContent).toContain('成本')
+  expect(screen.queryByText(/上次观看/)).toBeNull()
+})

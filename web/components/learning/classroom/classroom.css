@@ -198,3 +198,31 @@
     justify-content: center;
   }
 }
+
+.maic-heading {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.maic-heading small {
+  margin-top: 2px;
+}
+.maic-recent {
+  display: inline-block;
+  margin-inline-start: 8px;
+  border-radius: 20px;
+  background: var(--muted);
+  color: var(--primary);
+  padding: 3px 9px;
+  font-size: 12px;
+}
+@media (max-width: 600px) {
+  .maic-actions button:not(:first-child) {
+    width: 100%;
+    justify-content: center;
+  }
+  .maic-recent {
+    display: block;
+    width: fit-content;
+    margin: 6px 0 0;
+  }
+}

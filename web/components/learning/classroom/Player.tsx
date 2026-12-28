@@ -25,19 +25,21 @@ export default function Player({ selected, course, port, busy, back, sync, feedb
   const source = missing ? available.find(link => link.id === replacement) : original
   return (
     <div className="maic-lesson">
-      <div className="maic-row">
-        <button
-          onClick={() => {
-            back()
-          }}
-        >
+      <div className="maic-row maic-actions">
+        <button disabled={busy} onClick={back}>
           ← 我的课堂
         </button>
-        <strong>{selected.topic}</strong>
-        <button disabled={busy} onClick={() => sync()}>
-          同步错题到课程疑问
+        <div className="maic-heading">
+          <strong>{selected.topic}</strong>
+          <small>
+            {course.course} · {course.term}
+          </small>
+        </div>
+        <button disabled={busy || port.locked} onClick={sync}>
+          {busy ? '正在同步错题…' : '同步错题到课程疑问'}
         </button>
         <button
+          className="maic-create"
           disabled={busy || port.busy || port.locked || (missing && !source)}
           onClick={() =>
             port.open('training', source ? { id: source.id, goal: '', minutes: 10 } : undefined)
@@ -46,6 +48,7 @@ export default function Player({ selected, course, port, busy, back, sync, feedb
           独立复测与复习
         </button>
       </div>
+      <small>同步错题为可选操作，只加入课程疑问，不改变复测成绩。可直接进入复测。</small>
       {missing && (
         <label>
           原教材页不可用，请重新选择
@@ -61,6 +64,11 @@ export default function Player({ selected, course, port, busy, back, sync, feedb
               </option>
             ))}
           </select>
+          {!available.length && (
+            <button type="button" onClick={() => port.open('materials')}>
+              关联教材
+            </button>
+          )}
         </label>
       )}
       {source && (
