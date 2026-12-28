@@ -1,33 +1,19 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { ArrowRight, Presentation, BookOpen, RotateCw } from 'lucide-react'
 import { study, type Course } from '@/lib/course-library'
-import type { CourseActions } from '../practice/materialActions'
+import { CurrentCourse, type CourseActions } from '../practice/materialActions'
 import { courseBooks } from '../practice/TextbookMenu'
+import Player from './Player'
 import './classroom.css'
 
-const labels = {
-  starting: '正在提交',
-  queued: '等待生成',
-  running: '生成中',
-  succeeded: '已生成',
-  failed: '生成失败，请检查模型和课堂服务',
-  unknown: '提交未确认，请先检查服务再决定是否重建',
-}
-type Job = {
-  topic: string
-  request: string
-  status: keyof typeof labels
-  progress: number
-  stage: string | null
-  created: number
-  book: string
-  page: number
-}
-type Reply = { jobs: Job[]; added: number }
+import { labels, type Job } from './job'
+type Engine = 'ready' | 'offline' | 'practice'
+type Reply = { jobs: Job[]; added: number; engine?: Engine }
 
-export default function Classroom({ port }: { port: CourseActions | null }) {
+export default function Classroom() {
+  const port = useContext(CurrentCourse)
   if (!port) return <p className="maic-shell">正在载入课程…</p>
   if (location.origin !== 'http://127.0.0.1:19066' || port.workspace)
     return <p className="maic-shell">互动课堂仅在本机个人版的通用工作区开放。</p>
@@ -69,6 +55,7 @@ export default function Classroom({ port }: { port: CourseActions | null }) {
 }
 
 export function Lessons({ course, port }: { course: Course; port: CourseActions }) {
+  const [engine, setEngine] = useState<Engine>()
   const [jobs, setJobs] = useState<Job[]>([])
   const [topic, setTopic] = useState('')
   const [book, setBook] = useState('')
@@ -108,6 +95,7 @@ export function Lessons({ course, port }: { course: Course; port: CourseActions 
           ...params,
         })
         setJobs(data.jobs)
+        if (data.engine) setEngine(data.engine)
         if (action === 'practice') notify('随堂练习已创建，题目取自所选教材页。')
         if (action === 'start') {
           setTopic('')
@@ -143,59 +131,33 @@ export function Lessons({ course, port }: { course: Course; port: CourseActions 
     void send('list')
   }, [send])
   useEffect(() => {
-    if (!pending || busy || message) return
+    if (!pending || busy || message || engine === 'offline' || selected) return
     const timer = setTimeout(() => void send('refresh', { request: pending.request }), 4500)
     return () => clearTimeout(timer)
-  }, [pending, busy, message, send])
+  }, [pending, busy, message, send, engine, selected])
   const feedback = <div role="status">{message || notice}</div>
   if (selected)
     return (
-      <div className="maic-lesson">
-        <div className="maic-row">
-          <button
-            onClick={() => {
-              show('')
-              notify('')
-            }}
-          >
-            ← 我的课堂
-          </button>
-          <strong>{selected.topic}</strong>
-          <button
-            disabled={busy}
-            onClick={() => void send('mistakes', { request: selected.request })}
-          >
-            同步错题到课程疑问
-          </button>
-          <button
-            onClick={() =>
-              port.open(
-                'training',
-                selected.book && course.links.some(l => l.id === selected.book && !l.unavailable)
-                  ? { id: selected.book, goal: '', minutes: 10 }
-                  : undefined
-              )
-            }
-          >
-            独立复测与复习
-          </button>
-        </div>
-        {feedback}
-        <iframe
-          title="OpenMAIC 互动课堂"
-          key={selected.stage}
-          src={'http://127.0.0.1:19069/classroom/' + encodeURIComponent(selected.stage!)}
-          allow="fullscreen; autoplay"
-          referrerPolicy="no-referrer"
-        />
-      </div>
+      <Player
+        selected={selected}
+        course={course}
+        port={port}
+        busy={busy}
+        back={() => {
+          show('')
+          notify('')
+          tell('')
+        }}
+        feedback={feedback}
+        sync={() => void send('mistakes', { request: selected.request })}
+      />
     )
   return (
     <>
       <form
         onSubmit={e => {
           e.preventDefault()
-          if (!busy && !pending && topic.trim() && (!book || source))
+          if (!busy && engine === 'ready' && !pending && topic.trim() && (!book || source))
             void send('start', { request: crypto.randomUUID(), topic: topic.trim(), book, page })
         }}
       >
@@ -241,7 +203,7 @@ export function Lessons({ course, port }: { course: Course; port: CourseActions 
               ))}
             </select>
           )}
-          {source && (
+          {source && engine && engine !== 'offline' && (
             <button
               type="button"
               disabled={busy}
@@ -258,13 +220,22 @@ export function Lessons({ course, port }: { course: Course; port: CourseActions 
           )}
           <button
             className="maic-create"
-            disabled={busy || !topic.trim() || (!!book && !source) || !!pending}
+            disabled={
+              engine !== 'ready' || busy || !topic.trim() || (!!book && !source) || !!pending
+            }
           >
             生成课堂 <ArrowRight size={16} />
           </button>
         </div>
         <small>
-          由本机 OpenMAIC 生成。{book ? '仅引用所选页前 3000 字。' : ''}生成内容请与教材核对。
+          {engine === 'ready'
+            ? '本机 OpenMAIC · Qwen2.5 1.5B。'
+            : engine === 'practice'
+              ? '本机模型未就绪，可选择教材创建随堂练习。'
+              : engine === 'offline'
+                ? '课堂服务离线，请启动 OpenMAIC 后刷新记录。'
+                : '正在检查课堂服务。'}
+          {book ? '仅引用所选页前 3000 字。' : ''}生成内容请与教材核对。
         </small>
       </form>
       {feedback}
@@ -283,21 +254,26 @@ export function Lessons({ course, port }: { course: Course; port: CourseActions 
               {new Date(j.created * 1000).toLocaleString('zh-CN')} · {labels[j.status]}
               {j.book && ' · 教材第 ' + j.page + ' 页'}
             </small>
-            {j.status === 'running' && <progress value={j.progress} max={100} />}
+            {j.status === 'running' && (
+              <span>
+                {' '}
+                {j.progress}% <progress value={j.progress} max={100} />
+              </span>
+            )}
           </div>
           {['running', 'queued'].includes(j.status) && !pending && (
             <button disabled={busy} onClick={() => void send('refresh', { request: j.request })}>
               查询进度
             </button>
           )}
-          {j.stage && (
+          {j.stage && engine !== 'offline' && (
             <button
               onClick={() => {
                 show(j.request)
                 notify('')
               }}
             >
-              进入课堂 <ArrowRight size={16} />
+              {j.status === 'succeeded' ? '进入课堂' : '预览已生成内容'} <ArrowRight size={16} />
             </button>
           )}
         </article>

@@ -83,3 +83,13 @@
   border: 1px solid var(--border);
   border-radius: 12px;
 }
+.maic-reflection {
+  padding: 10px 0;
+}
+.maic-reflection summary {
+  cursor: pointer;
+  color: var(--primary);
+}
+.sv-body[data-area='classroom'] .maic-shell {
+  padding: 0;
+}

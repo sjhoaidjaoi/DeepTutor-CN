@@ -5,6 +5,10 @@ import { toolFromHash } from '@/components/learning/practice/toolNavigation'
 import type { CourseActions } from '@/components/learning/practice/materialActions'
 import { study, type Course } from '@/lib/course-library'
 
+vi.mock('@/components/student/shared', async () => {
+  const { useState } = await import('react')
+  return { useSection: (_key: string, initial: unknown) => useState(initial) }
+})
 vi.mock('@/lib/course-library', () => ({ study: vi.fn() }))
 vi.mock('@/components/learning/practice/TextbookMenu', () => ({
   courseBooks: () => [{ id: 'ref', name: '教材' }],
@@ -35,7 +39,7 @@ afterEach(() => {
 })
 it('routes into the native classroom and submits only the selected reference', async () => {
   expect(toolFromHash('#classroom')).toBe('classroom')
-  vi.mocked(study).mockResolvedValue({ jobs: [] })
+  vi.mocked(study).mockResolvedValue({ jobs: [], engine: 'ready' })
   render(<Lessons course={course} port={port} />)
   await screen.findByText(/还没有课堂/)
   fireEvent.change(screen.getByLabelText('课堂主题'), { target: { value: ' 成本 ' } })
@@ -59,6 +63,12 @@ it('loads only a selected classroom and passes its source to review', async () =
   expect(screen.getByTitle('OpenMAIC 互动课堂').getAttribute('src')).toBe(
     'http://127.0.0.1:19069/classroom/lesson'
   )
+  fireEvent.click(screen.getByText('课堂笔记与记忆卡'))
+  fireEvent.change(screen.getByLabelText('课堂收获'), { target: { value: '选择的代价' } })
+  fireEvent.click(screen.getByText('保存到笔记'))
+  fireEvent.click(screen.getByText('生成记忆卡'))
+  expect(screen.getByText('已加入笔记').hasAttribute('disabled')).toBe(true)
+  expect(screen.getByText('已加入记忆卡').hasAttribute('disabled')).toBe(true)
   fireEvent.click(screen.getByText('同步错题到课程疑问'))
   await screen.findByText(/不计入独立复测/)
   expect(study).toHaveBeenLastCalledWith('', 'courses/course/classroom', {
@@ -74,4 +84,14 @@ it('stops polling after an outage and lets the student refresh', async () => {
   await screen.findByText(/没有返回有效结果/)
   fireEvent.click(screen.getByText('刷新记录'))
   await waitFor(() => expect(screen.getByText('进入课堂')).toBeTruthy())
+})
+
+it('keeps history readable and disables generation while the engine is offline', async () => {
+  vi.mocked(study).mockResolvedValue({ jobs, engine: 'offline' })
+  render(<Lessons course={course} port={port} />)
+  await screen.findByText(/课堂服务离线/)
+  fireEvent.change(screen.getByLabelText('课堂主题'), { target: { value: '成本' } })
+  expect(screen.getByText('生成课堂').hasAttribute('disabled')).toBe(true)
+  expect(screen.queryByText('进入课堂')).toBeNull()
+  expect(screen.getByText('成本', { selector: 'strong' })).toBeTruthy()
 })

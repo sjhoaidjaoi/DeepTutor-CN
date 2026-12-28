@@ -33,6 +33,7 @@ const loading = () => (
     正在打开…
   </p>
 )
+const Classroom = dynamic(() => import('../learning/classroom/Classroom'), { ssr: false, loading })
 const areas = [
   {
     key: 'research',
@@ -120,6 +121,7 @@ function Desk({ inlineArea }: { inlineArea?: string }) {
     return () => window.removeEventListener('hashchange', update)
   }, [embedded, inlineArea])
   if (embedded && !area) return null
+  if (embedded && area === 'classroom') return <div className="sv-body" data-area="classroom"><Classroom /></div>
   const active = areas.find((a) => a.key === area)
   const Page = area === 'community' && process.env.NEXT_PUBLIC_CN_COMMUNITY === '1'
     ? Community
