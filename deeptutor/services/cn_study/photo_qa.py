@@ -130,7 +130,18 @@ def _solve(store, course, book, question, raw, model, joint, progress, continuat
         answer = result["answer"]
         if answer.strip().startswith("UNREADABLE"):
             return dict(answer="请补充题目条件或提供更清晰的图片。", refs=[], mode="unclear")
-        extra = dict(roles=result["roles"], summary=result.get("summary", ""))
+        roles = list(result.get("roles") or [])
+        joined = " ".join(roles)
+        model_brands = sum(1 for name in ("千问", "DeepSeek", "豆包") if name in joined)
+        verification = {
+            "roles": roles,
+            "summary": result.get("summary", ""),
+            "verified_facts": result.get("verified", "")[:800],
+            "dual_view": bool(image),
+            "deterministic_check": any(k in joined for k in ("本机", "精确", "矩阵", "像素", "条件检查", "核对")),
+            "cross_model": model_brands > 1,
+        }
+        extra = dict(roles=roles, summary=result.get("summary", ""), verification=verification)
     elif selected:
         prompt = (rule + "仅按学生所选这版教材的定义、符号和方法，结合图片题目推导答案。"
                   "题目数值以图片为准，不套用例题数据。不得套用其他版本或通用答案。"

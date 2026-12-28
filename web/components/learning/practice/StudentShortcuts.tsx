@@ -4,8 +4,10 @@ import { Tooltip } from '@/shared/ui/Tooltip'
 import { useId } from 'react'
 import { usePathname } from 'next/navigation'
 import {
+  FlaskConical,
   GitFork,
   GraduationCap,
+  Layers,
   ClipboardList,
   Trophy,
   CalendarDays,
@@ -36,6 +38,7 @@ const primary = [
   ...(process.env.NEXT_PUBLIC_CN_CHAT_HOME === '1'
     ? [[GitFork, '课件精讲', '/learning/practice#closebook'] as const]
     : []),
+  [FlaskConical, '科研工作台', '/learning/student#research'],
   ...(process.env.NEXT_PUBLIC_CN_COMMUNITY === '1'
     ? [[Users, '学习社区', '/learning/student#community'] as const]
     : []),
@@ -45,6 +48,7 @@ const primary = [
 
 const daily = [
   [NotebookPen, '笔记', '/learning/student#notes'],
+  [Layers, '记忆卡片', '/learning/student#cards'],
   [CalendarDays, '课表', '/learning/student#schedule'],
   [Library, '我的资料', '/learning/student#resources'],
   [CalendarClock, '学习规划', '/learning/student#planning'],

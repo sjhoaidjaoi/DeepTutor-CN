@@ -15,6 +15,7 @@ import { Assistant, download, useFeed, useSection } from '../shared'
 import { bank } from './bank'
 import { Gallery } from './Gallery'
 import { RevisionBook } from './RevisionBook'
+import { ExamCardButton } from './CardButton'
 import { cetLevels } from './catalog'
 import './cet.css'
 import {
@@ -572,6 +573,9 @@ export default function ExamCenter() {
                       {data.records[q.id]?.wrong ? ' · 待订正' : ''}
                     </span>
                   </div>
+                  {data.records[q.id]?.wrong && (
+                    <ExamCardButton question={q} cause={data.causes?.[q.id]} />
+                  )}
                   <button
                     aria-label={'收藏第 ' + (j + 1) + ' 题'}
                     aria-pressed={data.favorites.includes(q.id)}

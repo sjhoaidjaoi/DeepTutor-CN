@@ -12,7 +12,7 @@ from urllib.request import build_opener, ProxyHandler
 from scripts import cn_study_precision as study
 from scripts.reader_local import prepare
 
-DIST = ".next-cn33-zhiling"
+DIST = ".next-cn34-research"
 URL = "http://127.0.0.1:19066/learning/practice?dt_workspace=#closebook"
 
 

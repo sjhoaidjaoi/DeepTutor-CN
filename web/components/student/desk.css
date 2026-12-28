@@ -137,7 +137,9 @@ main.sv {
   border-color: var(--studio-edge);
   color: var(--primary);
 }
-.sv .sv-body .sv-primary {
+.sv .sv-body .sv-primary,
+.sv .sv-body .sv-primary:enabled:hover,
+.sv .sv-body .sv-stack .sv-primary:enabled:hover {
   background: var(--primary);
   color: var(--primary-foreground);
   border: 1px solid transparent;
@@ -145,7 +147,8 @@ main.sv {
   padding: 7px 14px;
   font-weight: 550;
 }
-.sv .sv-body .sv-primary:enabled:hover {
+.sv .sv-body .sv-primary:enabled:hover,
+.sv .sv-body .sv-stack .sv-primary:enabled:hover {
   background: color-mix(in srgb, var(--primary) 87%, var(--foreground));
 }
 .sv-stack .sv-muted,

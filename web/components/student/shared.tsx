@@ -13,6 +13,8 @@ import {
 import { apiFetch } from '@/lib/api'
 import { scopedUrl, activeWorkspaceId } from '@/lib/workspace-scope'
 import { RECOVERY_PRINCIPAL_CHANGED, recoveryPrincipal } from '@/lib/recovery-principal'
+import { CARDS_QUEUED_EVENT, drainCardDrafts } from './cards/bridge'
+import { createCard, MAX_CARDS, type CardsState } from './cards/model'
 import { Sparkles } from 'lucide-react'
 
 const base = '/api/question-notebook/practice/cn/v1/student'
@@ -272,6 +274,8 @@ function Saved({ initial, children }: { initial: Snapshot; children: ReactNode }
             resources: '资源',
             tools: '工具箱',
             growth: '成长档案',
+            research: '科研工作台',
+            cards: '记忆卡片',
           }
           blocked.current.set(
             area,
@@ -291,6 +295,28 @@ function Saved({ initial, children }: { initial: Snapshot; children: ReactNode }
       busy.current = false
     }
   }, [request])
+  useEffect(() => {
+    const mergeQueuedCards = () => {
+      const drafts = drainCardDrafts()
+      if (!drafts.length) return
+      change('cards', prev => {
+        const baseState = (prev as CardsState | undefined) ?? { items: [] }
+        const nextItems = [...(baseState.items ?? [])]
+        for (const draft of drafts) {
+          if (nextItems.length >= MAX_CARDS) break
+          const front = draft.front.trim()
+          if (!front) continue
+          if (nextItems.some(c => c.front === front && c.source.label === draft.source.label))
+            continue
+          nextItems.unshift(createCard(draft))
+        }
+        return nextItems.length === (baseState.items ?? []).length ? prev : { items: nextItems }
+      })
+    }
+    mergeQueuedCards()
+    window.addEventListener(CARDS_QUEUED_EVENT, mergeQueuedCards)
+    return () => window.removeEventListener(CARDS_QUEUED_EVENT, mergeQueuedCards)
+  }, [change])
   useEffect(() => {
     const id = setInterval(() => {
       if (dirty.current.size > blocked.current.size) void flush()

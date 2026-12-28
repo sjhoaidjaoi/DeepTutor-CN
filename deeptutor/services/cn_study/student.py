@@ -9,7 +9,7 @@ import sqlite3
 from uuid import uuid4
 
 CN = timezone(timedelta(hours=8))
-SECTIONS = ("notes", "exams", "contests", "schedule", "growth", "resources", "tools", "sheets")
+SECTIONS = ("notes", "exams", "contests", "schedule", "growth", "resources", "tools", "sheets", "research", "cards")
 LIMIT = 12 * 1024**2
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS documents(
