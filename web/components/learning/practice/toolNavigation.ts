@@ -6,8 +6,10 @@ export const homePath = '/learning/practice'
 export const HomeSurface = createContext(false)
 export const toolNames = {
   closebook: '课件精讲',
+  research: '科研工作台',
   community: '学习社区',
   notes: '笔记',
+  cards: '记忆卡片',
   exams: '四六级真题',
   contests: '竞赛发现',
   schedule: '课表',

@@ -4,6 +4,7 @@ import { type Entry, types, initialGrowth, gpa } from './growth-data'
 import { initial } from './exams/domain'
 import { local, emptyAgenda } from './agenda'
 import { useSection, Assistant, download } from './shared'
+import { MasteryHeatmap } from './MasterySandbox'
 
 export function Gpa() {
   const [growth, set] = useSection('growth', initialGrowth)
@@ -130,6 +131,7 @@ export default function Growth() {
           <a href="#planning">安排复习 →</a>
         </div>
       </section>
+      <MasteryHeatmap />
       <Gpa />
       <section className="sv-card" id="record-entry">
         <div className="sv-metrics">

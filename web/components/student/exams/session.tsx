@@ -11,6 +11,7 @@ export function clock(seconds: number) {
 }
 
 import { Listening } from './Listening'
+import { ExamCardButton } from './CardButton'
 
 export function PhotoAnswer({ onUse }: { onUse: (text: string) => void }) {
   const [busy, setBusy] = useState(false)
@@ -341,6 +342,9 @@ export function Session({ run: r, setBank, favorites, star }: Props) {
                   <button onClick={() => setBank(prev => mark(prev, false))}>加入错题</button>
                 </div>
               )}
+              <div className="sv-row">
+                <ExamCardButton question={q} />
+              </div>
               <Assistant key={q.id} task="exams" context={response} />
             </section>
           )}

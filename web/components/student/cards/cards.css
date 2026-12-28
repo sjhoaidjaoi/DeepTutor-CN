@@ -1,0 +1,128 @@
+.rc-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.rc-stat {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px 16px;
+  background: var(--background);
+}
+
+.rc-stat span {
+  display: block;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+.rc-stat strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 24px;
+  line-height: 1.2;
+  font-weight: 600;
+}
+
+.rc-stat[data-tone='danger'] strong {
+  color: #b42318;
+}
+
+.rc-stat[data-tone='success'] strong {
+  color: #067647;
+}
+
+.rc-stat[data-tone='accent'] strong {
+  color: #225fb3;
+}
+
+.rc-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  border: 1px solid var(--border);
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.rc-badge[data-status='false_mastery'] {
+  background: #fef3f2;
+  border-color: #fecdca;
+  color: #b42318;
+}
+
+.rc-badge[data-status='verified'] {
+  background: #ecfdf3;
+  border-color: #abefc6;
+  color: #067647;
+}
+
+.rc-badge[data-status='due'] {
+  background: #eff8ff;
+  border-color: #b2ddff;
+  color: #175cd3;
+}
+
+.rc-badge[data-status='learning'] {
+  background: #fffaeb;
+  border-color: #fedf89;
+  color: #b54708;
+}
+
+.rc-card-list {
+  display: grid;
+  gap: 12px;
+}
+
+.rc-card-item {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px 16px;
+  background: var(--background);
+  display: grid;
+  gap: 8px;
+}
+
+.rc-review-box {
+  border: 1.5px solid #225fb3;
+  border-radius: 16px;
+  padding: 20px;
+  background: #f8fbff;
+  display: grid;
+  gap: 14px;
+}
+
+.rc-answer-box {
+  border-left: 3px solid #225fb3;
+  background: var(--background);
+  padding: 12px 14px;
+  border-radius: 0 10px 10px 0;
+  white-space: pre-wrap;
+}
+
+.rc-conf-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rc-conf-btn {
+  border: 1px solid var(--border);
+  background: var(--background);
+  border-radius: 10px;
+  padding: 7px 14px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.rc-conf-btn[aria-pressed='true'] {
+  border-color: #225fb3;
+  background: #eff6ff;
+  color: #225fb3;
+  font-weight: 600;
+}

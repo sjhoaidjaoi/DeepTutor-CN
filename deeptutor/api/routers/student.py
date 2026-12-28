@@ -177,6 +177,30 @@ def create_router(gate):
         except Exception as exc:
             raise HTTPException(422, "请检查文件格式、页码或本机转换组件") from exc
 
+    @router.post("/research/parse")
+    def research_parse(row: ResearchParse):
+        from deeptutor.services.cn_study import research
+        try:
+            return research.parse_paper(row.filename, row.text)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @router.post("/research/compare")
+    def research_compare(row: ResearchCompare):
+        from deeptutor.services.cn_study import research
+        try:
+            return research.compare_papers(row.papers)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @router.post("/research/verify")
+    def research_verify(row: ResearchVerify):
+        from deeptutor.services.cn_study import research
+        try:
+            return research.verify_draft(row.draft, row.papers)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
     return router
 
 
@@ -198,6 +222,23 @@ class Team(BaseModel):
 
 class Prompt(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-    task: Literal["notes", "exams", "contests", "growth", "tools", "schedule", "resources"]
+    task: Literal["notes", "exams", "contests", "growth", "tools", "schedule", "resources", "research"]
     text: str = Field(min_length=1, max_length=8000)
     id: UUID
+
+
+class ResearchParse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    filename: str = Field(default="paper.txt", max_length=200)
+    text: str = Field(min_length=1, max_length=200_000)
+
+
+class ResearchCompare(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    papers: list[dict] = Field(min_length=2, max_length=6)
+
+
+class ResearchVerify(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    draft: str = Field(min_length=1, max_length=30_000)
+    papers: list[dict] = Field(default_factory=list, max_length=12)

@@ -35,6 +35,8 @@ import {
 } from './StudyChat'
 import { StudyNext } from './StudyNext'
 import { TextbookMenu, courseBooks } from './TextbookMenu'
+import { VerificationCard } from './VerificationCard'
+import { enqueueCardDraft } from '@/components/student/cards/bridge'
 
 type Turn = {
   question: string
@@ -75,54 +77,21 @@ export function chatError(e: unknown) {
   return '模型未完成回复，请检查网络后重试。也可以浏览课件。'
 }
 
-function modelName(id: string) {
-  if (id.startsWith('doubao-')) return '豆包'
-  if (id.startsWith('deepseek-')) return 'DeepSeek'
-  if (id.startsWith('qwen')) return '通义千问'
-  return id
-}
-
 function Reply({ turn }: { turn: Turn }) {
-  const models = turn.trace?.map(t => modelName(t.model)) ?? []
   const switched = turn.trace?.some(t => t.fallback_from)
+  const [savedCard, setSavedCard] = useState(false)
   return (
     <>
       <Student>{turn.question}</Student>
       <Tutor />
-      <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-        {turn.refs.length ? (
-          <span className="inline-flex items-center gap-1 text-primary">
-            <BookOpen size={13} />
-            已参考教材 · {turn.refs.length} 处
-          </span>
-        ) : turn.searched ? (
-          <span>教材未匹配 · 通用回答</span>
-        ) : null}
-        {switched && <span>已切换备用模型</span>}
-        {turn.trace?.length ? (
-          <details className="min-w-0">
-            <summary className="cursor-pointer hover:text-foreground">
-              {turn.roles.join(' → ')} · 协作详情
-            </summary>
-            <div className="my-2 space-y-1.5 border-l border-border pl-3">
-              <p>
-                {models.join(' → ')}
-                {new Set(models).size > 1 &&
-                  (turn.roles.includes('核验') ? ' · 跨模型复核' : ' · 跨模型协作')}
-              </p>
-              {turn.trace.map((t, i) => (
-                <p key={i} className="break-words">
-                  {t.role} ·{' '}
-                  {t.fallback_from && modelName(t.fallback_from) + ' 暂时不可用，切换至 '}
-                  {t.model} · {(t.elapsed_ms / 1000).toFixed(2)} 秒
-                </p>
-              ))}
-            </div>
-          </details>
-        ) : (
-          <span>{turn.roles.join(' → ')}</span>
-        )}
-      </div>
+      <VerificationCard
+        roles={turn.roles}
+        trace={turn.trace}
+        refsCount={turn.refs.length}
+        searched={turn.searched}
+        switched={switched}
+        summaryLabel="协作详情"
+      />
       {turn.guide && (
         <section
           aria-label="通俗讲解"
@@ -177,6 +146,34 @@ function Reply({ turn }: { turn: Turn }) {
           ))}
         </details>
       )}
+      <div className="mt-2 flex flex-wrap items-center gap-3 text-xs">
+        <button
+          type="button"
+          className="text-primary hover:underline"
+          onClick={() => {
+            const firstRef = turn.refs[0]
+            enqueueCardDraft({
+              front: turn.question,
+              back: turn.answer.slice(0, 800),
+              mode: 'feynman',
+              source: {
+                kind: 'dialog',
+                label: firstRef ? displayName(firstRef.filename) : '课程对话',
+                page: firstRef?.page,
+              },
+              tags: ['课程对话'],
+            })
+            setSavedCard(true)
+          }}
+        >
+          {savedCard ? '已存入记忆卡' : '存入记忆卡'}
+        </button>
+        {savedCard && (
+          <a href="#cards" className="text-muted-foreground hover:text-foreground">
+            去合卷复测 →
+          </a>
+        )}
+      </div>
     </>
   )
 }

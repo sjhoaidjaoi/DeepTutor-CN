@@ -1,6 +1,8 @@
 'use client'
 
 import { useState } from 'react'
+import { useSection } from '../shared'
+import { createCard, initialCards, MAX_CARDS, type CardsState } from '../cards/model'
 import type { Card, Page } from './model'
 
 type Props = {
@@ -20,6 +22,7 @@ function position(body: string, card: Card) {
 const clean = (s: string) => s.normalize('NFKC').replace(/\s+/g, ' ').trim()
 
 export default function Recall({ page, selection, offset, save, locate }: Props) {
+  const [, setGlobalCards] = useSection<CardsState>('cards', initialCards)
   const cards = page.cards ?? []
   const [active, setActive] = useState('')
   const [mistakes, filter] = useState(false)
@@ -65,6 +68,32 @@ export default function Recall({ page, selection, offset, save, locate }: Props)
     <div>
       <div className="sv-row">
         <button onClick={create}>选文制卡</button>
+        <button
+          type="button"
+          onClick={() => {
+            const text = selection.trim()
+            if (!text || text.length > 200)
+              return report('请先选中一段笔记内容（最多 200 字）再加入全局记忆卡。')
+            const title = page.title.trim() || '未命名笔记'
+            setGlobalCards(prev => {
+              if (prev.items.length >= MAX_CARDS) return prev
+              const front = `《${title}》：请回忆以下要点的核心含义或前提`
+              const nextCard = createCard({
+                front: text.length < 40 ? `${title} · 什么是「${text}」？` : front,
+                back: text,
+                mode: 'feynman',
+                source: { kind: 'note', label: title },
+                tags: ['课堂笔记'],
+              })
+              if (prev.items.some(c => c.back === nextCard.back && c.source.label === title))
+                return prev
+              return { items: [nextCard, ...prev.items] }
+            })
+            report('已加入全局记忆卡，可在「记忆卡片」中合卷复测。')
+          }}
+        >
+          加入全局记忆卡
+        </button>
         {!!cards.length && (
           <button
             onClick={() => {

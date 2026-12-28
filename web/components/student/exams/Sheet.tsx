@@ -20,6 +20,7 @@ import { PhotoAnswer } from './session'
 import { ExamAudio } from './OpenExam'
 import { Listening } from './Listening'
 import { Cause } from './Prep'
+import { ExamCardButton } from './CardButton'
 import { RevisionStart } from './RevisionBook'
 import { inspectEnglish } from './revision'
 
@@ -412,7 +413,15 @@ export function Sheet({ run: r, setBank, star, back, favorites, revisions = [], 
                       (objective(q) && !q.answer ? '暂无可靠答案，暂不计分。' : '暂无补充说明。')}
                   </p>
                   {objective(q) && q.answer && answer !== q.answer && (
-                    <Cause id={q.id} value={causes?.[q.id]} setBank={setBank} />
+                    <div className="sv-row">
+                      <Cause id={q.id} value={causes?.[q.id]} setBank={setBank} />
+                      <ExamCardButton question={q} cause={causes?.[q.id]} />
+                    </div>
+                  )}
+                  {!objective(q) && (
+                    <div className="sv-row">
+                      <ExamCardButton question={q} cause={causes?.[q.id]} />
+                    </div>
                   )}
                   {revision && (
                     <RevisionStart

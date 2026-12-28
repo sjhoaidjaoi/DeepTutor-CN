@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { chinaDay, matches, timeAt, type Contest, type Preferences } from './model'
 import type { Save } from './Settings'
 import { useSection } from '../shared'
-import { emptyAgenda, MAX_AGENDA_ROWS, type EventRow } from '../agenda'
+import { emptyAgenda, MAX_AGENDA_ROWS, propose, agendaTime, type EventRow } from '../agenda'
 
 export function rankContest(c: Contest, p: Preferences, now: number) {
   const expired = [c.deadline,c.date].some(at => (timeAt(at,true) ?? Infinity) < now)
@@ -31,6 +31,140 @@ export function prepDates(c: Contest, now: number) {
 }
 
 type Task = ReturnType<typeof prepDates>[number]
+
+export type RoadmapStage = {
+  id: string
+  label: string
+  minutes: number
+  ratio: number
+}
+
+const ROADMAP_STAGES: RoadmapStage[] = [
+  { id: 'lit', label: '文献调研与选题定稿', minutes: 60, ratio: 0.2 },
+  { id: 'exp', label: '方法设计与实验复现', minutes: 90, ratio: 0.5 },
+  { id: 'write', label: '论文写作与图表排版', minutes: 90, ratio: 0.8 },
+  { id: 'mock', label: '模拟提交与答辩冲刺', minutes: 60, ratio: 0.95 },
+]
+
+export function buildContestRoadmap(
+  c: Contest,
+  existingRows: EventRow[],
+  fromHour = 18,
+  toHour = 22,
+  now = Date.now()
+): EventRow[] {
+  const endTs = timeAt(c.date, true) ?? timeAt(c.deadline, true)
+  if (endTs === null || endTs <= now || fromHour >= toHour) return []
+  const occupied = [...existingRows]
+  const out: EventRow[] = []
+  const span = Math.max(86400000, endTs - now)
+
+  for (const stage of ROADMAP_STAGES) {
+    const stageTarget = Math.min(endTs, now + Math.max(86400000, Math.round(span * stage.ratio)))
+    const deadlineAt = new Date(stageTarget)
+    const examProxy: EventRow = {
+      id: '',
+      name: c.title + ' · ' + stage.label,
+      kind: '考试',
+      at: new Date(+deadlineAt - deadlineAt.getTimezoneOffset() * 60000).toISOString().slice(0, 16),
+      minutes: 1,
+      weeks: 1,
+      place: '',
+    }
+    const slots = propose(occupied, examProxy, stage.minutes, fromHour, toHour, now)
+    slots.forEach((slot, idx) => {
+      const row: EventRow = {
+        ...slot,
+        id: `roadmap:${c.id}:${stage.id}:${idx}`,
+        name: `${c.title} · ${stage.label}`,
+      }
+      out.push(row)
+      occupied.push(row)
+    })
+  }
+  return out
+}
+
+function RoadmapCalendar({ c, now }: { c: Contest; now: number }) {
+  const [agenda, save] = useSection('schedule', emptyAgenda)
+  const [fromHour, setFromHour] = useState(18)
+  const [toHour, setToHour] = useState(22)
+  const [preview, setPreview] = useState<EventRow[]>([])
+  const [msg, setMsg] = useState('')
+
+  const already = agenda.rows.some(r => r.id.startsWith(`roadmap:${c.id}:`))
+  return (
+    <details className="sv-card" style={{ padding: 12 }}>
+      <summary style={{ cursor: 'pointer', fontWeight: 500 }}>
+        科研 / 学科智能备赛路线（避开课表空闲落表）
+      </summary>
+      <div className="sv-stack" style={{ gap: 8, marginTop: 10 }}>
+        <p className="sv-muted">
+          按「文献调研 → 实验复现 → 论文排版 → 模拟冲刺」倒排阶段，自动读取并避开已导入的课表与考试时段。
+        </p>
+        <div className="sv-row">
+          <label>
+            每日空闲开始时
+            <input
+              type="number"
+              min={6}
+              max={23}
+              value={fromHour}
+              onChange={e => setFromHour(Number(e.target.value))}
+              style={{ width: 68 }}
+            />
+          </label>
+          <label>
+            结束时
+            <input
+              type="number"
+              min={7}
+              max={24}
+              value={toHour}
+              onChange={e => setToHour(Number(e.target.value))}
+              style={{ width: 68 }}
+            />
+          </label>
+          <button
+            type="button"
+            onClick={() => {
+              const rows = buildContestRoadmap(c, agenda.rows, fromHour, toHour, now)
+              setPreview(rows)
+              setMsg(rows.length ? `已避开已有日程，生成 ${rows.length} 个备赛时段。` : '当前空闲时段不足或比赛已截止。')
+            }}
+          >
+            预览备赛时段
+          </button>
+          <button
+            type="button"
+            className="sv-primary"
+            disabled={!preview.length || already}
+            onClick={() => {
+              save(prev => {
+                const add = preview.filter(row => !prev.rows.some(x => x.id === row.id))
+                if (!add.length || prev.rows.length + add.length > MAX_AGENDA_ROWS) return prev
+                return { ...prev, rows: [...prev.rows, ...add] }
+              })
+              setMsg('已写入课表备赛路线。')
+            }}
+          >
+            {already ? '备赛路线已落表' : '一键写入课表'}
+          </button>
+        </div>
+        {msg && <p role="status" className="sv-muted">{msg}</p>}
+        {preview.length > 0 && (
+          <ul style={{ paddingLeft: 18, fontSize: 12, display: 'grid', gap: 4 }}>
+            {preview.slice(0, 12).map(row => (
+              <li key={row.id}>
+                {agendaTime(row.at)} · {row.name}（{row.minutes} 分钟）
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </details>
+  )
+}
 
 function PlanCalendar({ c, tasks }: { c: Contest; tasks: Task[] }) {
   const [agenda, save] = useSection('schedule', emptyAgenda)
@@ -106,8 +240,12 @@ export function RacePlan({ c, state, set, now, calendar=false, stale=false }: {
       <label className="block">分工与备忘
         <textarea maxLength={400} rows={2} className="w-full" value={row.note} onChange={e => update({note:e.target.value})} />
       </label>
-      {!changed && !unavailable && !ended && calendar &&
-        <PlanCalendar c={c} tasks={tasks.filter(t=>!row.done.includes(t.id))} />}
+      {!changed && !unavailable && !ended && calendar && (
+        <>
+          <PlanCalendar c={c} tasks={tasks.filter(t=>!row.done.includes(t.id))} />
+          <RoadmapCalendar c={c} now={now} />
+        </>
+      )}
       {confirm ? (
         <div className="sv-row">
           <span>清除个人进度和备忘，保留课表及收藏。</span>

@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { activeWorkspaceId, workspaceIdOf } from '@/lib/workspace-scope'
 import {
+  FlaskConical,
+  Layers,
   NotebookPen,
   ClipboardList,
   Trophy,
@@ -32,6 +34,18 @@ const loading = () => (
   </p>
 )
 const areas = [
+  {
+    key: 'research',
+    name: '科研工作台',
+    Icon: FlaskConical,
+    Page: dynamic(() => import('./research'), { ssr: false, loading }),
+  },
+  {
+    key: 'cards',
+    name: '记忆卡片',
+    Icon: Layers,
+    Page: dynamic(() => import('./cards'), { ssr: false, loading }),
+  },
   {
     key: 'notes',
     name: '笔记',
@@ -111,6 +125,8 @@ function Desk({ inlineArea }: { inlineArea?: string }) {
     ? Community
     : area === 'saved' ? Saved : active?.Page
   const intro: Record<string, string> = {
+    research: '论文精读与原页溯源、跨文献对比矩阵、草稿防幻觉核验',
+    cards: '汇聚对话、论文与笔记中的要点，按把握度与间隔重复完成主动回忆',
     notes: '整理课堂笔记，回看重点',
     resources: '按课程整理教材、文件和链接',
     planning: '按学习路线打卡，安排课程复习',

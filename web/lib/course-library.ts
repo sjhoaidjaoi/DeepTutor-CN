@@ -147,11 +147,21 @@ export type Session = {
   explanation: { id: string; solution: string; steps: string[] } | null
 }
 
+export type PhotoVerification = {
+  roles: string[]
+  summary: string
+  verified_facts: string
+  dual_view: boolean
+  deterministic_check: boolean
+  cross_model: boolean
+}
+
 export type PhotoResult = {
   answer: string
   continuation?: string
   roles?: string[]
   summary?: string
+  verification?: PhotoVerification
   mode: 'general' | 'textbook' | 'miss' | 'unclear'
   refs: { filename: string; page: number; quote: string }[]
 }

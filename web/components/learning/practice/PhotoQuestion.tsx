@@ -9,6 +9,8 @@ import rehypeKatex from 'rehype-katex'
 import { askPhoto, type Course, type PhotoResult } from '@/lib/course-library'
 import { courseBooks } from './TextbookMenu'
 import { displayName, Student, Tutor } from './StudyChat'
+import { VerificationCard } from './VerificationCard'
+import { enqueueCardDraft } from '@/components/student/cards/bridge'
 
 type PhotoTurn = PhotoResult & { image: string; question: string; book: string; name: string }
 
@@ -68,6 +70,7 @@ export function usePhotoQuestion(
   const [stage, setStage] = useState('')
   const pending = !!outgoing
   const [history, setHistory] = useState<PhotoTurn[]>([])
+  const [savedCards, setSavedCards] = useState<Record<number, boolean>>({})
   const [thread, setThread] = useState<{ scope: string; token: string }>()
   const [binding, setBinding] = useState<{ selection: string; id: string }>()
   const [latest, setLatest] = useState(false)
@@ -359,11 +362,13 @@ export function usePhotoQuestion(
                   ' · ' +
                   turn.name}
             </p>
-            {!!turn.roles?.length && (
-              <details className="text-xs text-muted-foreground">
-                <summary className="cursor-pointer">查看解答分工</summary>
-                <p className="mt-2">{turn.roles.join(' · ')}</p>
-              </details>
+            {(!!turn.roles?.length || turn.verification) && (
+              <VerificationCard
+                roles={turn.roles}
+                verification={turn.verification}
+                refsCount={turn.refs.length}
+                summaryLabel="查看解答分工"
+              />
             )}
             {turn.summary && (
               <p className="rounded-xl bg-muted/60 px-4 py-2 text-sm">{turn.summary}</p>
@@ -388,20 +393,48 @@ export function usePhotoQuestion(
                 ))}
               </details>
             )}
-            {turn.image && (
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              {turn.image && (
+                <button
+                  type="button"
+                  disabled={pending || busy || reading || !!image}
+                  className="text-primary disabled:opacity-40"
+                  onClick={() => {
+                    setImage(turn.image)
+                    setBinding({ selection: selected, id: turn.book })
+                    setProblem('')
+                  }}
+                >
+                  再问这张图
+                </button>
+              )}
               <button
                 type="button"
-                disabled={pending || busy || reading || !!image}
-                className="text-sm text-primary disabled:opacity-40"
+                className="text-primary hover:underline"
                 onClick={() => {
-                  setImage(turn.image)
-                  setBinding({ selection: selected, id: turn.book })
-                  setProblem('')
+                  const firstRef = turn.refs[0]
+                  enqueueCardDraft({
+                    front: turn.question || '请复述这道题目的核心思路与结论。',
+                    back: turn.answer.slice(0, 800),
+                    mode: 'feynman',
+                    source: {
+                      kind: 'photo',
+                      label: firstRef ? displayName(firstRef.filename) : turn.name || '拍题问答',
+                      page: firstRef?.page,
+                    },
+                    tags: ['拍题问答'],
+                  })
+                  setSavedCards(prev => ({ ...prev, [i]: true }))
                 }}
               >
-                再问这张图
+                {savedCards[i] ? '已存入记忆卡' : '存入记忆卡'}
               </button>
-            )}
+              {savedCards[i] && (
+                <a href="#cards" className="text-xs text-muted-foreground hover:text-foreground">
+                  去合卷复测 →
+                </a>
+              )}
+            </div>
           </article>
         ))}
         {outgoing && (
