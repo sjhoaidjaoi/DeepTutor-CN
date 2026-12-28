@@ -131,3 +131,55 @@ it('keeps topic-only review free of implicit references', async () => {
   fireEvent.click(screen.getByText('独立复测与复习'))
   expect(port.open).toHaveBeenCalledWith('training', undefined)
 })
+
+it('keeps drafts independent and creates practice without submitting a topic', async () => {
+  vi.mocked(study).mockResolvedValue({ jobs: [], engine: 'ready' })
+  render(<Lessons course={course} port={port} />)
+  await screen.findByText(/还没有课堂/)
+  fireEvent.change(screen.getByLabelText('课堂主题'), { target: { value: '未提交的草稿' } })
+  fireEvent.click(screen.getByText('教材随堂练习'))
+  expect(screen.queryByLabelText('课堂主题')).toBeNull()
+  fireEvent.change(screen.getByLabelText('参考教材'), { target: { value: 'ref' } })
+  expect(screen.getByText('生成随堂练习').hasAttribute('disabled')).toBe(true)
+  fireEvent.change(screen.getByLabelText('参考页'), { target: { value: '3' } })
+  fireEvent.click(screen.getByText('按主题生成课堂'))
+  expect((screen.getByLabelText('课堂主题') as HTMLTextAreaElement).value).toBe('未提交的草稿')
+  expect((screen.getByLabelText('参考教材') as HTMLSelectElement).value).toBe('')
+  fireEvent.click(screen.getByText('教材随堂练习'))
+  fireEvent.click(screen.getByText('生成随堂练习'))
+  await screen.findByText(/随堂练习已创建/)
+  expect(study).toHaveBeenLastCalledWith('', 'courses/course/classroom', {
+    action: 'practice',
+    request: expect.any(String),
+    book: 'ref',
+    page: 3,
+  })
+})
+it('allows textbook exercises without Ollama and rejects a changed edition', async () => {
+  vi.mocked(study).mockResolvedValue({ jobs: [], engine: 'practice' })
+  const view = render(<Lessons course={course} port={port} />)
+  await screen.findByText(/本机模型未就绪/)
+  fireEvent.click(screen.getByText('教材随堂练习'))
+  fireEvent.change(screen.getByLabelText('参考教材'), { target: { value: 'ref' } })
+  fireEvent.change(screen.getByLabelText('参考页'), { target: { value: '3' } })
+  expect(screen.getByText('生成随堂练习').hasAttribute('disabled')).toBe(false)
+  view.rerender(
+    <Lessons course={{ ...course, links: [{ ...course.links[0], digest: 'v2' }] }} port={port} />
+  )
+  expect(screen.getByText(/原教材已变更/)).toBeTruthy()
+  fireEvent.click(screen.getByText('生成随堂练习'))
+  expect(study).toHaveBeenCalledTimes(1)
+})
+it('explains insufficient material and keeps the selection for another try', async () => {
+  vi.mocked(study)
+    .mockResolvedValueOnce({ jobs: [], engine: 'practice' })
+    .mockRejectedValueOnce(new Error('422'))
+  render(<Lessons course={course} port={port} />)
+  await screen.findByText(/本机模型未就绪/)
+  fireEvent.click(screen.getByText('教材随堂练习'))
+  fireEvent.change(screen.getByLabelText('参考教材'), { target: { value: 'ref' } })
+  fireEvent.change(screen.getByLabelText('参考页'), { target: { value: '3' } })
+  fireEvent.click(screen.getByText('生成随堂练习'))
+  await screen.findByText(/换一页重试/)
+  expect((screen.getByLabelText('参考页') as HTMLSelectElement).value).toBe('3')
+})

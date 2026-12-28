@@ -93,3 +93,78 @@
 .sv-body[data-area='classroom'] .maic-shell {
   padding: 0;
 }
+
+.maic-modes,
+.maic-fields,
+.maic-footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.maic-modes {
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--muted);
+  width: fit-content;
+  margin-bottom: 22px;
+  gap: 4px;
+}
+.maic-modes button {
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted-foreground);
+  justify-content: center;
+}
+.maic-modes button[aria-pressed='true'] {
+  background: var(--card);
+  color: var(--primary);
+  border-color: var(--border);
+  font-weight: 600;
+}
+.maic-fields {
+  margin-top: 16px;
+}
+.maic-reference summary {
+  cursor: pointer;
+  color: var(--primary);
+  padding: 6px 0;
+}
+.maic-footer {
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+  margin-top: 20px;
+}
+.maic-footer :is(small, p) {
+  margin: 0;
+}
+.maic-footer p {
+  color: var(--foreground);
+}
+.maic-shell .maic-create {
+  justify-content: center;
+  min-height: 42px;
+  padding-inline: 20px;
+}
+@media (max-width: 600px) {
+  .maic-shell .maic-modes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  .maic-modes button {
+    padding: 8px 2px;
+    font-size: 13px;
+  }
+  .maic-modes svg {
+    display: none;
+  }
+  .maic-fields label,
+  .maic-fields select,
+  .maic-footer .maic-create {
+    width: 100%;
+  }
+  .maic-shell form {
+    margin-block: 14px;
+  }
+}
