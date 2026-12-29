@@ -11,17 +11,16 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CourseAgents } from './CourseAgents'
-import { C2Execution, Changes } from './C2Execution'
+import { C2Execution } from './C2Execution'
+import { TrainingPlan } from './TrainingPlan'
+import { TrainingPreferences, algorithmGoals } from './TrainingPreferences'
 import { TrainingSettings } from './TrainingSettings'
 import { TrainingAnswer } from './TrainingAnswer'
 import { C1Progress, C1Evidence } from './C1Evidence'
 import { study, type Session, type Drill } from '@/lib/course-library'
 
-const reviewLabel = '近期自测有误，优先复习'
-const algorithmGoals = ['binary', 'stack']
 const btn =
   'rounded-lg border border-border bg-background px-3 py-2 disabled:opacity-50 hover:bg-muted'
-const input = 'min-w-0 rounded-lg border border-border bg-background px-3 py-2'
 type Source = { id: string; label: string; preview: ReactNode }
 export type TrainingActions = {
   chooseBudget: (value: number) => void
@@ -174,6 +173,7 @@ export function CourseTraining({
       if (!row) setDirty(false)
     } catch (err) {
       if (!active) setEditing(true)
+      if (!active && err instanceof Error && err.message === '409') setDirty(true)
       setError(
         err instanceof Error && err.message === '410'
           ? 'study.invalidSource'
@@ -185,6 +185,15 @@ export function CourseTraining({
       setBusy(false)
     }
   }
+  const plan =
+    session &&
+    !active &&
+    !invalid &&
+    (dirty ? (
+      <p role="status">{t('study.replan')}</p>
+    ) : (
+      <TrainingPlan session={session} preview={preview} newRound={newRound} send={send} />
+    ))
   return (
     <fieldset disabled={busy} className="min-w-0 space-y-3 border-t border-border pt-3">
       {!active && (
@@ -224,6 +233,7 @@ export function CourseTraining({
       {(error || invalid) && <p role="alert">{t(invalid ? 'study.invalidSource' : error)}</p>}
       {session && (
         <>
+          {preview && plan}
           {!active && (
             <C1Evidence
               session={session}
@@ -238,141 +248,26 @@ export function CourseTraining({
               }}
             />
           )}
-          {!active && <C1Progress session={session} goal={goal} />}
           <C2Execution
             session={session}
             busy={busy}
             disabled={dirty || newRound || !!(preview && run)}
             send={(action, key) => void send(action, key)}
           />
-          {!run && (
-            <p className="text-xs text-muted-foreground" role="status">
-              {t('study.unsaved')}
-            </p>
-          )}
-          {preview && run && !active && (
-            <button className={btn} onClick={() => void send('resume')}>
-              {t('c2.keep')}
-            </button>
-          )}
+          {!preview && plan}
           {!active && (
             <>
-              <div className="grid gap-2 md:grid-cols-2">
-                {Object.entries(session.status)
-                  .filter(([key]) =>
-                    goal
-                      ? session.goals[key] === goal
-                      : !session.goals?.[key] || algorithmGoals.includes(session.goals[key])
-                  )
-                  .map(([key, status]) => (
-                    <div
-                      key={key}
-                      className="flex items-center justify-between gap-2 rounded-lg bg-card p-2"
-                    >
-                      <span>
-                        {t('study.' + key)}
-                        {session.remediation?.includes(key) && (
-                          <span className="ml-1 text-xs text-primary">
-                            {session.reasons?.[key] ?? reviewLabel}
-                          </span>
-                        )}
-                        {session.due?.includes(key) && (
-                          <span className="ml-1 text-xs text-primary">{t('study.dueNow')}</span>
-                        )}
-                        <span className="block text-xs text-muted-foreground">
-                          {t(
-                            status === 'unseen' &&
-                              session.history?.some(row => row.condition === key)
-                              ? 'c1.seenNoSupport'
-                              : 'study.' + status
-                          )}{' '}
-                          · {session.minutes[key]} {t('study.unit')}
-                        </span>
-                      </span>
-                      <select
-                        className={input}
-                        aria-label={t('study.' + key)}
-                        value={prefs[key] ?? 'normal'}
-                        onChange={e => {
-                          setEditing(true)
-                          setPrefs({ ...prefs, [key]: e.target.value })
-                          setDirty(true)
-                        }}
-                      >
-                        {['normal', 'focus', 'locked', 'exclude'].map(v => (
-                          <option value={v} key={v}>
-                            {t('study.' + v)}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  ))}
-              </div>
-              {invalid ? null : dirty ? (
-                <p>{t('study.replan')}</p>
-              ) : (
-                <>
-                  <p>
-                    {t('study.total')}{' '}
-                    {session.plan.reduce((sum, k) => sum + session.minutes[k], 0)} /{' '}
-                    {session.budget} {t('study.unit')}
-                  </p>
-                  {run && !newRound && (
-                    <p className="text-xs text-muted-foreground">{t('c2.rounding')}</p>
-                  )}
-                  <Changes session={session} newRound={newRound} />
-                  {!session.plan.length && (
-                    <p>
-                      {t(
-                        session.conflict === 'EXAM_ENDED'
-                          ? 'c2.examEnded'
-                          : session.feasible
-                            ? 'study.none'
-                            : 'study.planConflict'
-                      )}
-                    </p>
-                  )}
-                  {!!session.blocked.length && <p>{t('study.prerequisite')}</p>}
-                  {!!Object.keys(session.omissions ?? {}).length && (
-                    <details className="text-xs text-muted-foreground">
-                      <summary className="cursor-pointer">{t('study.omissions')}</summary>
-                      <ul className="mt-1 space-y-1">
-                        {Object.entries(session.omissions).map(([key, reason]) => (
-                          <li key={key}>
-                            {t('study.' + key)} · {t('study.' + reason)}
-                          </li>
-                        ))}
-                      </ul>
-                    </details>
-                  )}
-                  <div className="flex flex-wrap gap-2">
-                    {!!session.plan.length &&
-                      (!run ||
-                        preview ||
-                        !!session.diff?.added.length ||
-                        !!session.diff?.removed.length ||
-                        session.diff?.reordered) && (
-                        <button className={btn} onClick={() => void send('save')}>
-                          {t(run ? (newRound ? 'c2.confirmNew' : 'c2.confirm') : 'study.savePlan')}
-                        </button>
-                      )}
-                    {!run && !!session.plan.length && (
-                      <p className="w-full text-xs text-muted-foreground">{t('c2.free')}</p>
-                    )}
-                    {!run &&
-                      session.plan.map((key, i) => (
-                        <button
-                          className={btn}
-                          key={key}
-                          onClick={() => void send('start', key)}
-                          disabled={session.blocked.includes(key)}
-                        >
-                          {i + 1}. {t('study.' + key)}
-                        </button>
-                      ))}
-                  </div>
-                </>
-              )}
+              <C1Progress session={session} goal={goal} />
+              <TrainingPreferences
+                session={session}
+                goal={goal}
+                prefs={prefs}
+                change={(key, value) => {
+                  setEditing(true)
+                  setPrefs({ ...prefs, [key]: value })
+                  setDirty(true)
+                }}
+              />
             </>
           )}
           {active && !masked && (

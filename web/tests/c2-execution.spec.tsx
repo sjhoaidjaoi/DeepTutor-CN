@@ -120,6 +120,9 @@ it('shows a preview diff and retains the existing version until explicit confirm
   expect(call.mock.lastCall?.[2]).toEqual(expect.objectContaining({ action: 'plan' }))
   fireEvent.click(screen.getByRole('button', { name: 'Confirm remaining tasks' }))
   expect(await screen.findByRole('alert')).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Confirm remaining tasks' })).toBeNull()
+  expect(screen.getByRole('button', { name: /Start timed/ })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Plan review' })).toBeVisible()
   expect(call).toHaveBeenLastCalledWith(
     'w',
     'courses/course/training',
@@ -334,4 +337,45 @@ it('opens the missing goal on a classroom handoff without starting an attempt', 
   fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
   expect(screen.getByText(/Chapter 2 · page 3.*Stack.*10/)).toBeVisible()
   expect(call).not.toHaveBeenCalled()
+})
+
+const proposal = { ...initial, execution: null, saved: [] }
+
+it('keeps a single practice attempt separate from saving and starting the timer', async () => {
+  const call = vi.mocked(study).mockClear().mockResolvedValueOnce(proposal)
+    .mockResolvedValueOnce({ ...proposal, active })
+  load()
+  const practice = await screen.findByRole('button', { name: /1. Stack/ })
+  expect(screen.getByRole('button', { name: 'Save plan' })).toBeEnabled()
+  fireEvent.click(practice)
+  await screen.findByRole('textbox')
+  expect(screen.queryByRole('timer')).toBeNull()
+  expect(call.mock.calls.map(args => (args[2] as {action: string}).action)).toEqual(['plan','start'])
+})
+
+it('keeps a failed save retryable and only starts a saved plan on a separate click', async () => {
+  const call = vi.mocked(study).mockClear().mockResolvedValueOnce(proposal)
+    .mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(initial)
+    .mockResolvedValueOnce(running)
+  load()
+  const save = await screen.findByRole('button', { name: 'Save plan' })
+  await act(async () => fireEvent.click(save))
+  expect(screen.getByRole('alert')).toBeVisible()
+  expect(screen.queryByRole('button', { name: /Start timed/ })).toBeNull()
+  await act(async () => fireEvent.click(save))
+  expect(call.mock.calls[1][2]).toEqual(call.mock.calls[2][2])
+  expect(screen.queryByRole('textbox')).toBeNull()
+  expect(call).toHaveBeenCalledTimes(3)
+  fireEvent.click(screen.getByRole('button', { name: /Start timed/ }))
+  await screen.findByRole('textbox')
+  expect(call.mock.calls.map(args => (args[2] as {action: string}).action)).toEqual(['plan','save','save','begin'])
+})
+
+it('discards proposed adjustments without saving a new version or starting any tasks', async () => {
+  const call = vi.mocked(study).mockClear().mockResolvedValueOnce(initial).mockResolvedValueOnce(initial)
+  load()
+  fireEvent.click(await screen.findByRole('button', { name: 'Discard preview and keep plan' }))
+  await screen.findByText(/Saved plan/)
+  expect(screen.getByRole('button', { name: /Start timed/ })).toBeEnabled()
+  expect(call.mock.calls.map(args => (args[2] as {action: string}).action)).toEqual(['plan','resume'])
 })
