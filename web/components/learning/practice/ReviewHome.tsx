@@ -1,15 +1,12 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
+import { useSearchParams } from 'next/navigation'
+import { activeWorkspaceId, workspaceIdOf } from '@/lib/workspace-scope'
+import { useDailyReview } from './useDailyReview'
 import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
 import { ArrowRight, Check, ChevronDown, FileUp, Loader2, Library } from 'lucide-react'
-import {
-  getPracticeQueue,
-  getPracticeSummary,
-  type PracticeRef,
-  type PracticeSummary,
-} from '@/lib/practice-api'
 import { LearningShell, LearningErrorState } from '../LearningShell'
 import { useCreateRequest } from '../create-request'
 import { PracticeSession } from './PracticeSession'
@@ -18,64 +15,24 @@ import { PracticeInsights } from './PracticeInsights'
 import { CourseQuestions } from './CourseQuestions'
 
 export function ReviewHome() {
+  const search = useSearchParams()
+  const workspace = workspaceIdOf(new URLSearchParams(search.toString())) ?? activeWorkspaceId()
+  return <WorkspaceReview key={workspace} />
+}
+
+function WorkspaceReview() {
   const { t } = useTranslation()
-  const [summary, setSummary] = useState<PracticeSummary | null>(null)
-  const [error, setError] = useState('')
+  const daily = useDailyReview()
+  const { summary, session, starting, start, refresh } = daily
+  const error = daily.summaryError || daily.queueError
   const [revision, setRevision] = useState(0)
-  const [session, setSession] = useState<PracticeRef[] | null>(null)
-  const [starting, setStarting] = useState(false)
   const [importing, setImporting] = useState(false)
-  const [notice, setNotice] = useState('')
-  const sequence = useRef(0)
+  const [importNotice, setNotice] = useState('')
+  const notice = daily.notice || importNotice
   useCreateRequest(() => setImporting(true))
-  const refresh = useCallback(async () => {
-    const request = ++sequence.current
-    try {
-      const next = await getPracticeSummary()
-      if (request !== sequence.current) return
-      setSummary(next)
-      setError('')
-    } catch (err) {
-      if (request === sequence.current) setError(err instanceof Error ? err.message : String(err))
-    }
-  }, [])
-  useEffect(() => {
-    void refresh()
-    const timer = window.setInterval(() => void refresh(), 60000)
-    window.addEventListener('focus', refresh)
-    return () => {
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-      sequence.current++
-      window.clearInterval(timer)
-      window.removeEventListener('focus', refresh)
-    }
-  }, [refresh])
-  const start = async () => {
-    if (starting) return
-    setStarting(true)
-    try {
-      const rows = await getPracticeQueue()
-      if (rows.length)
-        setSession(
-          rows.map(row => ({
-            id: row.entry.id,
-            content_workspace_id: row.content_workspace_id,
-          }))
-        )
-      else {
-        setNotice(t('You are caught up. Come back when your next reviews are due.'))
-        void refresh()
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setStarting(false)
-    }
-  }
   const completed = () => {
-    setSession(null)
+    daily.finish()
     setRevision(value => value + 1)
-    void refresh()
   }
   const home = (
     <LearningShell
@@ -100,7 +57,7 @@ export function ReviewHome() {
         </div>
       ) : (
         <div className="mt-7 space-y-6">
-          {error && <LearningErrorState message={error} onRetry={() => void refresh()} />}
+          {error && <LearningErrorState message={error} onRetry={() => void daily.retry()} />}
           {notice && (
             <p role="status" className="flex items-center gap-2 text-sm text-emerald-600">
               <Check size={16} />
@@ -145,7 +102,7 @@ export function ReviewHome() {
               <button
                 type="button"
                 onClick={() => void start()}
-                disabled={starting || !summary?.due}
+                disabled={starting || !summary?.due || !!daily.notice}
                 className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-6 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-40"
               >
                 {starting ? (
