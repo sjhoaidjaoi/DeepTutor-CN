@@ -180,3 +180,56 @@ it('shows retry instead of zero and handles a stale empty queue', async () => {
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(turn).not.toHaveBeenCalled()
 })
+
+it('opens a compact bank, preserves import and analytics, and uses only one practice session', async () => {
+  mount()
+  await nav()
+  click('题库与今日复习')
+  const panel = within(await screen.findByRole('dialog', { name: '题库与今日复习' }))
+  expect(panel.queryByRole('heading', { level: 1 })).toBeNull()
+  expect(panel.getByRole('link', { name: /Manage question bank/ })).toHaveAttribute(
+    'href',
+    '/space/questions?dt_workspace=class'
+  )
+  fireEvent.click(panel.getByText('Practice analytics'))
+  expect(panel.getByText('复习统计图')).toBeVisible()
+  fireEvent.click(panel.getByRole('button', { name: 'Import questions' }))
+  expect(panel.getByRole('combobox', { name: 'Import into' })).toBeVisible()
+  fireEvent.click(panel.getByRole('button', { name: 'Close import' }))
+  fireEvent.click(panel.getByRole('button', { name: "Start today's review" }))
+  const heading = await screen.findByRole('heading', { name: '第三章测试题' })
+  expect(heading).toHaveFocus()
+  expect(queue).toHaveBeenCalledOnce()
+  expect(turn).toHaveBeenCalledOnce()
+  await act(async () => { click('Back to practice') })
+  expect(panel.getByRole('button', { name: "Start today's review" })).toHaveFocus()
+  expect(panel.getByRole('heading', { name: "Today's review" })).toBeVisible()
+})
+it('cancels a slow bank launch when the panel closes', async () => {
+  let resolve!: (result: api.PracticeQuestion[]) => void
+  queue.mockReturnValueOnce(
+    new Promise(finish => {
+      resolve = finish
+    })
+  )
+  mount()
+  await nav()
+  click('题库与今日复习')
+  const panel = within(await screen.findByRole('dialog'))
+  fireEvent.click(panel.getByRole('button', { name: "Start today's review" }))
+  fireEvent.click(panel.getByRole('button', { name: '关闭面板' }))
+  await act(async () => {
+    resolve([question])
+  })
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(turn).not.toHaveBeenCalled()
+})
+it('does not allow a second session while training is paused', async () => {
+  mount('paused')
+  await screen.findByText('返回当前训练')
+  click('题库与今日复习')
+  const panel = within(await screen.findByRole('dialog'))
+  expect(panel.getByRole('button', { name: "Start today's review" })).toBeDisabled()
+  expect(panel.getByText(/请先结束当前训练/)).toBeVisible()
+  expect(queue).not.toHaveBeenCalled()
+})

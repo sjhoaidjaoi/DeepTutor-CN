@@ -83,12 +83,18 @@ export function NextAction({
             </p>
           </div>
           {main.href ? (
-            <a href={main.href} className={primary}>
+            <a data-next-action href={main.href} className={primary}>
               {main.label}
               <ArrowRight size={16} />
             </a>
           ) : (
-            <button type="button" className={primary} disabled={daily.starting} onClick={main.run}>
+            <button
+              data-next-action
+              type="button"
+              className={primary}
+              disabled={daily.starting}
+              onClick={main.run}
+            >
               {daily.starting ? (
                 <Loader2 size={16} className="animate-spin" />
               ) : error ? (

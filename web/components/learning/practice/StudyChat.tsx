@@ -11,7 +11,7 @@ import {
   type Ref,
 } from 'react'
 import { HomeSurface } from './toolNavigation'
-import { DailyReviewContext } from './DailyReviewContext'
+import { DailyReviewContext, ReviewSurface } from './DailyReviewContext'
 import { StudentShortcuts } from './StudentShortcuts'
 import Image from 'next/image'
 import {
@@ -73,12 +73,23 @@ export function StudyFrame({
   const opened = !!panel || reviewing
   const [team, switchMode] = useState(false)
   const modal = useRef<HTMLDialogElement>(null)
+  const previousSession = useRef(false)
+  const bankButton = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     const el = modal.current
     if (!el) return
     if (opened && !el.open) el.showModal()
     if (!opened && el.open) el.close()
-  }, [opened])
+    if (previousSession.current && !reviewing) {
+      const target = panel === 'review'
+        ? el.querySelector<HTMLElement>('[data-review-start]:enabled') ??
+          el.querySelector<HTMLElement>('[data-review-import]')
+        : el.parentElement?.querySelector<HTMLElement>('[data-next-action]')
+      const restore = target ?? bankButton.current
+      restore?.focus()
+    }
+    previousSession.current = reviewing
+  }, [opened, reviewing, panel])
   function close() {
     if (reviewing) {
       if (!daily?.saving) daily?.closeSession()
@@ -127,6 +138,7 @@ export function StudyFrame({
         </Tooltip>
         <Tooltip inlineAnchor label="题库与今日复习">
           <button
+            ref={bankButton}
             type="button"
             className={tool}
             onClick={() => setPanel('review')}
@@ -206,7 +218,12 @@ export function StudyFrame({
               key={name}
               className="min-h-0 space-y-4 overflow-y-auto overscroll-contain p-4 [overflow-wrap:anywhere] sm:p-6"
             >
-              {((!reviewing && panel === name) || name === 'training') && content}
+              {name === 'review' && panel === 'review' && !reviewing && (
+                <ReviewSurface.Provider value={locked ? 'locked' : 'panel'}>
+                  {content}
+                </ReviewSurface.Provider>
+              )}
+              {name !== 'review' && ((!reviewing && panel === name) || name === 'training') && content}
               {name === 'progress' && (
                 <div className="flex flex-wrap gap-2">
                   <button
