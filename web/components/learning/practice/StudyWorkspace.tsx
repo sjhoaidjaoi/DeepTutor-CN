@@ -5,7 +5,7 @@ import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'rea
 import { ArrowLeft, ChevronRight } from 'lucide-react'
 import CapabilityGate from '@/components/access/CapabilityGate'
 import { StudentShortcuts } from './StudentShortcuts'
-import { homePath, HomeSurface, toolNames, useHomeTool } from './toolNavigation'
+import { homePath, HomeSurface, toolName, useHomeTool } from './toolNavigation'
 import {
   CurrentCourse,
   CurrentDialog,
@@ -100,7 +100,7 @@ export function StudyWorkspace({ children }: { children: ReactNode }) {
             </a>
             <ChevronRight size={14} aria-hidden />
             <h1 tabIndex={-1} ref={heading}>
-              {toolNames[tool]}
+              {toolName(tool)}
             </h1>
             <StudentShortcuts header />
           </header>

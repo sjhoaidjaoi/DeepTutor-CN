@@ -18,6 +18,8 @@ import type { SessionSummary } from '@/lib/session-api'
 import { isNoteSession } from '@/lib/mastery-session'
 import { learningSurface } from '@/components/learning/surfaces'
 import { navVisibleUnderPolicy } from './nav-entries'
+import { matchStudyTools, studyHref } from '@/components/learning/practice/studyTools'
+import { useStudyTools } from '@/components/learning/practice/useStudyTools'
 
 interface PaletteItem {
   id: string
@@ -39,15 +41,7 @@ const includes = (text: string, query: string) => text.toLocaleLowerCase().inclu
  * learning, partners — and opens it. It reads the same sources as the sidebar
  * shelves (all client-cached), so opening it costs no extra round trip.
  */
-export function CommandPalette({
-  open,
-  onClose,
-  categories,
-  allowedSurfaces,
-  sessions,
-  onSelectSession,
-  onNewChat,
-}: {
+type PaletteProps = {
   open: boolean
   onClose: () => void
   categories: readonly { id: string; label: string; icon: LucideIcon; href: string }[]
@@ -55,7 +49,29 @@ export function CommandPalette({
   sessions: SessionSummary[]
   onSelectSession?: (sessionId: string) => void | Promise<void>
   onNewChat: () => void
-}) {
+}
+
+export function CommandPalette(props: PaletteProps) {
+  return process.env.NEXT_PUBLIC_CN_CHAT_HOME === '1' || process.env.NEXT_PUBLIC_CN_HOME === '1'
+    ? <StudyPalette {...props} />
+    : <Palette {...props} studyTools={[]} />
+}
+
+function StudyPalette(props: PaletteProps) {
+  const tools = useStudyTools(props.allowedSurfaces)
+  return <Palette {...props} studyTools={tools} />
+}
+
+function Palette({
+  studyTools,
+  open,
+  onClose,
+  categories,
+  allowedSurfaces,
+  sessions,
+  onSelectSession,
+  onNewChat,
+}: PaletteProps & {studyTools: ReturnType<typeof useStudyTools>}) {
   const { t } = useTranslation()
   const router = useRouter()
   const available = useCapabilityFilter()
@@ -78,6 +94,17 @@ export function CommandPalette({
   const groups = useMemo<PaletteGroup[]>(() => {
     const go = (href: string) => () => navigateTask(href, router.push)
     const q = query.trim().toLocaleLowerCase()
+    const shortcuts = matchStudyTools(studyTools, q).map(tool => ({
+          id: 'study:' + tool.id,
+          label: tool.label,
+          detail: tool.detail || tool.group,
+          icon: glyph(tool.icon),
+          run: () => {
+            const href = studyHref(tool, window.location.pathname)
+            if (href.startsWith('#')) window.location.hash = href
+            else go(href)()
+          },
+        }))
     const places: PaletteItem[] = [
       { id: 'new-chat', label: t('navigation.newChat'), icon: glyph(PenLine), run: onNewChat },
       ...categories.map(item => ({ id: `category:${item.id}`, label: t(item.label), icon: glyph(item.icon), run: go(item.href) })),
@@ -171,13 +198,14 @@ export function CommandPalette({
     const pick = (items: PaletteItem[], idle: number) =>
       q ? items.filter(item => includes(`${item.label} ${item.detail ?? ''}`, q)).slice(0, 6) : items.slice(0, idle)
     return [
+      { title: '知翎学习工具', items: shortcuts },
       { title: t('navigation.jumpTo'), items: pick(places, 1 + categories.length + 2) },
       { title: t('Conversations'), items: pick(conversations, 5) },
       { title: t('Little Tutor'), items: pick(sideChats, q ? 6 : 3) },
       { title: t('navigation.learning'), items: pick(learning, q ? 6 : 0) },
       { title: t('navigation.partners'), items: pick(partners, q ? 6 : 0) },
     ].filter(group => group.items.length > 0)
-  }, [query, categories, allowedSurfaces, available, sessions, sources, partnerData, onSelectSession, onNewChat, router.push, t])
+  }, [query, categories, allowedSurfaces, available, sessions, sources, partnerData, onSelectSession, onNewChat, router.push, t, studyTools])
 
   const flat = groups.flatMap(group => group.items)
   const current = Math.min(activeIndex, Math.max(0, flat.length - 1))
@@ -212,6 +240,7 @@ export function CommandPalette({
               setActiveIndex(0)
             }}
             onKeyDown={event => {
+              if (event.nativeEvent.isComposing || event.keyCode === 229) return
               if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                 event.preventDefault()
                 const step = event.key === 'ArrowDown' ? 1 : -1

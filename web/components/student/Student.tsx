@@ -3,21 +3,8 @@ import dynamic from 'next/dynamic'
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { activeWorkspaceId, workspaceIdOf } from '@/lib/workspace-scope'
-import {
-  FlaskConical,
-  Layers,
-  NotebookPen,
-  ClipboardList,
-  Trophy,
-  CalendarDays,
-  Library,
-  CalendarClock,
-  FileOutput,
-  Shapes,
-  ChartNoAxesCombined,
-  Settings,
-  MessagesSquare,
-} from 'lucide-react'
+import { Settings, MessagesSquare } from 'lucide-react'
+import { studentTools } from '../learning/practice/studyTools'
 import Image from 'next/image'
 import { scopedUrl } from '@/lib/workspace-scope'
 import Home from './Home'
@@ -37,65 +24,56 @@ const Classroom = dynamic(() => import('../learning/classroom/Classroom'), { ssr
 const areas = [
   {
     key: 'research',
-    name: '科研工作台',
-    Icon: FlaskConical,
+    ...studentTools.research,
     Page: dynamic(() => import('./research'), { ssr: false, loading }),
   },
   {
     key: 'cards',
-    name: '记忆卡片',
-    Icon: Layers,
+    ...studentTools.cards,
     Page: dynamic(() => import('./cards'), { ssr: false, loading }),
   },
   {
     key: 'notes',
-    name: '笔记',
-    Icon: NotebookPen,
+    ...studentTools.notes,
     Page: dynamic(() => import('./notes'), { ssr: false, loading }),
   },
   {
     key: 'exams',
-    name: '四六级真题',
-    Icon: ClipboardList,
+    ...studentTools.exams,
     Page: dynamic(() => import('./exams'), { ssr: false, loading }),
   },
   {
     key: 'contests',
-    name: '竞赛',
-    Icon: Trophy,
+    ...studentTools.contests,
     Page: dynamic(() => import('./contests'), { ssr: false, loading }),
   },
   {
     key: 'schedule',
-    name: '课表',
-    Icon: CalendarDays,
+    ...studentTools.schedule,
     Page: dynamic(() => import('./Schedule'), { ssr: false, loading }),
   },
   {
     key: 'resources',
-    name: '我的资料',
-    Icon: Library,
+    ...studentTools.resources,
     Page: dynamic(() => import('./Resources'), { ssr: false, loading }),
   },
   {
     key: 'planning',
-    name: '学习规划',
-    Icon: CalendarClock,
+    ...studentTools.planning,
     Page: dynamic(() => import('./LearningPlan'), { ssr: false, loading }),
   },
   {
-    key:'documents', name:'PDF 与文档', Icon:FileOutput,
+    key: 'documents',
+    ...studentTools.documents,
     Page:dynamic(()=>import('./Tools').then(m=>m.Documents),{ssr:false,loading}),
   },{
     key: 'tools',
-    name: '学习工具',
-    Icon: Shapes,
+    ...studentTools.tools,
     Page: dynamic(() => import('./Tools'), { ssr: false, loading }),
   },
   {
     key: 'growth',
-    name: '成绩与复盘',
-    Icon: ChartNoAxesCombined,
+    ...studentTools.growth,
     Page: dynamic(() => import('./Growth'), { ssr: false, loading }),
   },
 ]
@@ -156,7 +134,7 @@ function Desk({ inlineArea }: { inlineArea?: string }) {
               <MessagesSquare size={16} />
               课程对话
             </a>
-            {areas.map(({ key, name, Icon }) => (
+            {areas.map(({ key, label: name, icon: Icon }) => (
               <a key={key} href={'#' + key} aria-current={area === key ? 'page' : undefined}>
                 <Icon size={16} />
                 {name}
@@ -168,8 +146,8 @@ function Desk({ inlineArea }: { inlineArea?: string }) {
       )}
       {!embedded && active && intro[area] && (
         <div className="sv-intro">
-          <active.Icon size={25} strokeWidth={1.7} aria-hidden="true" />
-          <h1>{active.name}</h1>
+          <active.icon size={25} strokeWidth={1.7} aria-hidden="true" />
+          <h1>{active.label}</h1>
           <p>{intro[area]}</p>
         </div>
       )}

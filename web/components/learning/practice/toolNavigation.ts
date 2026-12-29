@@ -2,32 +2,31 @@
 
 import { createContext, useSyncExternalStore } from 'react'
 
-export const homePath = '/learning/practice'
+import { coursePanels, embeddedTools, homePath } from './studyTools'
+
+export { homePath }
 export const HomeSurface = createContext(false)
-export const toolNames = {
-  classroom: 'AI 互动课堂',
-  closebook: '课件精讲',
-  research: '科研工作台',
-  community: '学习社区',
-  notes: '笔记',
-  cards: '记忆卡片',
-  exams: '四六级真题',
-  contests: '竞赛发现',
-  schedule: '课表',
-  resources: '我的资料',
-  saved: '我的资料',
-  planning: '学习规划',
-  documents:'PDF 与文档',
-  tools: '学习工具',
-  growth: '成绩与复盘',
-  knowledge: '我的资料',
-} as const
-export type HomeTool = keyof typeof toolNames
+export type HomeTool = keyof typeof embeddedTools | 'knowledge' | 'saved'
+export function toolName(key: HomeTool) {
+  return embeddedTools[key === 'knowledge' || key === 'saved' ? 'resources' : key].label
+}
+export function panelFromHash(hash: string) {
+  if (!hash.startsWith('#dialog?')) return null
+  const panel = new URLSearchParams(hash.slice(8)).get('panel')
+  return panel && Object.hasOwn(coursePanels, panel) ? (panel as keyof typeof coursePanels) : null
+}
 
 export function toolFromHash(hash: string): HomeTool | '' {
   const key = hash.split('?', 1)[0].slice(1)
   if (key === 'community' && process.env.NEXT_PUBLIC_CN_COMMUNITY !== '1') return ''
-  return Object.hasOwn(toolNames, key) ? (key as HomeTool) : ''
+  if (
+    key === 'classroom' &&
+    (process.env.NEXT_PUBLIC_CN_COMMUNITY === '1' ||
+      process.env.NEXT_PUBLIC_AUTH_ENABLED === 'true')
+  )
+    return ''
+  if (key === 'knowledge' || key === 'saved') return key
+  return Object.hasOwn(embeddedTools, key) ? (key as HomeTool) : ''
 }
 
 function observe(change: () => void) {

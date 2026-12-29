@@ -13,6 +13,7 @@ import {
 import { HomeSurface } from './toolNavigation'
 import { DailyReviewContext, ReviewSurface } from './DailyReviewContext'
 import { StudentShortcuts } from './StudentShortcuts'
+import { useCoursePanel } from './useCoursePanel'
 import Image from 'next/image'
 import {
   GraduationCap,
@@ -70,6 +71,7 @@ export function StudyFrame({
   const inline = useContext(HomeSurface)
   const daily = useContext(DailyReviewContext)
   const reviewing = !!daily?.session
+  const closePanel = useCoursePanel(inline,setPanel,locked,blocked || reviewing)
   const opened = !!panel || reviewing
   const [team, switchMode] = useState(false)
   const modal = useRef<HTMLDialogElement>(null)
@@ -96,7 +98,7 @@ export function StudyFrame({
       return
     }
     daily?.cancelStart()
-    setPanel(null)
+    closePanel()
   }
   useEffect(() => {
     if (!daily?.starting) return
