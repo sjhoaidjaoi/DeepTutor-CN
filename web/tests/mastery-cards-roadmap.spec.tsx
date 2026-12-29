@@ -125,6 +125,12 @@ describe('C2 solver and sandbox', () => {
       </>
     )
     expect(screen.getByRole('img', { name: '知识掌握度拓扑图谱' })).toBeTruthy()
+    const filters = screen.getByRole('group', { name: '按掌握状态筛选' }).querySelectorAll('button')
+    expect(filters).toHaveLength(4)
+    fireEvent.click(filters[0])
+    expect(filters[0]).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(filters[0])
+    expect(filters[0]).toHaveAttribute('aria-pressed', 'false')
     fireEvent.change(screen.getByLabelText('新增知识点名称'), { target: { value: '矩阵乘方验算' } })
     fireEvent.change(screen.getByLabelText('前置先修知识点'), { target: { value: 'custom:1' } })
     fireEvent.click(screen.getByRole('button', { name: '添加节点' }))
