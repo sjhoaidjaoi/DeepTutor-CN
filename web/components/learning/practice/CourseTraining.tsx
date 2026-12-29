@@ -12,7 +12,8 @@ import {
 import { useTranslation } from 'react-i18next'
 import { CourseAgents } from './CourseAgents'
 import { C2Execution, Changes } from './C2Execution'
-import { C1Progress, C1Evidence, Prompt } from './C1Evidence'
+import { TrainingAnswer } from './TrainingAnswer'
+import { C1Progress, C1Evidence } from './C1Evidence'
 import { study, type Session, type Drill } from '@/lib/course-library'
 
 const reviewLabel = '近期自测有误，优先复习'
@@ -461,78 +462,14 @@ export function CourseTraining({
               )}
             </>
           )}
-          {active && (
-            masked ? null : (
-              <form
-                className="space-y-3 rounded-xl border border-border bg-card p-4"
-                onSubmit={e => {
-                  e.preventDefault()
-                  void send('submit')
-                }}
-              >
-                <strong>
-                  {t('study.' + active.condition)} · {t('c1.role.' + active.role)} ·{' '}
-                  {t(
-                    active.pending_review
-                      ? 'study.pending_review'
-                      : active.eligible
-                        ? 'study.independent'
-                        : 'study.practice'
-                  )}
-                </strong>
-                {active.source_invalid ? (
-                  <p>{t('study.unavailable')}</p>
-                ) : (
-                  active.citation_id && (
-                    <p className="break-words text-xs">
-                      {sources.find(s => s.id === active.citation_id)?.label ??
-                        t('study.unavailable')}
-                    </p>
-                  )
-                )}
-                <Prompt row={active} />
-                <p className="text-xs text-muted-foreground">{t('c1.reason.' + active.reason)}</p>
-                {active.helped && (
-                  <p>
-                    {active.item.prompt
-                      ? '先写出公式，再代入数据，检查方向和正负号。'
-                      : t(
-                          active.item.array
-                            ? active.item.rule === 'exit' || active.item.rule === 'reads'
-                              ? 'c1.edgeHint'
-                              : 'study.binaryHint'
-                            : 'study.stackHint'
-                        )}
-                  </p>
-                )}
-                <label className="block">
-                  {t('study.answer')}{' '}
-                  <input
-                    value={answer}
-                    required
-                    maxLength={80}
-                    className={input + ' w-full'}
-                    onChange={e => setAnswer(e.target.value)}
-                  />
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  <button type="submit" className={btn}>
-                    {t('study.submit')}
-                  </button>
-                  <button
-                    type="button"
-                    className={btn}
-                    disabled={active.helped}
-                    onClick={() => void send('hint')}
-                  >
-                    {t('study.hint')}
-                  </button>
-                  <button type="button" className={btn} onClick={() => void send('skip')}>
-                    {t('study.skip')}
-                  </button>
-                </div>
-              </form>
-            )
+          {active && !masked && (
+            <TrainingAnswer
+              active={active}
+              answer={answer}
+              setAnswer={setAnswer}
+              sources={sources}
+              send={send}
+            />
           )}
         </>
       )}

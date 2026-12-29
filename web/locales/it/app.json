@@ -94,6 +94,7 @@
   "c1.why.mixed": "La cima è a destra. pop rimuove l’elemento, top lo legge soltanto.",
   "c1.why.full": "A pila piena push viene rifiutato senza modifiche. Cima a destra.",
   "c1.explain": "Mostra soluzione",
+  "c1.hintNote": "Se usi un suggerimento, il tentativo vale solo come esercizio e non come prova autonoma superata.",
   "c1.resetNote": "Vedere la soluzione riavvia l’attesa per questo obiettivo senza cambiare la risposta.",
   "c1.appeal": "Chiedi verifica",
   "c1.cancelAppeal": "Annulla ricorso",

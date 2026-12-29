@@ -250,3 +250,38 @@ it('keeps study time frozen during a pause while the deadline budget decreases',
     vi.useRealTimers()
   }
 })
+
+it('explains hint consequences before use and keeps the same answer draft after help', async () => {
+  const call = vi.mocked(study).mockClear().mockResolvedValueOnce(running).mockResolvedValueOnce({
+    ...running, active: { ...active, helped: true, reason: 'assisted' },
+  })
+  load('Resume saved plan')
+  const hint = await screen.findByRole('button', { name: /hint/i })
+  expect(hint).toHaveAccessibleDescription(/practice only.*independent pass/i)
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'EMPTY' } })
+  expect(call).toHaveBeenCalledTimes(1)
+  await act(async () => fireEvent.click(hint))
+  expect(call.mock.lastCall?.[2]).toMatchObject({ action: 'hint', attempt_id: 'id' })
+  expect(hint).toBeDisabled()
+  expect(screen.getByRole('textbox')).toHaveValue('EMPTY')
+})
+
+it('rejects blank answers and ignores Enter while choosing text with an input method', async () => {
+  const call = vi.mocked(study).mockClear().mockResolvedValueOnce(running).mockResolvedValueOnce(initial)
+  load('Resume saved plan')
+  const input = await screen.findByRole('textbox')
+  const submit = screen.getByRole('button', { name: 'Submit answer' })
+  fireEvent.change(input, { target: { value: '   ' } })
+  expect(submit).toBeDisabled()
+  fireEvent.compositionStart(input)
+  fireEvent.change(input, { target: { value: 'EMPTY' } })
+  expect(fireEvent.keyDown(input, { key: 'Enter' })).toBe(false)
+  fireEvent.submit(input.closest('form')!)
+  fireEvent.compositionEnd(input)
+  expect(fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 })).toBe(false)
+  expect(fireEvent.keyDown(input, { key: 'Enter', isComposing: true })).toBe(false)
+  expect(call).toHaveBeenCalledTimes(1)
+  expect(fireEvent.keyDown(input, { key: 'Enter' })).toBe(true)
+  await act(async () => fireEvent.click(submit))
+  expect(call.mock.lastCall?.[2]).toMatchObject({ action: 'submit', answer: 'EMPTY' })
+})

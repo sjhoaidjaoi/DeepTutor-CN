@@ -94,6 +94,7 @@
   "c1.why.mixed": "O topo fica à direita. pop remove e top apenas lê.",
   "c1.why.full": "A pilha cheia rejeita push e mantém os valores. O topo fica à direita.",
   "c1.explain": "Ver solução",
+  "c1.hintNote": "Ao usar uma dica, esta tentativa conta apenas como prática, sem aprovação independente.",
   "c1.resetNote": "Ver a solução reinicia a espera deste objetivo sem alterar a resposta.",
   "c1.appeal": "Solicitar revisão",
   "c1.cancelAppeal": "Cancelar recurso",

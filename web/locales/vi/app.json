@@ -94,6 +94,7 @@
   "c1.why.mixed": "Đỉnh ở bên phải. pop loại bỏ, top chỉ đọc.",
   "c1.why.full": "Ngăn xếp đầy từ chối push và giữ nguyên dữ liệu. Đỉnh ở bên phải.",
   "c1.explain": "Xem lời giải",
+  "c1.hintNote": "Nếu xem gợi ý, lần làm này chỉ được tính là luyện tập, không được tính là tự làm đạt yêu cầu.",
   "c1.resetNote": "Xem lời giải bắt đầu lại thời gian chờ cho mục tiêu này và giữ nguyên câu trả lời.",
   "c1.appeal": "Yêu cầu xem xét",
   "c1.cancelAppeal": "Hủy phúc khảo",

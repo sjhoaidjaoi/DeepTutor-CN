@@ -94,6 +94,7 @@
   "c1.why.mixed": "Le sommet est à droite. pop le retire, top le lit seulement.",
   "c1.why.full": "Une pile pleine refuse push et garde ses valeurs. Le sommet est à droite.",
   "c1.explain": "Voir la solution",
+  "c1.hintNote": "Après consultation d’un indice, cet essai compte uniquement comme entraînement, sans validation autonome.",
   "c1.resetNote": "Voir la solution relance le délai pour cet objectif sans modifier la réponse.",
   "c1.appeal": "Demander une vérification",
   "c1.cancelAppeal": "Annuler la contestation",

@@ -94,6 +94,7 @@
   "c1.why.mixed": "Tepe sağdadır. pop kaldırır, top yalnızca okur.",
   "c1.why.full": "Dolu yığın push işlemini reddeder. İçerik değişmez. Tepe sağdadır.",
   "c1.explain": "Çözümü gör",
+  "c1.hintNote": "İpucu kullanırsanız bu deneme yalnızca alıştırma sayılır, bağımsız başarı olarak kaydedilmez.",
   "c1.resetNote": "Çözümü açmak yanıtınızı değiştirmeden hedefin bekleme süresini yeniden başlatır.",
   "c1.appeal": "İnceleme iste",
   "c1.cancelAppeal": "İtirazı iptal et",
