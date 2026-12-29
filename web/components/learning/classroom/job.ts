@@ -13,6 +13,7 @@ export type Job = {
   progress: number
   stage: string | null
   created: number
+  opened_ms?: number | null
   book: string
   page: number
 }

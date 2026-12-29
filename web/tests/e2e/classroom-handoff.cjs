@@ -46,6 +46,11 @@ async function run(page) {
   await page.route(api + '/courses/*/classroom**', async route => {
     const command = route.request().postDataJSON()
     commands.push(command)
+    if (command.action === 'opened') {
+      assert.equal(command.request, jobs[0].request)
+      assert.equal(command.stage, 'offline-quiz')
+      return route.fulfill({ json: { opened_ms: Date.now() } })
+    }
     if (command.action === 'practice') {
       jobs.push({
         ...command,
@@ -92,6 +97,12 @@ async function run(page) {
     ['list']
   )
   await button('生成随堂练习').click()
+  const recorded = page.waitForResponse(
+    r =>
+      r.request().method() === 'POST' &&
+      r.url().includes('/classroom') &&
+      r.request().postDataJSON().action === 'opened'
+  )
   await page
     .getByRole('region', { name: '本次课堂' })
     .getByRole('button', { name: '进入课堂' })
@@ -100,6 +111,7 @@ async function run(page) {
     await page.locator('iframe[title="OpenMAIC 互动课堂"]').getAttribute('src'),
     'http://127.0.0.1:19069/classroom/offline-quiz'
   )
+  await recorded
   await button('独立复测与复习').click()
   const source = dialog
     .locator('select')
@@ -110,7 +122,7 @@ async function run(page) {
   assert(await button('生成复习安排').isDisabled())
   assert.deepEqual(
     commands.map(c => c.action),
-    ['list', 'practice']
+    ['list', 'practice', 'opened']
   )
   assert.equal(commands[1].book, links[0].id)
   assert.equal(commands[1].page, 3)
@@ -132,7 +144,7 @@ async function run(page) {
   await page.getByText('请选择有效的教材页。').waitFor()
   assert.deepEqual(
     commands.map(c => c.action),
-    ['list', 'practice', 'list', 'list']
+    ['list', 'practice', 'opened', 'list', 'list']
   )
   assert.deepEqual(errors, [])
   console.log('PASS: question and lecture handoffs only prefill, never submit')

@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useContext, useEffect, useRef, useState } from 'react'
-import { ArrowRight, BookOpen, RotateCw } from 'lucide-react'
+import { BookOpen } from 'lucide-react'
 import { study, type Course } from '@/lib/course-library'
 import { CurrentCourse, type CourseActions } from '../practice/materialActions'
 import Composer, { initialDraft, type Engine } from './Composer'
@@ -10,7 +10,9 @@ import Generation from './Generation'
 import { ClassroomSeed } from './ClassroomBridge'
 import './classroom.css'
 
-import { labels, type Job } from './job'
+import type { Job } from './job'
+import { LessonHistory, ContinueLesson } from './LessonHistory'
+import { useClassroomVisit } from './useClassroomVisit'
 type Reply = { jobs: Job[]; added: number; engine?: Engine }
 
 export default function Classroom() {
@@ -74,7 +76,7 @@ export function Lessons({ course, port }: { course: Course; port: CourseActions 
   const [tracking, track] = useState({ start: '', practice: '' })
   const [sending, setSending] = useState('')
   const selected = jobs.find(j => j.request === current && j.stage)
-  const recent = engine !== 'offline' && jobs.find(job => job.stage && job.status === 'succeeded')
+  const opened = useClassroomVisit(port.workspace, course.id, selected, setJobs, show, tell)
   const pending = jobs.find(
     j =>
       ['running', 'queued', 'starting'].includes(j.status) && Date.now() / 1000 - j.created < 1800
@@ -174,7 +176,9 @@ export function Lessons({ course, port }: { course: Course; port: CourseActions 
   if (selected)
     return (
       <Player
+        key={selected.request}
         selected={selected}
+        opened={opened}
         course={course}
         port={port}
         busy={busy}
@@ -189,6 +193,9 @@ export function Lessons({ course, port }: { course: Course; port: CourseActions 
     )
   return (
     <>
+      {!pending && !seed && !trackedRequest && engine !== 'offline' && (
+        <ContinueLesson jobs={jobs} enter={enter} busy={busy} />
+      )}
       <Composer
         course={course}
         draft={draft}
@@ -222,43 +229,15 @@ export function Lessons({ course, port }: { course: Course; port: CourseActions 
         submit={(action, data) => void send(action, { request: crypto.randomUUID(), ...data })}
       />
       {feedback}
-      <div className="maic-row">
-        <h2>我的课堂</h2>
-        <button disabled={busy} onClick={() => void send('list')}>
-          <RotateCw size={14} /> 刷新记录
-        </button>
-      </div>
-      {!jobs.length && !busy && !message && <p>这门课还没有课堂。可按主题生成课堂或用教材练习。</p>}
-      {jobs.map(j => (
-        <article key={j.request}>
-          <div>
-            <strong>{j.topic}</strong>
-            {j === recent && <span className="maic-recent">最近创建的可进入课堂</span>}
-            <small>
-              {new Date(j.created * 1000).toLocaleString('zh-CN')} · {labels[j.status]}
-              {j.book && ' · 教材第 ' + j.page + ' 页'}
-            </small>
-            {j.status === 'running' && (
-              <span>
-                {' '}
-                {j.progress}% <progress value={j.progress} max={100} />
-              </span>
-            )}
-          </div>
-          {['running', 'queued'].includes(j.status) &&
-            pending?.request !== j.request &&
-            engine !== 'offline' && (
-              <button disabled={busy} onClick={() => void send('refresh', { request: j.request })}>
-                查询进度
-              </button>
-            )}
-          {j.stage && engine !== 'offline' && (
-            <button onClick={() => enter(j.request)}>
-              {j.status === 'succeeded' ? '进入课堂' : '预览已生成内容'} <ArrowRight size={16} />
-            </button>
-          )}
-        </article>
-      ))}
+      <LessonHistory
+        jobs={jobs}
+        pending={pending}
+        busy={busy}
+        offline={engine === 'offline'}
+        message={message}
+        enter={enter}
+        send={send}
+      />
     </>
   )
 }

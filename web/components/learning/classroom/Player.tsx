@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { exactReference } from './references'
 import type { Course } from '@/lib/course-library'
 import type { CourseActions } from '../practice/materialActions'
@@ -15,9 +15,20 @@ type Props = {
   back: () => void
   sync: () => void
   feedback: ReactNode
+  opened?: () => void
 }
 
-export default function Player({ selected, course, port, busy, back, sync, feedback }: Props) {
+export default function Player({
+  selected,
+  course,
+  port,
+  busy,
+  back,
+  sync,
+  feedback,
+  opened,
+}: Props) {
+  const reported = useRef(false)
   const [replacement, choose] = useState('')
   const original = exactReference(course, selected.book, selected.page)
   const missing = !!selected.book && !original
@@ -91,6 +102,11 @@ export default function Player({ selected, course, port, busy, back, sync, feedb
       <iframe
         title="OpenMAIC 互动课堂"
         key={selected.stage}
+        onLoad={() => {
+          if (reported.current || selected.status !== 'succeeded') return
+          reported.current = true
+          opened?.()
+        }}
         src={'http://127.0.0.1:19069/classroom/' + encodeURIComponent(selected.stage!)}
         allow="fullscreen; autoplay"
         referrerPolicy="no-referrer"
