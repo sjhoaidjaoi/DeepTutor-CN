@@ -379,3 +379,55 @@ it('discards proposed adjustments without saving a new version or starting any t
   expect(screen.getByRole('button', { name: /Start timed/ })).toBeEnabled()
   expect(call.mock.calls.map(args => (args[2] as {action: string}).action)).toEqual(['plan','resume'])
 })
+
+it('hides a timed question immediately on expiry even when synchronization has not returned', () => {
+  vi.useFakeTimers({ toFake: ['performance', 'setInterval', 'clearInterval'] })
+  try {
+    const send = vi.fn()
+    const session: Parameters<typeof C2Execution>[0]['session'] = {
+      ...initial, active: null,
+      execution: { ...running.execution, state:'running', source_invalid:false, window_ms:1000 },
+    }
+    render(<C2Execution session={session} send={send} busy={false} disabled={false}>
+      <input aria-label="Answer draft" />
+    </C2Execution>)
+    expect(screen.getByRole('textbox')).toBeVisible()
+    act(() => vi.advanceTimersByTime(2500))
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Pause timer' })).toBeNull()
+    expect(screen.getByRole('status')).toHaveTextContent('Time is up')
+    expect(send).toHaveBeenCalledExactlyOnceWith('resume')
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('keeps blocked, over-budget and expired tasks disabled even with an old startable list', () => {
+  const send = vi.fn()
+  const session: Parameters<typeof C2Execution>[0]['session'] = {
+    ...initial, active: null, saved: ['mixed', 'full', 'pop'], minutes:{mixed:6,full:20,pop:3},
+    execution: { ...execution, state:'ready', condition:'', source_invalid:false, window_ms:null,
+      blocked:['mixed'], startable:['mixed','full','pop'] },
+  }
+  const {rerender} = render(<C2Execution session={session} send={send} busy={false} disabled={false} />)
+  const start = screen.getAllByRole('button', {name:/Start timed/})
+  expect(start.map(button => button.hasAttribute('disabled'))).toEqual([true,true,false])
+  expect(screen.getByText(/Prerequisite unmet/)).toBeVisible()
+  expect(screen.getByText(/Longer than the available time/)).toBeVisible()
+  rerender(<C2Execution session={{...session,execution:{...session.execution!,state:'ended'}}}
+    send={send} busy={false} disabled={false}/>)
+  for (const button of screen.getAllByRole('button', {name:/Start timed/})) expect(button).toBeDisabled()
+  expect(send).not.toHaveBeenCalled()
+})
+
+it('uses only a read to resync a visible tab and retains its answer draft', async () => {
+  const call = vi.mocked(study).mockClear().mockResolvedValueOnce(running).mockResolvedValueOnce(running)
+  load('Resume saved plan')
+  fireEvent.change(await screen.findByRole('textbox'), {target:{value:'EMPTY'}})
+  await act(async () => {
+    document.dispatchEvent(new Event('visibilitychange'))
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  expect(screen.getByRole('textbox')).toHaveValue('EMPTY')
+  expect(call.mock.calls.map(args => (args[2] as {action:string}).action)).toEqual(['resume','resume'])
+})

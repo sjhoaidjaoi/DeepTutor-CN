@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useEffectEvent, useState } from 'react'
+import { type ReactNode, useEffect, useEffectEvent, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Execution, Session } from '@/lib/course-library'
 
@@ -52,24 +52,46 @@ type ExecutionProps = {
   send: Send
   busy: boolean
   disabled: boolean
+  children?: ReactNode
 }
 
 export function C2Execution(props: ExecutionProps) {
   const run = props.session.execution
-  if (!run) return null
-  const key = [run.revision, run.state, run.spent_ms, run.window_ms, run.remaining_ms, run.deadline_remaining_ms].join('-')
+  if (!run) return props.children ?? null
+  const key = [
+    run.revision,
+    run.state,
+    run.spent_ms,
+    run.window_ms,
+    run.remaining_ms,
+    run.deadline_remaining_ms,
+  ].join('-')
   return <TimedExecution key={key} {...props} run={run} />
 }
 
-function TimedExecution({ session, send, busy, disabled, run }: ExecutionProps & { run: Execution }) {
+function TimedExecution({
+  session,
+  send,
+  busy,
+  disabled,
+  run,
+  children,
+}: ExecutionProps & { run: Execution }) {
   const { t } = useTranslation()
   const [elapsed, setElapsed] = useState(0)
   const active = run.state === 'running' || run.state === 'paused'
   const ticking = active || run.state === 'ready'
   const deadline = run.deadline_remaining_ms ?? Infinity
-  const limit = Math.min(run.window_ms ?? Infinity, deadline)
+  const limit = Math.min(
+    run.window_ms ?? Infinity,
+    deadline,
+    run.state === 'running' ? run.remaining_ms : Infinity
+  )
   const expired = ticking && elapsed >= limit
-  const left = Math.min(run.remaining_ms - (run.state === 'running' ? elapsed : 0), deadline - elapsed)
+  const left = Math.min(
+    run.remaining_ms - (run.state === 'running' ? elapsed : 0),
+    deadline - elapsed
+  )
   const sync = useEffectEvent(() => {
     if (busy || (!active && disabled)) return false
     send('resume')
@@ -94,7 +116,14 @@ function TimedExecution({ session, send, busy, disabled, run }: ExecutionProps &
   }, [limit, ticking])
   const labels = (ids: string[]) => ids.map(k => t('study.' + k)).join('、')
   const unavailable = run.source_invalid || run.blocked.includes(run.condition)
-  const canStart = (key: string) => !expired && run.startable.includes(key) && session.minutes[key] * 60000 <= left
+  const canStart = (key: string) =>
+    run.state === 'ready' &&
+    !expired &&
+    !run.source_invalid &&
+    !run.blocked.includes(key) &&
+    run.startable.includes(key) &&
+    session.minutes[key] * 60000 <= left
+  const first = disabled ? undefined : session.saved.find(canStart)
   return (
     <section
       className="min-w-0 space-y-3 rounded-xl border border-border bg-muted/30 p-3"
@@ -102,7 +131,7 @@ function TimedExecution({ session, send, busy, disabled, run }: ExecutionProps &
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <strong>
-          {t('c2.title')} · {t('c2.' + (expired && !active ? 'ended' : run.state))}
+          {t('c2.title')} · {t('c2.' + (expired ? 'ended' : run.state))}
         </strong>
         <span className={subtle}>
           {t('c2.done')} {run.completed.length} /{' '}
@@ -120,7 +149,11 @@ function TimedExecution({ session, send, busy, disabled, run }: ExecutionProps &
           {t('c2.skipped')} · {labels(run.skipped)}
         </p>
       )}
-      {active ? (
+      {expired && active ? (
+        <p role="status">
+          {t('c2.ended')} · {t('study.resume')}
+        </p>
+      ) : active ? (
         <>
           <p className={subtle}>
             {t('study.' + run.condition)} · {t('c2.limit')}
@@ -128,11 +161,11 @@ function TimedExecution({ session, send, busy, disabled, run }: ExecutionProps &
           {unavailable && <p role="alert">{t('c2.lost')}</p>}
           <div className="flex flex-wrap gap-2">
             {run.state === 'running' ? (
-              <button className={btn} disabled={expired} onClick={() => send('pause')}>
+              <button className={btn} onClick={() => send('pause')}>
                 {t('c2.pause')}
               </button>
             ) : (
-              <button className={primary} disabled={unavailable || expired} onClick={() => send('continue')}>
+              <button className={primary} disabled={unavailable} onClick={() => send('continue')}>
                 {t('c2.continue')}
               </button>
             )}
@@ -152,8 +185,11 @@ function TimedExecution({ session, send, busy, disabled, run }: ExecutionProps &
               </p>
             )}
             {session.saved.map((key, i) => (
-              <div key={key} className="flex flex-wrap items-center gap-2">
-                <span className="min-w-0 flex-1 text-sm">
+              <div
+                key={key}
+                className="flex flex-wrap items-center gap-2 border-t border-border pt-2"
+              >
+                <span className="min-w-0 flex-[1_1_9rem] text-sm [overflow-wrap:anywhere]">
                   {i + 1}. {t('study.' + key)}
                   <span className={'block ' + subtle}>
                     {session.minutes[key]} {t('study.unit')}
@@ -169,7 +205,7 @@ function TimedExecution({ session, send, busy, disabled, run }: ExecutionProps &
                   </span>
                 </span>
                 <button
-                  className={primary}
+                  className={first === key ? primary : btn}
                   aria-label={t('c2.begin') + ' · ' + t('study.' + key)}
                   disabled={disabled || !canStart(key)}
                   onClick={() => send('begin', key)}
@@ -190,6 +226,7 @@ function TimedExecution({ session, send, busy, disabled, run }: ExecutionProps &
           </>
         )
       )}
+      {(!active || (run.state === 'running' && !expired && !unavailable)) && children}
     </section>
   )
 }

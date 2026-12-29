@@ -68,9 +68,7 @@ export function CourseTraining({
   }, [restoreTimer])
   const active = session?.active
   const run = session?.execution
-  const masked =
-    run?.state === 'paused' ||
-    (!!run?.condition && (run.source_invalid || run.blocked.includes(run.condition)))
+  const pending = useRef(false)
   const sourceSelect = useRef<HTMLSelectElement>(null)
   useImperativeHandle(actions, () => ({
     chooseBudget(value) {
@@ -101,6 +99,8 @@ export function CourseTraining({
     missing ||
     (!!citation && (error === 'study.invalidSource' || (!dirty && session?.source_invalid)))
   async function send(action: string, condition = '', row?: Drill, reason?: string) {
+    if (pending.current) return
+    pending.current = true
     setBusy(true)
     setError('')
     try {
@@ -182,6 +182,7 @@ export function CourseTraining({
             : 'cnStudy.error'
       )
     } finally {
+      pending.current = false
       setBusy(false)
     }
   }
@@ -253,7 +254,17 @@ export function CourseTraining({
             busy={busy}
             disabled={dirty || newRound || !!(preview && run)}
             send={(action, key) => void send(action, key)}
-          />
+          >
+            {active && (
+              <TrainingAnswer
+                active={active}
+                answer={answer}
+                setAnswer={setAnswer}
+                sources={sources}
+                send={send}
+              />
+            )}
+          </C2Execution>
           {!preview && plan}
           {!active && (
             <>
@@ -269,15 +280,6 @@ export function CourseTraining({
                 }}
               />
             </>
-          )}
-          {active && !masked && (
-            <TrainingAnswer
-              active={active}
-              answer={answer}
-              setAnswer={setAnswer}
-              sources={sources}
-              send={send}
-            />
           )}
         </>
       )}
