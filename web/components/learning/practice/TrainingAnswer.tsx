@@ -6,7 +6,7 @@ import type { Drill } from '@/lib/course-library'
 import { Prompt } from './C1Evidence'
 
 const btn =
-  'rounded-lg border border-border bg-background px-3 py-2 disabled:opacity-50 hover:bg-muted'
+  'rounded-lg border border-border bg-background px-2 py-2 disabled:opacity-50 hover:bg-muted sm:px-3'
 
 type Props = {
   active: Drill
@@ -22,7 +22,7 @@ export function TrainingAnswer({ active, answer, setAnswer, sources, send }: Pro
   const hintId = useId()
   return (
     <form
-      className="min-w-0 space-y-3 rounded-xl border border-border bg-card p-4 [overflow-wrap:anywhere]"
+      className="min-w-0 space-y-3 rounded-xl border border-border bg-card p-3 [overflow-wrap:anywhere] sm:p-4"
       onSubmit={e => {
         e.preventDefault()
         if (!composing.current && answer.trim()) send('submit')
@@ -94,11 +94,11 @@ export function TrainingAnswer({ active, answer, setAnswer, sources, send }: Pro
           {t('c1.hintNote')}
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-1.5 sm:gap-2">
         <button
           type="submit"
           disabled={!answer.trim()}
-          className="rounded-lg bg-primary px-4 py-2 font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
+          className="rounded-lg bg-primary px-3 py-2 font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50 sm:px-4"
         >
           {t('study.submit')}
         </button>

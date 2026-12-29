@@ -196,13 +196,14 @@ export function CourseTraining({
       <TrainingPlan session={session} preview={preview} newRound={newRound} send={send} />
     ))
   return (
-    <fieldset disabled={busy} className="min-w-0 space-y-3 border-t border-border pt-3">
+    <fieldset disabled={busy} className="min-w-0 space-y-3">
       {!active && (
         <TrainingSettings
           values={{ citation, goal, minutes, deadline, newRound }}
           sources={sources}
           sourceSelect={sourceSelect}
           saved={!!run}
+          needsPlan={!session || dirty || (!session.plan.length && !session.saved.length)}
           invalid={!!invalid}
           expanded={editing}
           toggle={() => setEditing(!editing)}

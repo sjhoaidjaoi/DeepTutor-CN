@@ -24,6 +24,7 @@ type Props = {
   invalid: boolean
   saved: boolean
   expanded: boolean
+  needsPlan: boolean
   toggle: () => void
   send: (action: 'plan' | 'resume') => void
 }
@@ -36,6 +37,7 @@ export function TrainingSettings({
   invalid,
   saved,
   expanded,
+  needsPlan,
   toggle,
   send,
 }: Props) {
@@ -121,10 +123,10 @@ export function TrainingSettings({
         )}
         <div className="grid items-end gap-3 sm:grid-cols-2">
           <div className="flex min-w-0 flex-wrap items-end gap-1.5">
-            <label>
+            <label className="min-w-0 max-w-24 flex-[1_1_4.5rem]">
               {t('study.minutes')}
               <input
-                className={input + ' max-w-24'}
+                className={input}
                 type="number"
                 min={1}
                 max={180}
@@ -167,9 +169,15 @@ export function TrainingSettings({
             {t('c2.newRound')}
           </label>
         )}
+      </div>
+      {(expanded || needsPlan) && (
         <div className="flex flex-wrap gap-2">
           <button
-            className="rounded-lg bg-primary px-4 py-2 text-primary-foreground hover:opacity-90 disabled:opacity-50"
+            className={
+              needsPlan
+                ? 'rounded-lg bg-primary px-4 py-2 text-primary-foreground hover:opacity-90 disabled:opacity-50'
+                : button
+            }
             disabled={invalid || needsGoal || badTime}
             onClick={() => send('plan')}
           >
@@ -179,8 +187,10 @@ export function TrainingSettings({
             {t('study.resume')}
           </button>
         </div>
+      )}
+      {expanded && (
         <p className="text-xs leading-5 text-muted-foreground">{t('study.pilotNote')}</p>
-      </div>
+      )}
     </section>
   )
 }
