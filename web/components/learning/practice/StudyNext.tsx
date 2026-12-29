@@ -2,6 +2,8 @@
 
 import { Tooltip } from '@/shared/ui/Tooltip'
 import { HomeSurface } from './toolNavigation'
+import { DailyReviewContext } from './DailyReviewContext'
+import { NextAction } from './NextAction'
 import { useContext, useEffect, useState } from 'react'
 import { CalendarClock, FilePenLine, NotebookPen, PlayCircle } from 'lucide-react'
 import { study, type CourseProgress } from '@/lib/course-library'
@@ -29,12 +31,15 @@ export function StudyNext({
   workspace,
   progress,
   training,
+  openBank,
 }: {
   workspace: string
   progress?: CourseProgress
   training?: () => void
+  openBank?: () => void
 }) {
   const inline = useContext(HomeSurface)
+  const daily = useContext(DailyReviewContext)
   const [loaded, setLoaded] = useState<{ workspace: string; summary: Summary }>()
   useEffect(() => {
     let sequence = 0
@@ -64,8 +69,23 @@ export function StudyNext({
   const label = training && planLabel(progress)
   const summary = loaded?.workspace === workspace ? loaded.summary : undefined
   const { drafts = 0, revisions = 0, deadline } = summary ?? {}
-  const link = (hash: string) => inline ? '#' + hash : scopedUrl('/learning/student#' + hash, workspace)
+  const link = (hash: string) =>
+    inline ? '#' + hash : scopedUrl('/learning/student#' + hash, workspace)
   const due = deadline && Number.isFinite(Date.parse(deadline.at)) ? deadline : null
+  if (daily && openBank) {
+    return (
+      <NextAction
+        daily={daily}
+        plan={label}
+        training={training}
+        openBank={openBank}
+        drafts={drafts}
+        revisions={revisions}
+        deadline={due}
+        link={link}
+      />
+    )
+  }
   if (!label && !drafts && !revisions && !due) return null
   return (
     <nav

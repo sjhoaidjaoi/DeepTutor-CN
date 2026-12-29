@@ -11,6 +11,7 @@ import {
   type Ref,
 } from 'react'
 import { HomeSurface } from './toolNavigation'
+import { DailyReviewContext } from './DailyReviewContext'
 import { StudentShortcuts } from './StudentShortcuts'
 import Image from 'next/image'
 import {
@@ -47,6 +48,7 @@ const line = 'mx-auto w-full min-w-0 max-w-[780px] px-3 sm:px-6'
 
 export function StudyFrame({
   children,
+  next,
   selector,
   tools,
   panel,
@@ -56,6 +58,7 @@ export function StudyFrame({
   blocked,
 }: {
   children: ReactNode
+  next?: ReactNode
   selector: ReactNode
   tools: Record<Panel, ReactNode>
   panel: Panel | null
@@ -65,14 +68,32 @@ export function StudyFrame({
   blocked: boolean
 }) {
   const inline = useContext(HomeSurface)
+  const daily = useContext(DailyReviewContext)
+  const reviewing = !!daily?.session
+  const opened = !!panel || reviewing
   const [team, switchMode] = useState(false)
   const modal = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const el = modal.current
     if (!el) return
-    if (panel && !el.open) el.showModal()
-    if (!panel && el.open) el.close()
-  }, [panel])
+    if (opened && !el.open) el.showModal()
+    if (!opened && el.open) el.close()
+  }, [opened])
+  function close() {
+    if (reviewing) {
+      if (!daily?.saving) daily?.closeSession()
+      return
+    }
+    daily?.cancelStart()
+    setPanel(null)
+  }
+  useEffect(() => {
+    if (!daily?.starting) return
+    const cancel = daily.cancelStart
+    if (locked) cancel()
+    window.addEventListener('hashchange', cancel)
+    return () => window.removeEventListener('hashchange', cancel)
+  }, [daily, locked])
   return (
     <main
       className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-background text-foreground"
@@ -128,6 +149,7 @@ export function StudyFrame({
           </button>
         </Tooltip>
       </header>
+      {!locked && daily && next}
       <ChatContext.Provider value={{ team, switchMode, show: setPanel }}>
         {empty ||
           (locked ? (
@@ -139,7 +161,7 @@ export function StudyFrame({
                 className={tool + ' text-primary'}
                 onClick={() => setPanel('training')}
               >
-                继续练习
+                返回当前训练
               </button>
             </div>
           ) : (
@@ -148,14 +170,18 @@ export function StudyFrame({
       </ChatContext.Provider>
       <dialog
         ref={modal}
-        aria-label={panel ? panels[panel] : undefined}
-        onCancel={() => setPanel(null)}
+        aria-label={reviewing ? '今日复习' : panel ? panels[panel] : undefined}
+        onCancel={event => {
+          event.preventDefault()
+          close()
+        }}
         onClick={e => {
-          if (e.target === modal.current) setPanel(null)
+          if (!reviewing && e.target === modal.current) close()
         }}
         className="m-auto max-h-[88dvh] w-[min(94vw,760px)] overflow-hidden rounded-3xl border border-border bg-card text-sm text-foreground shadow-2xl backdrop:bg-black/25"
       >
-        <div className="flex max-h-[86dvh] flex-col">
+        {reviewing && <section className="max-h-[86dvh] overflow-y-auto overscroll-contain p-4 sm:p-6">{daily?.sessionView}</section>}
+        <div hidden={reviewing} className="flex max-h-[86dvh] flex-col">
           <div className="flex items-center border-b border-border px-5 py-3">
             <h2 className="mr-auto text-base font-semibold">{panel && panels[panel]}</h2>
             {inline && (panel === 'materials' || panel === 'training') && (
@@ -169,7 +195,7 @@ export function StudyFrame({
               type="button"
               aria-label="关闭面板"
               className={tool}
-              onClick={() => setPanel(null)}
+              onClick={close}
             >
               <X size={18} />
             </button>
@@ -180,7 +206,7 @@ export function StudyFrame({
               key={name}
               className="min-h-0 space-y-4 overflow-y-auto overscroll-contain p-4 [overflow-wrap:anywhere] sm:p-6"
             >
-              {(panel === name || name === 'training') && content}
+              {((!reviewing && panel === name) || name === 'training') && content}
               {name === 'progress' && (
                 <div className="flex flex-wrap gap-2">
                   <button

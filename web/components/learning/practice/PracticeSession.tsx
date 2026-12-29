@@ -27,11 +27,13 @@ export function PracticeSession({
   ids,
   questions,
   onClose,
+  onSaving,
   backLabel,
 }: {
   ids?: number[]
   questions?: PracticeRef[]
   onClose: () => void
+  onSaving?: (busy: boolean) => void
   backLabel?: string
 }) {
   const [queue, setQueue] = useState<PracticeRef[]>(
@@ -100,7 +102,10 @@ export function PracticeSession({
           key={`${index}:${queue[index].content_workspace_id}:${queue[index].id}`}
           id={queue[index].id}
           workspaceId={queue[index].content_workspace_id}
-          onBusy={setSaving}
+          onBusy={value => {
+            setSaving(value)
+            onSaving?.(value)
+          }}
           onSaved={(due, rating) => {
             if (rating === 'again') setQueue(current => [...current, current[index]])
             else setSaved(value => value + 1)

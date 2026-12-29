@@ -10,7 +10,6 @@ import {
   uploadLesson,
   type Course,
   type Citation,
-  type CourseProgress,
 } from '@/lib/course-library'
 
 import {
@@ -25,7 +24,6 @@ import {
 } from './StudyChat'
 import { Plus, SlidersHorizontal, BookOpenCheck, ArrowUpRight } from 'lucide-react'
 import { useCourseDraft } from './courseBridge'
-import { StudyNext } from './StudyNext'
 import { HomeDialog } from './HomeDialog'
 import { usePhotoQuestion } from './PhotoQuestion'
 
@@ -194,7 +192,6 @@ type Task = {
 }
 type Props = {
   team?: ReactNode
-  progress?: CourseProgress
   onBlock?: (value: boolean) => void
   workspace: string
   course: Course
@@ -214,7 +211,6 @@ function message(e: unknown) {
 export function LiveLesson({
   onBlock,
   team,
-  progress,
   workspace,
   course,
   active,
@@ -1003,7 +999,6 @@ export function LiveLesson({
           <HomeDialog
             workspace={workspace}
             course={course}
-            progress={progress}
             draft={draft}
             setDraft={setDraft}
             busy={busy || talking}
@@ -1209,13 +1204,6 @@ export function LiveLesson({
               >
                 {displayName(links[0].filename)} · 已关联 {links.length} 处教材
               </button>
-            )}
-            {process.env.NEXT_PUBLIC_CN_CHAT_HOME === '1' && (
-              <StudyNext
-                workspace={workspace}
-                progress={progress}
-                training={busy ? undefined : () => chat.show('training')}
-              />
             )}
           </Welcome>
         )}

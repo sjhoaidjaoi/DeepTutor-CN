@@ -376,7 +376,6 @@ function CatalogPanel({ extras, workspace, doubts, refresh, selection, select }:
       {!current.archived && (
         <LiveLesson
           key={'lesson/' + workspace + '/' + current.id}
-          progress={progress}
           workspace={workspace}
           course={current}
           active={!!(latest?.active || timed)}
@@ -475,6 +474,14 @@ function CatalogPanel({ extras, workspace, doubts, refresh, selection, select }:
   if (extras) {
     return (
       <StudyFrame
+        next={(catalog || error) && (!currentId || fresh) && (
+          <StudyNext
+            workspace={workspace}
+            progress={progress}
+            training={blocked || !currentId ? undefined : () => setPanel('training')}
+            openBank={() => setPanel('review')}
+          />
+        )}
         panel={panel}
         setPanel={setPanel}
         selector={picker}
@@ -550,9 +557,6 @@ function CatalogPanel({ extras, workspace, doubts, refresh, selection, select }:
                       课程管理
                     </button>
                   )
-                )}
-                {process.env.NEXT_PUBLIC_CN_CHAT_HOME === '1' && (catalog || error) && (
-                  <StudyNext workspace={workspace} />
                 )}
               </Welcome>
             </div>

@@ -22,7 +22,7 @@ import {
   Square,
   Trash2,
 } from 'lucide-react'
-import { study, streamLesson, type Course, type CourseProgress } from '@/lib/course-library'
+import { study, streamLesson, type Course } from '@/lib/course-library'
 import {
   ChatPane,
   Student,
@@ -33,7 +33,6 @@ import {
   displayName,
   useStudyChat,
 } from './StudyChat'
-import { StudyNext } from './StudyNext'
 import { TextbookMenu, courseBooks } from './TextbookMenu'
 import { VerificationCard } from './VerificationCard'
 import { enqueueCardDraft } from '@/components/student/cards/bridge'
@@ -57,7 +56,6 @@ type Step = { current: string; roles: string[]; model?: string }
 type Props = {
   workspace: string
   course: Course
-  progress?: CourseProgress
   draft: string
   setDraft: (text: string) => void
   busy: boolean
@@ -181,7 +179,6 @@ function Reply({ turn }: { turn: Turn }) {
 export function HomeDialog({
   workspace,
   course,
-  progress,
   draft,
   setDraft,
   busy,
@@ -590,11 +587,6 @@ export function HomeDialog({
                 <ArrowUpRight aria-hidden="true" />
               </button>
             </div>
-            <StudyNext
-              workspace={workspace}
-              progress={progress}
-              training={disabled ? undefined : () => chat?.show('training')}
-            />
           </div>
         )
       }

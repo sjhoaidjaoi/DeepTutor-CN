@@ -1,6 +1,8 @@
 'use client'
 
-import { useState } from 'react'
+import { useContext, useState } from 'react'
+import { HomeSurface } from './toolNavigation'
+import { DailyReviewContext } from './DailyReviewContext'
 import { useSearchParams } from 'next/navigation'
 import { activeWorkspaceId, workspaceIdOf } from '@/lib/workspace-scope'
 import { useDailyReview } from './useDailyReview'
@@ -23,6 +25,8 @@ export function ReviewHome() {
 function WorkspaceReview() {
   const { t } = useTranslation()
   const daily = useDailyReview()
+  const inline = useContext(HomeSurface)
+  const [saving, setSaving] = useState(false)
   const { summary, session, starting, start, refresh } = daily
   const error = daily.summaryError || daily.queueError
   const [revision, setRevision] = useState(0)
@@ -34,6 +38,9 @@ function WorkspaceReview() {
     daily.finish()
     setRevision(value => value + 1)
   }
+  const sessionView = session && (
+    <PracticeSession questions={session} onClose={completed} onSaving={setSaving} />
+  )
   const home = (
     <LearningShell
       title={t('Practice')}
@@ -52,9 +59,7 @@ function WorkspaceReview() {
       }
     >
       {session ? (
-        <div className="mt-8">
-          <PracticeSession questions={session} onClose={completed} />
-        </div>
+        <div className="mt-8">{sessionView}</div>
       ) : (
         <div className="mt-7 space-y-6">
           {error && <LearningErrorState message={error} onRetry={() => void daily.retry()} />}
@@ -151,5 +156,14 @@ function WorkspaceReview() {
       )}
     </LearningShell>
   )
+  if (inline && !importing) {
+    return (
+      <DailyReviewContext.Provider
+        value={{ ...daily, sessionView, saving, closeSession: completed }}
+      >
+        <CourseQuestions review={home} />
+      </DailyReviewContext.Provider>
+    )
+  }
   return summary && !session && !importing ? <CourseQuestions review={home} /> : home
 }
