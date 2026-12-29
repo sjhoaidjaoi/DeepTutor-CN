@@ -7,7 +7,7 @@ import { CurrentCourse, type CourseActions } from '../practice/materialActions'
 import Composer, { initialDraft, type Engine } from './Composer'
 import Player from './Player'
 import Generation from './Generation'
-import { ClassroomSeed } from './ClassroomBridge'
+import { ClassroomDrafts, ClassroomSeed } from './ClassroomBridge'
 import './classroom.css'
 
 import type { Job } from './job'
@@ -61,11 +61,17 @@ export function Lessons({ course, port }: { course: Course; port: CourseActions 
   const [engine, setEngine] = useState<Engine>()
   const [jobs, setJobs] = useState<Job[]>([])
   const seed = useContext(ClassroomSeed)
+  const drafts = useContext(ClassroomDrafts)
   const [draft, change] = useState(() => {
-    if (seed?.course !== course.id || port.workspace) return initialDraft
-    if (seed.exercise) return { ...initialDraft, practice: true, exercise: seed.exercise }
-    return { ...initialDraft, topic: seed.topic?.slice(0, 180) ?? '' }
+    if (port.workspace) return initialDraft
+    const previous = drafts?.get(course.id) ?? initialDraft
+    if (seed?.course !== course.id) return previous
+    if (seed.exercise) return { ...previous, practice: true, exercise: seed.exercise }
+    return { ...initialDraft, exercise: previous.exercise, topic: seed.topic?.slice(0, 180) ?? '' }
   })
+  useEffect(() => {
+    if (!port.workspace) drafts?.remember(course.id, draft)
+  }, [course.id, draft, drafts, port.workspace])
   const [current, show] = useState('')
   const [message, tell] = useState('')
   const [busy, setBusy] = useState(false)

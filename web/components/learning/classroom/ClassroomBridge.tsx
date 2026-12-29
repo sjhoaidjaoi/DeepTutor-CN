@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import type { Course, Material } from '@/lib/course-library'
 import type { CourseActions } from '../practice/materialActions'
 import { referencePages } from './references'
+import type { initialDraft } from './Composer'
 
 type Entry = { question: string } | { material: Material } | { book: string; page?: number }
 
@@ -15,6 +16,11 @@ type Seed = {
 
 const Bridge = createContext<{ port: CourseActions; open: (seed: Seed) => void } | null>(null)
 export const ClassroomSeed = createContext<Seed | null>(null)
+type Draft = typeof initialDraft
+export const ClassroomDrafts = createContext<{
+  get: (course: string) => Draft | undefined
+  remember: (course: string, draft: Draft) => void
+} | null>(null)
 
 // Only the current workspace holds the draft. No raw question or file details in the URL.
 export function ClassroomBridge({
@@ -25,6 +31,17 @@ export function ClassroomBridge({
   children: ReactNode
 }) {
   const [seed, setSeed] = useState<Seed | null>(null)
+  // Only live for this mounted personal workspace. Do not put draft text in
+  // visit records, URLs or browser storage.
+  const [drafts] = useState(() => {
+    const byCourse = new Map<string, Draft>()
+    return {
+      get: (course: string) => byCourse.get(course),
+      remember: (course: string, draft: Draft) => {
+        byCourse.set(course, draft)
+      },
+    }
+  })
   if (seed && port && (port.workspace || port.locked || port.current?.id !== seed.course)) {
     setSeed(null)
   }
@@ -45,7 +62,9 @@ export function ClassroomBridge({
   return (
     <Bridge.Provider value={local ? { port, open: setSeed } : null}>
       <ClassroomSeed.Provider value={local && seed?.course === port.current?.id ? seed : null}>
-        {children}
+        <ClassroomDrafts.Provider value={local ? drafts : null}>
+          {children}
+        </ClassroomDrafts.Provider>
       </ClassroomSeed.Provider>
     </Bridge.Provider>
   )

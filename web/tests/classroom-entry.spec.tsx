@@ -89,3 +89,30 @@ it('opens only on an explicit action and never puts a question in the URL', () =
     expect(screen.queryByText('用此问题生成课堂')).toBeNull()
   }
 })
+
+it('restores only the current course draft on return, without storing the question between visits', async () => {
+  vi.stubGlobal('location', { origin: 'http://127.0.0.1:19066', hash: '#classroom' })
+  vi.mocked(study).mockResolvedValue({ jobs: [], engine: 'ready' })
+  const view = (id: string, visible = true) => (
+    <ClassroomBridge port={port}>
+      {visible && <Lessons key={id} course={{ ...course, id }} port={port} />}
+    </ClassroomBridge>
+  )
+  const root = render(view('first'))
+  await screen.findByText(/还没有课堂/)
+  fireEvent.change(screen.getByLabelText('课堂主题'), { target: { value: '未发出的草稿' } })
+  root.rerender(view('first', false))
+  root.rerender(view('other'))
+  await screen.findByText(/还没有课堂/)
+  expect(screen.getByLabelText('课堂主题')).toHaveValue('')
+  root.rerender(view('first'))
+  await screen.findByText(/还没有课堂/)
+  expect(screen.getByLabelText('课堂主题')).toHaveValue('未发出的草稿')
+  expect(
+    vi.mocked(study).mock.calls.every(args => (args[2] as { action: string }).action === 'list')
+  ).toBe(true)
+  root.unmount()
+  render(view('first'))
+  await screen.findByText(/还没有课堂/)
+  expect(screen.getByLabelText('课堂主题')).toHaveValue('')
+})

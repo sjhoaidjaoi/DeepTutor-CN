@@ -177,3 +177,35 @@ it('discards proposed adjustments without saving a new version or starting any t
     'resume',
   ])
 })
+
+it('reads a ready plan once when the panel opens without starting the timer', async () => {
+  const call = vi.mocked(study).mockClear().mockResolvedValueOnce(initial)
+  const view = (open: boolean) => <CourseTraining workspace="w" id="course" restorePlan={open} />
+  const { rerender } = render(view(false))
+  expect(call).not.toHaveBeenCalled()
+  rerender(view(true))
+  expect(await screen.findByRole('button', { name: /Start timed/ })).toBeEnabled()
+  rerender(view(false))
+  rerender(view(true))
+  await act(async () => {
+    await new Promise(resolve => setTimeout(resolve, 5))
+  })
+  expect(call).toHaveBeenCalledTimes(1)
+  expect(call.mock.lastCall?.[2]).toMatchObject({ action: 'resume' })
+})
+
+it('keeps a handoff draft instead of loading saved settings over it', async () => {
+  const call = vi.mocked(study).mockClear()
+  const actions = createRef<TrainingActions>()
+  const view = (open: boolean) => (
+    <CourseTraining workspace="w" id="course" actions={actions} restorePlan={open} />
+  )
+  const { rerender } = render(view(false))
+  act(() => actions.current?.chooseBudget(30))
+  rerender(view(true))
+  await act(async () => {
+    await new Promise(resolve => setTimeout(resolve, 5))
+  })
+  expect(screen.getByLabelText('Minutes')).toHaveValue(30)
+  expect(call).not.toHaveBeenCalled()
+})

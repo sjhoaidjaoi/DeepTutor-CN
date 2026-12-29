@@ -31,6 +31,7 @@ export function CourseTraining({
   id,
   courseRevision,
   restoreTimer,
+  restorePlan,
   actions,
   onProgress,
   sources = [],
@@ -39,6 +40,7 @@ export function CourseTraining({
   id: string
   courseRevision?: number
   restoreTimer?: boolean
+  restorePlan?: boolean
   actions?: Ref<TrainingActions>
   onProgress?: (value: Session) => void
   sources?: Source[]
@@ -62,10 +64,10 @@ export function CourseTraining({
     if (!busy && !session && !dirty) void send('resume')
   })
   useEffect(() => {
-    if (!restoreTimer) return
+    if (!restoreTimer && !restorePlan) return
     const timer = window.setTimeout(restore, 0)
     return () => window.clearTimeout(timer)
-  }, [restoreTimer])
+  }, [restoreTimer, restorePlan])
   const active = session?.active
   const run = session?.execution
   const pending = useRef(false)

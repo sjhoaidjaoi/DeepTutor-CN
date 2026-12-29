@@ -449,6 +449,7 @@ function CatalogPanel({ extras, workspace, doubts, refresh, selection, select }:
           key={workspace + '/' + current.id}
           courseRevision={current.revision}
           restoreTimer={timed || current.timed_attempt}
+          restorePlan={panel === 'training' && progress?.queue?.state === 'ready'}
           actions={training}
           onProgress={record}
           id={current.id}
