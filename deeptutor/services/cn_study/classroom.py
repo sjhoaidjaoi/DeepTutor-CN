@@ -27,6 +27,17 @@ class Unavailable(Exception):
     pass
 
 
+VISITS = """
+CREATE TABLE IF NOT EXISTS classroom_visits(
+ owner TEXT NOT NULL, course_id TEXT NOT NULL, request TEXT NOT NULL,
+ stage TEXT NOT NULL, opened_ms INTEGER,
+ PRIMARY KEY(owner, course_id),
+ FOREIGN KEY(owner,course_id,request) REFERENCES classroom_jobs(owner,course_id,request)
+ ON DELETE CASCADE
+)
+"""
+
+
 def call(path, payload=None):
     try:
         headers = {"Origin": ORIGIN}
@@ -35,6 +46,8 @@ def call(path, payload=None):
         with httpx.Client(base_url=ORIGIN, trust_env=False, timeout=45) as client:
             response = client.get(path) if payload is None else client.post(
                 path, json=payload, headers=headers)
+            if path.startswith("/api/stage-meta/") and response.status_code == 404:
+                raise LookupError
             response.raise_for_status()
             data = response.json()
             if not isinstance(data, dict) or data.get("success") is False:
@@ -79,6 +92,7 @@ def check(db, scope):
     team._guard_independent(db, scope[0])
     team._guard(db, *scope)
     db.execute(SCHEMA)
+    db.execute(VISITS)
     db.execute("UPDATE classroom_jobs SET status='unknown' WHERE owner=? AND course_id=? "
                "AND status='starting' AND created<?", (*scope, int(time.time())-120))
     return row
@@ -89,8 +103,49 @@ def history(store, cid):
     with store.write() as db:
         check(db, scope)
         return [dict(row) for row in db.execute(
-            "SELECT request,topic,book,page,created,status,progress,stage FROM classroom_jobs "
-            "WHERE owner=? AND course_id=? ORDER BY created DESC", scope)]
+            "SELECT j.request,j.topic,j.book,j.page,j.created,j.status,j.progress,j.stage,v.opened_ms "
+            "FROM classroom_jobs j LEFT JOIN classroom_visits v "
+            "ON (j.owner,j.course_id,j.request,j.stage)=(v.owner,v.course_id,v.request,v.stage) "
+            "AND j.status='succeeded' WHERE j.owner=? AND j.course_id=? "
+            "ORDER BY j.created DESC,j.rowid DESC", scope)]
+
+
+def opened(store, cid, request, stage):
+    """Record a loaded player, keeping one course-local pointer and no question content."""
+    key = store.owner, cid, request, stage
+    opened_ms = time.time_ns() // 1_000_000
+
+    def verify(db):
+        check(db, key[:2])
+        if not db.execute(
+            "SELECT 1 FROM classroom_jobs WHERE owner=? AND course_id=? AND request=? "
+            "AND stage=? AND status='succeeded'", key
+        ).fetchone():
+            raise LookupError
+
+    if not IDENTIFIER.fullmatch(stage):
+        raise ValueError
+    with store.write() as db:
+        verify(db)
+    # Keep engine I/O outside the write transaction. A slow earlier tab cannot
+    # supersede a later visit, and a removed course cannot revive a stale link.
+    try:
+        meta = call(f"/api/stage-meta/{stage}")
+        if meta.get("isOwner") is not True and meta.get("isPublic") is not True:
+            raise LookupError
+    except LookupError:
+        with store.write() as db:
+            db.execute("UPDATE classroom_visits SET opened_ms=NULL WHERE owner=? AND course_id=? "
+                       "AND request=? AND stage=? AND opened_ms<=?", (*key, opened_ms))
+        raise
+    with store.write() as db:
+        verify(db)
+        db.execute(
+            "INSERT INTO classroom_visits(owner,course_id,request,stage,opened_ms) VALUES(?,?,?,?,?) "
+            "ON CONFLICT(owner,course_id) DO UPDATE SET request=excluded.request, "
+            "stage=excluded.stage,opened_ms=excluded.opened_ms "
+            "WHERE opened_ms IS NULL OR opened_ms<=excluded.opened_ms", (*key, opened_ms))
+    return opened_ms
 
 
 def practice(store, cid, request, book, page):

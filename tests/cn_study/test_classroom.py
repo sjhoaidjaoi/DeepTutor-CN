@@ -170,3 +170,90 @@ def test_personal_api_guard(flow, monkeypatch):
     monkeypatch.setattr(routes, "current_workspace_id", lambda: "")
     monkeypatch.setattr(routes, "get_current_user", lambda: SimpleNamespace(id="student"))
     assert client.post(path, json=body, headers=headers).status_code == 403
+
+def _complete(key, replies, stage):
+    replies.extend([{"jobId": "j"}, dict(jobId="j", status="succeeded", progress=100,
+                                         result=dict(classroomId=stage))])
+    c.start(*key, "测试主题")
+    c.refresh(*key)
+
+
+def test_last_opened_is_a_course_scoped_pointer(bridge, monkeypatch):
+    key, replies, calls = bridge
+    store, cid, request = key
+    _complete(key, replies, "first")
+    new = store, cid, uuid4().hex
+    _complete(new, replies, "second")
+    assert all(row["opened_ms"] is None for row in c.history(store, cid))
+    with pytest.raises(LookupError):
+        c.opened(*new, "first")
+    with pytest.raises(ValueError):
+        c.opened(*new, "../not-valid")
+    assert len(calls) == 4
+    replies.extend([{"isOwner": True}, {"isOwner": True}])
+    stamp = c.opened(*key, "first")
+    assert calls[-1] == ("/api/stage-meta/first", None)
+    recent, older = c.history(store, cid)
+    assert older["request"] == request and older["opened_ms"] == stamp
+    assert recent["opened_ms"] is None
+    other = store.course_change("", 0, "create", dict(course="对照", term=""))
+    with pytest.raises(LookupError):
+        c.opened(store, other, request, "first")
+    for who, scope in [("other", ""), ("local-admin", "different")]:
+        with pytest.raises(LookupError):
+            c.opened(DoubtStore(store.path.parent, who, None, scope), cid, request, "first")
+    # The response from an earlier visit can arrive late.
+    monkeypatch.setattr(c.time, "time_ns", lambda: (stamp - 1) * 1_000_000)
+    c.opened(*new, "second")
+    assert [r["opened_ms"] for r in c.history(store, cid)] == [None, stamp]
+    with store.read() as db:
+        rows = db.execute("SELECT * FROM classroom_visits").fetchall()
+        assert len(rows) == 1
+        assert set(rows[0].keys()) == {"owner", "course_id", "request", "stage", "opened_ms"}
+
+
+def test_no_bookmark_for_previews_or_missing_stages(bridge):
+    key, replies, calls = bridge
+    replies.append({"jobId": "j"})
+    c.start(*key, "课程")
+    with pytest.raises(LookupError):
+        c.opened(*key, "preview")
+    assert len(calls) == 1
+    replies.extend([dict(jobId="j", status="succeeded", progress=100,
+                         result=dict(classroomId="one")), {"isOwner": True},
+                    c.Unavailable(), LookupError()])
+    c.refresh(*key)
+    stamp = c.opened(*key, "one")
+    with pytest.raises(c.Unavailable):
+        c.opened(*key, "one")
+    assert c.history(*key[:2])[0]["opened_ms"] == stamp
+    with pytest.raises(LookupError):
+        c.opened(*key, "one")
+    assert c.history(*key[:2])[0]["opened_ms"] is None
+
+
+def test_opened_route_checks_origin_scope_and_job(flow, bridge, monkeypatch):
+    from types import SimpleNamespace
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from deeptutor.api.routers import classroom as routes
+
+    key, replies, _ = bridge
+    key = flow.store, flow.cid, str(uuid4())
+    _complete(key, replies, "stage")
+    app = FastAPI()
+    app.include_router(routes.create_router(lambda _: flow.store))
+    client = TestClient(app)
+    path = f"/cn/v1/courses/{flow.cid}/classroom"
+    command = dict(action="opened", request=key[2], stage="stage")
+    headers = {"Origin": routes.LOCAL}
+    monkeypatch.setenv("DEEPTUTOR_CN_CLASSROOM", "1")
+    monkeypatch.setattr(routes, "current_workspace_id", lambda: "")
+    monkeypatch.setattr(routes, "get_current_user", lambda: SimpleNamespace(id="local-admin"))
+    assert client.post(path, json=command).status_code == 403
+    assert client.post(path, json=dict(command, stage="wrong"), headers=headers).status_code == 404
+    assert client.post(path, json=dict(command, stage="../bad"), headers=headers).status_code == 422
+    replies.append({"isOwner": True})
+    result = client.post(path, json=command, headers=headers)
+    assert result.json() == {"opened_ms": c.history(*key[:2])[0]["opened_ms"]}
+    assert result.json()["opened_ms"] > 0

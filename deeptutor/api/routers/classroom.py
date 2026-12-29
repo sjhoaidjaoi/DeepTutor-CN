@@ -17,8 +17,9 @@ LOCAL = "http://127.0.0.1:19066"
 
 class Command(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-    action: Literal["practice", "list", "start", "refresh", "mistakes"]
+    action: Literal["practice", "list", "start", "refresh", "mistakes", "opened"]
     request: UUID | None = None
+    stage: str = Field(default="", pattern="^[a-zA-Z0-9_-]{1,128}$")
     topic: str = Field(default="", max_length=180)
     book: str = Field(default="", pattern="^(?:[a-f0-9]{32})?$")
     page: int = Field(default=0, ge=0, le=100000, strict=True)
@@ -38,6 +39,8 @@ def create_router(resolve):
         try:
             if payload.action != "list" and not payload.request:
                 raise ValueError
+            if payload.action == "opened":
+                return {"opened_ms": classroom.opened(store, course_id, key, payload.stage)}
             if payload.action == "start":
                 if not classroom.model_enabled():
                     raise HTTPException(503, "MODEL_DISABLED")
