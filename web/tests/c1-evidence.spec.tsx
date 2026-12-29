@@ -175,3 +175,34 @@ it.each([
     expect(screen.getByText(/course attempts/i)).toHaveTextContent('0 passed independently · 0 awaiting review · 1 other responses')
   }
 })
+
+it('keeps an incorrect first result visible while inspecting evidence without writing', () => {
+  const row = { ...attempt, reason: 'incorrect', grade: 'incorrect', answer: '9',
+    item_version: 2, timeline: [{ kind: 'submit', at: 15 }] }
+  const update = vi.fn()
+  render(<C1Evidence session={{ history: [row] } as Session} preview={() => null} update={update} />)
+  const verdict = screen.getByRole('status')
+  expect(verdict).toHaveTextContent(/answer did not match/i)
+  expect(verdict).toHaveTextContent(/correct the error/i)
+  expect(screen.getByText('9')).not.toBeVisible()
+  fireEvent.click(screen.getByText(/Details ·/))
+  expect(screen.getByText('9')).toBeVisible()
+  fireEvent.click(screen.getAllByText(/./, { selector: 'summary' })[1])
+  expect(screen.getByRole('list')).toBeVisible()
+  expect(screen.queryByRole('button', { name: /pass|mark correct/i })).toBeNull()
+  expect(update).not.toHaveBeenCalled()
+})
+
+it('shows the next window or exhausted bank without suggesting an impossible retest', () => {
+  const row = { ...attempt, goal: 'stack', reason: 'too_soon', eligible: false }
+  const view = (unseen: string[]) => <C1Evidence
+    session={{ history: [row], objectives: { stack: {
+      conditions: [], days: 0, multi_condition: false, counterexample: false, next_ms: 60000, unseen,
+    } } as Session['objectives'] } as Session}
+    preview={() => null} update={vi.fn()} />
+  const { rerender } = render(view(['pop']))
+  expect(screen.getByRole('status')).toHaveTextContent(/Next window opens/)
+  rerender(view([]))
+  expect(screen.getByRole('status')).toHaveTextContent(/no unseen conditions remain/i)
+  expect(screen.queryByText(/choose an unseen variant/i)).toBeNull()
+})

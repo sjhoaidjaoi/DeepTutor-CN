@@ -311,6 +311,20 @@ export function CourseTraining({
       {session && (
         <>
           <p className="text-xs text-muted-foreground">{t('study.pilotNote')}</p>
+          {!active && (
+            <C1Evidence
+              session={session}
+              update={(action, row, reason) => void send(action, '', row, reason)}
+              preview={row => {
+                const source = sources.find(s => s.id === row.citation_id)
+                return row.source_invalid || (row.citation_id && !source) ? (
+                  <p>{t('study.unavailable')}</p>
+                ) : (
+                  source?.preview
+                )
+              }}
+            />
+          )}
           {!active && <C1Progress session={session} goal={goal} />}
           <C2Execution
             session={session}
@@ -447,7 +461,7 @@ export function CourseTraining({
               )}
             </>
           )}
-          {active ? (
+          {active && (
             masked ? null : (
               <form
                 className="space-y-3 rounded-xl border border-border bg-card p-4"
@@ -519,19 +533,6 @@ export function CourseTraining({
                 </div>
               </form>
             )
-          ) : (
-            <C1Evidence
-              session={session}
-              update={(action, row, reason) => void send(action, '', row, reason)}
-              preview={row => {
-                const source = sources.find(s => s.id === row.citation_id)
-                return row.source_invalid || (row.citation_id && !source) ? (
-                  <p>{t('study.unavailable')}</p>
-                ) : (
-                  source?.preview
-                )
-              }}
-            />
           )}
         </>
       )}
