@@ -138,6 +138,8 @@ it.each([
     prefs: { ...prefs, goal, locked: [task] },
   }).mockResolvedValueOnce(initial)
   load('Resume saved plan')
+  await screen.findByRole('button', { name: /Start timed/ })
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
   const select = await screen.findByRole('combobox', { name: 'Training goal' })
   expect(select).toHaveValue(goal)
   fireEvent.change(select, { target: { value: '' } })
@@ -284,4 +286,52 @@ it('rejects blank answers and ignores Enter while choosing text with an input me
   expect(fireEvent.keyDown(input, { key: 'Enter' })).toBe(true)
   await act(async () => fireEvent.click(submit))
   expect(call.mock.lastCall?.[2]).toMatchObject({ action: 'submit', answer: 'EMPTY' })
+})
+
+it('keeps custom minute limits alongside preset choices and does not write on expansion', async () => {
+  const call = vi.mocked(study).mockClear().mockResolvedValueOnce(initial)
+  render(<CourseTraining workspace="w" id="course" />)
+  const minutes = screen.getByLabelText('Minutes')
+  const plan = screen.getByText('Plan review')
+  expect(minutes).toHaveValue(15)
+  for (const value of [10, 20, 30, 45]) {
+    const button = screen.getByRole('button', { name: new RegExp('^' + value + ' ') })
+    fireEvent.click(button)
+    expect(button).toHaveAttribute('aria-pressed', 'true')
+    expect(minutes).toHaveValue(value)
+  }
+  for (const value of [0, 1.5, 181, 1, 180]) {
+    fireEvent.change(minutes, { target: { value } })
+    expect(plan).toHaveProperty('disabled', ![1, 180].includes(value))
+  }
+  fireEvent.change(screen.getByLabelText(/deadline/i), { target: { value: '2030-02-03T18:04' } })
+  expect(call).not.toHaveBeenCalled()
+  await act(async () => fireEvent.click(plan))
+  expect(call.mock.lastCall?.[2]).toMatchObject({
+    action: 'plan', minutes: 180, deadline_ms: new Date('2030-02-03T18:04').getTime(),
+  })
+  expect(screen.getByText(/No reference.*180.*2030-02-03 18:04/)).toBeVisible()
+  const settings = screen.getByRole('button', { name: 'Settings' })
+  expect(minutes).not.toBeVisible()
+  fireEvent.click(settings)
+  expect(minutes).toBeVisible()
+  fireEvent.click(settings)
+  expect(call).toHaveBeenCalledTimes(1)
+})
+
+it('opens the missing goal on a classroom handoff without starting an attempt', () => {
+  const ref = createRef<TrainingActions>()
+  const call = vi.mocked(study).mockClear()
+  render(<CourseTraining workspace="w" id="course" actions={ref}
+    sources={[{id:'ref', label:'Chapter 2 · page 3', preview:null}]} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+  act(() => ref.current?.chooseReference('ref', { goal: '', minutes: 10 }))
+  expect(screen.getByLabelText('Training goal')).toBeVisible()
+  expect(screen.getByLabelText('Training goal')).toHaveAttribute('aria-invalid', 'true')
+  expect(screen.getByText('Plan review')).toBeDisabled()
+  fireEvent.change(screen.getByLabelText('Training goal'), { target: { value: 'stack' } })
+  expect(screen.getByText('Plan review')).toBeEnabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+  expect(screen.getByText(/Chapter 2 · page 3.*Stack.*10/)).toBeVisible()
+  expect(call).not.toHaveBeenCalled()
 })
