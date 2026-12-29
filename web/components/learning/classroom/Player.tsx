@@ -52,6 +52,7 @@ export default function Player({
         <button
           className="maic-create"
           disabled={busy || port.busy || port.locked || (missing && !source)}
+          aria-describedby={missing && !source ? 'maic-missing-source' : undefined}
           onClick={() =>
             port.open('training', source ? { id: source.id, goal: '', minutes: 10 } : undefined)
           }
@@ -61,7 +62,7 @@ export default function Player({
       </div>
       <small>同步错题为可选操作，只加入课程疑问，不改变复测成绩。可直接进入复测。</small>
       {missing && (
-        <label>
+        <label id="maic-missing-source">
           原教材页不可用，请重新选择
           <select
             aria-label="重新选择训练来源"

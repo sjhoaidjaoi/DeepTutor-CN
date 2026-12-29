@@ -107,6 +107,7 @@ it('opens the missing goal on a classroom handoff without starting an attempt', 
   expect(screen.getByLabelText('Training goal')).toBeVisible()
   expect(screen.getByLabelText('Training goal')).toHaveAttribute('aria-invalid', 'true')
   expect(screen.getByText('Plan review')).toBeDisabled()
+  expect(screen.getByText('Plan review')).toHaveAccessibleDescription('Choose one goal')
   fireEvent.change(screen.getByLabelText('Training goal'), { target: { value: 'stack' } })
   expect(screen.getByText('Plan review')).toBeEnabled()
   fireEvent.click(screen.getByRole('button', { name: 'Settings' }))

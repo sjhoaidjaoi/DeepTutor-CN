@@ -47,6 +47,13 @@ export function TrainingSettings({
   const source = sources.find(s => s.id === citation)
   const needsGoal = !!citation && !goal
   const badTime = !Number.isInteger(minutes) || minutes < 1 || minutes > 180
+  const reason = invalid
+    ? t('study.unavailable')
+    : needsGoal
+      ? t('study.pickGoal')
+      : badTime
+        ? t('study.minutes') + ' · 1–180'
+        : ''
   const label = (key: string) =>
     t(
       key === 'binary' ? 'study.topicBinary' : key === 'stack' ? 'study.topicStack' : 'study.' + key
@@ -158,7 +165,6 @@ export function TrainingSettings({
             />
           </label>
         </div>
-        {badTime && <p role="alert">{t('study.minutes')} · 1–180</p>}
         {saved && (
           <label className="flex items-center gap-2 text-sm">
             <input
@@ -170,6 +176,15 @@ export function TrainingSettings({
           </label>
         )}
       </div>
+      {reason && (
+        <p
+          id={panel + '-reason'}
+          role={badTime ? 'alert' : undefined}
+          className="text-sm text-muted-foreground"
+        >
+          {reason}
+        </p>
+      )}
       {(expanded || needsPlan) && (
         <div className="flex flex-wrap gap-2">
           <button
@@ -179,6 +194,7 @@ export function TrainingSettings({
                 : button
             }
             disabled={invalid || needsGoal || badTime}
+            aria-describedby={reason ? panel + '-reason' : undefined}
             onClick={() => send('plan')}
           >
             {t('study.plan')}

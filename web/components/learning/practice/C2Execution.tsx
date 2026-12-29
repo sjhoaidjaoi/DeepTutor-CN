@@ -1,6 +1,6 @@
 'use client'
 
-import { type ReactNode, useEffect, useEffectEvent, useState } from 'react'
+import { type ReactNode, useEffect, useEffectEvent, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Execution, Session } from '@/lib/course-library'
 
@@ -23,7 +23,7 @@ function Clock({ run, elapsed, left }: { run: Execution; elapsed: number; left: 
     <div className="flex flex-wrap items-center gap-x-5 gap-y-2 tabular-nums">
       <div>
         <span className={subtle}>{t('c2.remaining')}</span>
-        <strong className="block text-2xl tracking-tight" role="timer">
+        <strong className="block text-2xl tracking-tight" role="timer" aria-label={t('c2.remaining')} aria-live="off">
           {duration(left, true)}
         </strong>
       </div>
@@ -79,6 +79,7 @@ function TimedExecution({
 }: ExecutionProps & { run: Execution }) {
   const { t } = useTranslation()
   const [elapsed, setElapsed] = useState(0)
+  const tasksId = useId()
   const active = run.state === 'running' || run.state === 'paused'
   const ticking = active || run.state === 'ready'
   const deadline = run.deadline_remaining_ms ?? Infinity
@@ -191,7 +192,7 @@ function TimedExecution({
               >
                 <span className="min-w-0 flex-[1_1_9rem] text-sm [overflow-wrap:anywhere]">
                   {i + 1}. {t('study.' + key)}
-                  <span className={'block ' + subtle}>
+                  <span id={tasksId + '-' + key} className={'block ' + subtle}>
                     {session.minutes[key]} {t('study.unit')}
                     {!canStart(key) &&
                       ' · ' +
@@ -207,6 +208,7 @@ function TimedExecution({
                 <button
                   className={first === key ? primary : btn}
                   aria-label={t('c2.begin') + ' · ' + t('study.' + key)}
+                  aria-describedby={tasksId + '-' + key}
                   disabled={disabled || !canStart(key)}
                   onClick={() => send('begin', key)}
                 >

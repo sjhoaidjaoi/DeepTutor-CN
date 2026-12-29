@@ -61,7 +61,8 @@ export function LessonHistory({
             {j.status === 'running' && (
               <span>
                 {' '}
-                {j.progress}% <progress value={j.progress} max={100} />
+                {j.progress}%{' '}
+                <progress aria-label={j.topic + '生成进度'} value={j.progress} max={100} />
               </span>
             )}
           </div>

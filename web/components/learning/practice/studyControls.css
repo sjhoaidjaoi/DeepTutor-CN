@@ -1,0 +1,89 @@
+/* Restrict shared control sizes and feedback to the student study surfaces. */
+:is(.maic-shell, [data-study-training], [data-study-review], .daily-next) {
+  --study-control-radius: 10px;
+  --study-control-height: 40px;
+  --study-panel-radius: 16px;
+  overflow-wrap: anywhere;
+}
+:is(.maic-shell, [data-study-training], [data-study-review], .daily-next)
+  :is(button, [data-next-action], select, input[type="number"], input[type="datetime-local"]) {
+  max-width: 100%;
+  min-height: var(--study-control-height);
+  border-radius: var(--study-control-radius);
+  line-height: 1.4;
+}
+:is(.maic-shell, [data-study-training], [data-study-review], .daily-next)
+  :is(button:disabled, select:disabled) {
+  cursor: not-allowed;
+  opacity: .58;
+}
+:is(.maic-shell, [data-study-training], [data-study-review], .daily-next)
+  :is(.maic-create, button.bg-primary, [data-next-action]) {
+  min-height: 42px;
+  font-weight: 600;
+  justify-content: center;
+}
+:is(.maic-shell, [data-study-training], [data-study-review], .daily-next)
+  :is(button.bg-primary, .maic-create):enabled:hover {
+  opacity: .92;
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.maic-shell form,
+.maic-shell .maic-resume,
+[data-study-training] > :is(section,div.bg-card),
+[data-study-review] > section,
+.daily-next > div {
+  border-radius: var(--study-panel-radius);
+  box-shadow: 0 2px 6px rgb(15 23 42 / .04);
+}
+:is(.maic-shell, [data-study-training], [data-study-review], .daily-next)
+  [role="alert"]:not(:empty) {
+  border: 1px solid color-mix(in srgb, var(--destructive) 28%, transparent);
+  border-radius: var(--study-control-radius);
+  background: color-mix(in srgb, var(--destructive) 5%, var(--card));
+  color: var(--foreground);
+  padding: 10px 12px;
+  line-height: 1.6;
+}
+:is(.maic-shell, .home-tool-bar, .study-nav, [data-study-tools], .daily-next, [data-study] dialog)
+  :is(button, a, select, input, textarea, summary):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  scroll-margin-block: 12px;
+}
+.maic-shell > .maic-row > label {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+.maic-shell > .maic-row > label select {
+  flex: 1 1 140px;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.maic-shell :is(.maic-fields, .maic-fields label, article > div, .maic-row) {
+  min-width: 0;
+  max-width: 100%;
+}
+.maic-shell [role="alert"] { margin-block: 12px; }
+.maic-shell [role="status"]:empty { display: none; }
+[data-study] dialog [data-study-training] { scroll-margin-block: 12px; }
+[data-study] dialog :is(input, textarea), .maic-shell textarea {
+  scroll-margin-block: 24px;
+}
+@media (max-width: 600px) {
+  .home-tool-frame .sv-inline .sv-body[data-area="classroom"] {
+    padding: 14px var(--tool-pad) 30px;
+  }
+  .maic-shell > .maic-row > label { flex-basis: 100%; }
+  .maic-shell .maic-resume .maic-create { width:100%; }
+  .maic-shell .maic-actions { gap:8px; }
+  .maic-shell :is(textarea, select), [data-study-training] :is(input,select) { font-size: 16px; }
+  .daily-next > div > div:first-child { flex-wrap:wrap; }
+  .daily-next [data-next-action] { padding-inline: 12px; }
+}
+@media (max-height: 520px) {
+  [data-study] dialog { max-height: 94dvh; }
+  [data-study] dialog > div { max-height: 92dvh; }
+  [data-study-tools] { max-height: calc(100dvh - 108px); }
+}

@@ -1,6 +1,6 @@
 'use client'
 
-import { useContext, useState, type ReactNode } from 'react'
+import { useContext, useId, useState, type ReactNode } from 'react'
 import { HomeSurface } from './toolNavigation'
 import { DailyReviewContext, ReviewSurface, type DailyReview } from './DailyReviewContext'
 import { useSearchParams } from 'next/navigation'
@@ -95,6 +95,16 @@ function ReviewContent({
   const { summary, starting, start } = daily
   const error = daily.summaryError || daily.queueError
   const notice = daily.notice || importNotice
+  const reasonId = useId()
+  const reason = locked
+    ? '请先结束当前训练，再开始今日复习。'
+    : panelImport || importing
+      ? t('Close import')
+      : starting || (!summary && !error)
+        ? t('Loading…')
+        : !summary?.due && !error && !notice
+          ? t('You are caught up. Come back when your next reviews are due.')
+          : ''
   const action = (
     <button
       type="button"
@@ -108,7 +118,7 @@ function ReviewContent({
     </button>
   )
   const content = (
-    <div className={embedded ? 'space-y-4' : 'mt-7 space-y-6'}>
+    <div data-study-review="" className={embedded ? 'space-y-4' : 'mt-7 space-y-6'}>
       {error && (
         <LearningErrorState
           message={error}
@@ -116,7 +126,7 @@ function ReviewContent({
         />
       )}
       {notice && (
-        <p role="status" className="flex items-center gap-2 text-sm text-emerald-600">
+        <p id={reasonId+'-notice'} role="status" className="flex items-center gap-2 text-sm text-emerald-600">
           <Check size={16} />
           {notice}
         </p>
@@ -148,7 +158,7 @@ function ReviewContent({
           }
         >
           <div>
-            <div className="flex items-baseline gap-3">
+            <div id={reasonId+'-count'} className="flex items-baseline gap-3">
               <span
                 className={
                   'font-semibold tracking-tight tabular-nums ' +
@@ -164,9 +174,9 @@ function ReviewContent({
                 {t('Mastered questions leave this round and return when your next review is due.')}
               </p>
             )}
-            {locked && (
-              <p className="mt-2 text-sm text-muted-foreground">
-                请先结束当前训练，再开始今日复习。
+            {reason && (
+              <p id={reasonId} className="mt-2 text-sm text-muted-foreground">
+                {reason}
               </p>
             )}
           </div>
@@ -174,6 +184,7 @@ function ReviewContent({
             type="button"
             onClick={() => void start()}
             data-review-start
+            aria-describedby={reason ? reasonId : notice ? reasonId+'-notice' : reasonId+'-count'}
             disabled={
               locked || starting || !summary?.due || !!daily.notice || panelImport || importing
             }

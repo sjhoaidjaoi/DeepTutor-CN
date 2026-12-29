@@ -162,6 +162,9 @@ it('offers the question bank even without a course or tasks', async () => {
   mount(undefined, 0, true)
   fireEvent.click(await screen.findByRole('button', { name: '查看题库' }))
   expect(await screen.findByRole('dialog', { name: '题库与今日复习' })).toBeVisible()
+  const start = screen.getByRole('button', { name: "Start today's review" })
+  expect(start).toBeDisabled()
+  expect(start).toHaveAccessibleDescription(/caught up/i)
   expect(queue).not.toHaveBeenCalled()
 })
 it('shows retry instead of zero and handles a stale empty queue', async () => {

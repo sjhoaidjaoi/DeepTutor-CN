@@ -178,7 +178,7 @@ export function Lessons({ course, port }: { course: Course; port: CourseActions 
     const timer = setTimeout(() => void send('refresh', { request: pending.request }), 4500)
     return () => clearTimeout(timer)
   }, [pending, busy, message, send, engine, selected])
-  const feedback = <div role="status">{message || notice}</div>
+  const feedback = <div role={message ? 'alert' : 'status'}>{message || notice}</div>
   if (selected)
     return (
       <Player

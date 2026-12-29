@@ -66,6 +66,7 @@ it('falls back to the list when a stored stage is missing and does not reopen it
   fireEvent.click(await screen.findByText('继续上次课堂'))
   fireEvent.load(screen.getByTitle('OpenMAIC 互动课堂'))
   expect(await screen.findByText(/这节课堂已失效/)).toBeVisible()
+  expect(screen.getByRole('alert')).toHaveTextContent('请刷新记录')
   expect(screen.queryByTitle('OpenMAIC 互动课堂')).toBeNull()
   expect(screen.queryByText('继续上次课堂')).toBeNull()
   expect(screen.getByText('进入课堂').closest('article')).toHaveTextContent('最新课堂')

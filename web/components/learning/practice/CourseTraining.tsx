@@ -198,7 +198,7 @@ export function CourseTraining({
       <TrainingPlan session={session} preview={preview} newRound={newRound} send={send} />
     ))
   return (
-    <fieldset disabled={busy} className="min-w-0 space-y-3">
+    <fieldset data-study-training="" disabled={busy} className="min-w-0 space-y-3">
       {!active && (
         <TrainingSettings
           values={{ citation, goal, minutes, deadline, newRound }}

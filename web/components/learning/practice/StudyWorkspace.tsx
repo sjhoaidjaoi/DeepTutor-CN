@@ -17,6 +17,7 @@ import {
 import { MaterialTabs } from './MaterialTabs'
 import { ClassroomBridge } from '../classroom/ClassroomBridge'
 import './workspace.css'
+import './studyControls.css'
 
 function Loading() {
   return (

@@ -289,6 +289,9 @@ it('keeps blocked, over-budget and expired tasks disabled even with an old start
   const start = screen.getAllByRole('button', { name: /Start timed/ })
   expect(start.map(button => button.hasAttribute('disabled'))).toEqual([true, true, false])
   expect(screen.getByText(/Prerequisite unmet/)).toBeVisible()
+  expect(start[0]).toHaveAccessibleDescription(/Prerequisite unmet/)
+  expect(start[1]).toHaveAccessibleDescription(/Longer than the available time/)
+  expect(screen.getByRole('timer')).toHaveAttribute('aria-live','off')
   expect(screen.getByText(/Longer than the available time/)).toBeVisible()
   rerender(
     <C2Execution
