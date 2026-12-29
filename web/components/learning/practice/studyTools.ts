@@ -49,7 +49,7 @@ export const studentTools = {
   planning: entry('学习规划', CalendarClock, '排程 复习计划 学习计划', '排程沙盘'),
   documents: entry('PDF 与文档', FileOutput, 'PDF 文档处理'),
   growth: entry('成绩与复盘', ChartNoAxesCombined, '成长档案 学分 成绩单'),
-  tools: entry('学习工具', Shapes, '工具箱 网站 模板 单词 计算器', '工具箱'),
+  tools: entry('工具箱', Shapes, '学习工具 网站 模板 单词 计算器'),
 }
 export const embeddedTools = {
   closebook: entry('课件精讲', GitFork, 'ForkLearn 精读'),

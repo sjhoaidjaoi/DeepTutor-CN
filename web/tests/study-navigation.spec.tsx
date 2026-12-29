@@ -135,3 +135,23 @@ it('keeps workspace-restricted tools out of the menu', () => {
   expect(screen.queryByText('AI 互动课堂')).toBeNull()
   expect(screen.getByText('课件精讲').closest('a')).toHaveAttribute('href', '#closebook')
 })
+
+it('groups tools without hiding core shortcuts and keeps the two planning destinations distinct', () => {
+  render(<StudentShortcuts header />)
+  // jsdom does not implement the native popover top layer. Inspect its link targets here.
+  screen.getByRole('navigation', {hidden: true}).removeAttribute('popover')
+  const group = (name: string) =>
+    screen.getByText(name, { selector: 'summary' }).closest('details')!
+  for (const title of ['学习空间', '常用工具', '课程与复习']) expect(group(title).open).toBe(true)
+  expect(group('更多工具').open).toBe(false)
+  fireEvent.click(screen.getByText('更多工具', { selector: 'summary' }))
+  expect(group('更多工具').open).toBe(true)
+  const link = (name: string) => screen.getByRole('link', { name, exact: true })
+  expect(link('学习规划')).toHaveAttribute('href', '#planning')
+  expect(link('学习规划')).toHaveTextContent('排程沙盘')
+  expect(link('独立复测与复习')).toHaveAttribute('href', '#dialog?panel=training')
+  expect(link('工具箱')).toHaveAttribute('href', '#tools')
+  expect(link('日历')).toHaveAttribute('href', '/calendar?dt_workspace=math')
+  const labels = screen.getAllByRole('link').map(item => item.getAttribute('aria-label'))
+  for (const tool of studyTools({ ...access, local: false })) expect(labels).toContain(tool.label)
+})
