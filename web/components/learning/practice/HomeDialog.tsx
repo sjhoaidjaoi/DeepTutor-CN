@@ -605,7 +605,7 @@ export function HomeDialog({
           locked={tooLong}
           placeholder="直接提问，或继续刚才的话题…"
           upload={upload}
-          photo={photo && { ...photo, source: undefined }}
+          photo={photo && { ...photo, source: undefined, options: undefined }}
           mode={tools}
           extra={extra}
           caption={

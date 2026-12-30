@@ -64,13 +64,13 @@ def _context(key, token=None, turns=None):
 
 
 def solve(store, course, book, question, raw, model, progress=None, *, continuation=None,
-          transcribe=False, checked=""):
+          transcribe=False, checked="", guidance="auto"):
     session = model.team(progress) if progress else nullcontext(None)
     with session as joint:
-        return _solve(store, course, book, question, raw, model, joint, progress, continuation, transcribe, checked)
+        return _solve(store, course, book, question, raw, model, joint, progress, continuation, transcribe, checked, guidance)
 
 
-def _solve(store, course, book, question, raw, model, joint, progress, continuation, transcribe, checked):
+def _solve(store, course, book, question, raw, model, joint, progress, continuation, transcribe, checked, guidance):
     scope = store.owner, course
     refs = []
     with store.read() as db:
@@ -131,7 +131,12 @@ def _solve(store, course, book, question, raw, model, joint, progress, continuat
                 raise RevisionConflict("TEXTBOOK_CHANGED")
         quotes = "\n".join(f"[{i}] 第{r['page']}页 {r['quote']}" for i,r in enumerate(refs,1))
     if joint:
-        result = joint(kind="solve", question=question, topic=topic, image=image, quotes=quotes,
+        instruction = {
+            "auto": "",
+            "steps": "\n请分步讲解，每一步说明依据与推导，最后检查结果。",
+            "hint": "\n首行用「提示：」给一个切入思路，不透露结论。换行后再写完整解答。",
+        }[guidance]
+        result = joint(kind="solve", question=question + instruction, topic=topic, image=image, quotes=quotes,
                        history=history)
         answer = result["answer"]
         if answer.strip().startswith("UNREADABLE"):
@@ -143,7 +148,7 @@ def _solve(store, course, book, question, raw, model, joint, progress, continuat
             "roles": roles,
             "summary": result.get("summary", ""),
             "verified_facts": result.get("verified", "")[:800],
-            "dual_view": bool(image),
+            "dual_view": bool(image and not checked),
             "deterministic_check": any(k in joined for k in ("本机", "精确", "矩阵", "像素", "条件检查", "核对")),
             "cross_model": model_brands > 1,
         }
@@ -170,6 +175,11 @@ def _solve(store, course, book, question, raw, model, joint, progress, continuat
         turn = dict(question=question, topic=topic[:3000], answer=answer[:6000])
         if result.get("verified"):
             turn["verified"] = result["verified"][:3000]
+        if guidance == "hint":
+            first, _, rest = answer.partition("\n")
+            hint = re.fullmatch(r"提示[：:]\s*(.{1,100})", first.strip())
+            if hint and rest.strip() and not re.search(r"[=＝]|答案|结果是|故选|正确选项", first):
+                extra["hint"] = hint[1]
         if image and topic:
             extra["recognized"] = topic[:3000]
         extra["continuation"] = _context(key, turns=[*history, turn])

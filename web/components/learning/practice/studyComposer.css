@@ -107,4 +107,29 @@
     font-size: 13px;
   }
 }
-.study-draft .dt-composer-surface .study-send[data-confirm] {width:auto;min-width:94px;padding:0 9px;font-size:13px}
+.study-draft .dt-composer-surface .study-send[data-confirm] {
+  width: auto;
+  min-width: 94px;
+  padding: 0 9px;
+  font-size: 13px;
+}
+
+.zl-tools .zl-source[aria-label='解答方式'] {
+  width: 104px;
+  font-size: 13px;
+  padding: 3px 7px;
+}
+.zl-tools .zl-options .zl-source {
+  width: auto;
+  max-width: 190px;
+}
+.zl-tools .zl-source + .zl-source {
+  margin-left: 0;
+}
+@container composer (max-width:391px) {
+  .zl-tools .zl-source[aria-label='解答方式'] {
+    margin-left: 0;
+    margin-right: auto;
+    width: 100%;
+  }
+}

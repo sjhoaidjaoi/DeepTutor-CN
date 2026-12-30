@@ -10,11 +10,13 @@ import { askPhoto, type Course, type PhotoResult } from '@/lib/course-library'
 import { courseBooks } from './TextbookMenu'
 import { displayName, Student, Tutor } from './StudyChat'
 import { StudyActivity } from './StudyActivity'
+import { AnswerReading } from './AnswerReading'
 import { AnswerActions } from './AnswerActions'
 import { VerificationCard } from './VerificationCard'
 import { enqueueCardDraft } from '@/components/student/cards/bridge'
 
-type PhotoTurn = PhotoResult & { id: number; image: string; question: string; book: string; name: string }
+type Style = 'auto' | 'steps' | 'hint'
+type PhotoTurn = PhotoResult & { style: Style; id: number; image: string; question: string; book: string; name: string }
 
 async function preparePhoto(file: File) {
   if (!/^image\/(png|jpeg|webp)$/i.test(file.type))
@@ -66,6 +68,7 @@ export function usePhotoQuestion(
   enter?: () => void
 ) {
   const [image, setImage] = useState('')
+  const [style,setStyle] = useState<Style>('auto')
   const [checked, setChecked] = useState<string>()
   const [scanning, setScanning] = useState(false)
   const [problem, setProblem] = useState('')
@@ -119,6 +122,7 @@ export function usePhotoQuestion(
       setScanning(false)
       setChecked(undefined)
       setSavedCards({})
+      setStyle('auto')
       setThread(undefined)
       setProblem('')
       setImage('')
@@ -206,21 +210,22 @@ export function usePhotoQuestion(
         },
         continuation,
         (chunk, reset) => {
-          if (seq.current !== id) return
+          if (seq.current !== id || style === 'hint') return
           draft = reset ? '' : draft + chunk
           if (!frame) frame = requestAnimationFrame(() => {
             frame = 0
             if (seq.current === id) setPartial(draft)
           })
         },
-        image && checked ? { checked: checked.trim() } : undefined
+        image && checked ? { checked: checked.trim() } : undefined,
+        style === "auto" ? undefined : style
       )
       if (seq.current !== id) return
       setChecked(undefined)
       const { continuation: token, ...reply } = result
       if (token) setThread({ scope, token })
       else if (image) setThread(undefined)
-      const turn = { ...reply, id, image, question: text, book, name: bound?.name || '' }
+      const turn = { ...reply, style, id, image, question: text, book, name: bound?.name || '' }
       setHistory(old => [...old.slice(-5), turn])
     } catch (e) {
       if (seq.current === id) {
@@ -293,7 +298,7 @@ export function usePhotoQuestion(
               setProblem('')
             }}
           >
-            <option value="">智能问答</option>
+            <option value="">通用回答（不绑定素材）</option>
             {invalid && (
               <option value={book} disabled>
                 素材已失效，请重新选择
@@ -310,6 +315,12 @@ export function usePhotoQuestion(
             {!image && <option value="local">本机教材练习与自测</option>}
           </select>
   )
+  const method = <select aria-label="解答方式" className="zl-source" disabled={busy || reading || scanning}
+    value={style} onChange={e=>setStyle(e.target.value as Style)}>
+    <option value="auto">智能问答</option>
+    <option value="steps">分步讲解</option>
+    <option value="hint">只给提示</option>
+  </select>
   const preview = (
     <>
       {reading && (
@@ -378,14 +389,21 @@ export function usePhotoQuestion(
     caption: pending
       ? '正在解答…'
       : '按问题自动选择模型' +
-        (image ? ' · 双视图核对题目' : '') +
+        (image ? checked ? ' · 使用核对后的题干' : ' · 双视图核对题目' : '') +
         (book ? ' · 引用所选素材' : '') +
         (continuation ? ' · 追问会带上最近 6 轮文字，新对话可清空' : ' · 请勿发送敏感信息'),
     invalid: invalid || (checked !== undefined && !checked.trim()),
     send,
     latest,
     leave: () => setLatest(false),
-    composer: enabled ? { button, preview, pick, attached: !!image, source: !image && !pending && source } : undefined,
+    composer: enabled ? {
+      button, preview, pick, attached: !!image,
+      options: !image && !pending && !choice && <label className="inline-flex max-w-full items-center">问答素材{source}</label>,
+      source: !pending && <>
+        {!image && choice && source}
+        {!local && method}
+      </>
+    } : undefined,
     turns: enabled && (
       <>
         {history.map((turn, i) => (
@@ -416,6 +434,7 @@ export function usePhotoQuestion(
                   ' · ' +
                   turn.name}
             </p>
+            <AnswerReading hidden={turn.style==='hint'} reply={turn}>
             {(!!turn.roles?.length || turn.verification) && (
               <VerificationCard
                 roles={turn.roles}
@@ -493,6 +512,7 @@ export function usePhotoQuestion(
                 </a>
               )}
             </div>
+            </AnswerReading>
           </article>
         ))}
         {outgoing && (

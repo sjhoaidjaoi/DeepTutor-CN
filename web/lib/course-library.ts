@@ -158,6 +158,7 @@ export type PhotoVerification = {
 
 export type PhotoResult = {
   recognized?: string
+  hint?: string
   answer: string
   continuation?: string
   roles?: string[]
@@ -170,13 +171,14 @@ export type PhotoResult = {
 export async function askPhoto(
   workspace: string, course: string, image: string, book: string, question: string, signal: AbortSignal,
   stage: (value: string) => void, continuation?: string, onText?: (chunk: string, reset: boolean) => void,
-  reading?: { transcribe: true } | { checked: string }
+  reading?: { transcribe: true } | { checked: string },
+  guidance?: "steps" | "hint"
 ): Promise<PhotoResult> {
   const url = scopedUrl('/api/question-notebook/practice/cn/v1/courses/' + course + '/photo-question', workspace)
   const res = await apiFetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Study-Photo': 'confirmed', 'X-Study-Joint': 'confirmed' },
-    body: JSON.stringify({ image: image.split(',')[1] || '', book, question, continuation, ...reading }),
+    body: JSON.stringify({ image: image.split(',')[1] || '', book, question, continuation, guidance, ...reading }),
     signal,
     cache: 'no-store',
   })

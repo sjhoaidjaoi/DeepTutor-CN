@@ -176,3 +176,29 @@ def test_read_and_correct_before_solving(qa):
         assert post(**bad).status_code == 400
     assert c.post("photo-question", json={**data, "transcribe": True}).status_code == 400
     assert len(seen) == 2
+
+
+@pytest.mark.parametrize("style", ["hint", "steps"])
+def test_guidance_uses_real_solver_without_polluting_student_text(qa, style):
+    c, model, data = qa
+    logs = []
+
+    @contextmanager
+    def team(progress):
+        def exchange(**packet):
+            logs.append(packet)
+            return {"answer": "提示：先画出切线。\n分步推导"}
+        yield exchange
+
+    model.team = team
+    headers = {"x-study-joint": "confirmed"}
+    data.update(image="", question="求导", guidance=style)
+    frames = c.post("photo-question", headers=headers, json=data).text.splitlines()
+    result = json.loads(frames[-1])["result"]
+    assert ("提示" if style == "hint" else "分步") in logs[-1]["question"]
+    assert result.get("hint") == ("先画出切线。" if style == "hint" else None)
+    data.update(continuation=result["continuation"], guidance="auto", question="继续")
+    c.post("photo-question", headers=headers, json=data)
+    assert logs[-1]["history"][-1]["question"] == "求导"
+    data["guidance"] = "unknown"
+    assert c.post("photo-question", headers=headers, json=data).status_code == 400

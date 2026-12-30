@@ -687,9 +687,13 @@ async def photo_question(course_id: str, request: Request, response: Response):
             import base64
             data = json.loads(body)
             continuation = None
+            guidance = "auto"
             transcribe = False
             checked = ""
             if request.headers.get("x-study-joint") == "confirmed" and isinstance(data, dict):
+                guidance = data.pop("guidance", "auto")
+                if guidance not in ("auto", "steps", "hint"):
+                    raise ValueError
                 transcribe = data.pop("transcribe", False)
                 checked = data.pop("checked", "")
                 if (not isinstance(transcribe, bool) or not isinstance(checked, str)
@@ -716,7 +720,7 @@ async def photo_question(course_id: str, request: Request, response: Response):
                 raise HTTPException(400)
             from functools import partial
             stream = _joint_stream(partial(photo_qa.solve, continuation=continuation,
-                                           transcribe=transcribe, checked=checked.strip()),
+                                           transcribe=transcribe, checked=checked.strip(), guidance=guidance),
                 (store, course_id, data["book"], data["question"], raw, model), photo_qa.slots)
             streaming = True
             return stream

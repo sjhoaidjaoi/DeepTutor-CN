@@ -410,6 +410,7 @@ export function StudyComposer({
   photo?: {
     attached: boolean
     pick: (file: File) => void
+    options?: ReactNode
     source?: ReactNode
     preview: ReactNode
     button: ReactNode
@@ -418,6 +419,7 @@ export function StudyComposer({
   const chat = useStudyChat()
   const compact = useContext(HomeSurface) && !answer && !chat?.team
   const extras = (<>
+            {photo?.options}
             {tools}
             {chat && !answer && (
               <>
