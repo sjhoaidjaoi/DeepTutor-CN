@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { Camera, ImagePlus, LoaderCircle, X } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
 import remarkMath from 'remark-math'
@@ -9,6 +9,7 @@ import rehypeKatex from 'rehype-katex'
 import { askPhoto, type Course, type PhotoResult } from '@/lib/course-library'
 import { courseBooks } from './TextbookMenu'
 import { displayName, Student, Tutor } from './StudyChat'
+import { StudyActivity } from './StudyActivity'
 import { AnswerActions } from './AnswerActions'
 import { VerificationCard } from './VerificationCard'
 import { enqueueCardDraft } from '@/components/student/cards/bridge'
@@ -78,6 +79,7 @@ export function usePhotoQuestion(
   const [thread, setThread] = useState<{ scope: string; token: string }>()
   const [binding, setBinding] = useState<{ selection: string; id: string }>()
   const [latest, setLatest] = useState(false)
+  const cameraButton = useContext(StudyActivity)?.attach
   const picker = useRef<HTMLInputElement>(null)
   const camera = useRef<HTMLInputElement>(null)
   const seq = useRef(0)
@@ -265,7 +267,7 @@ export function usePhotoQuestion(
         }}
       />
       <button
-        type="button" className="zl-camera"
+        type="button" className="zl-camera" ref={cameraButton}
         aria-label="拍照答题" disabled={busy || pending || reading || scanning}
         onClick={() => {
           const touch = window.matchMedia?.('(pointer: coarse)').matches

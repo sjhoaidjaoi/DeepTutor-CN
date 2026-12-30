@@ -23,6 +23,7 @@ import {
   displayName,
 } from './StudyChat'
 import { SlidersHorizontal, BookOpenCheck, ArrowUpRight } from 'lucide-react'
+import { useQuestionDraft } from './StudyActivity'
 import { useCourseDraft } from './courseBridge'
 import { HomeDialog } from './HomeDialog'
 import { usePhotoQuestion } from './PhotoQuestion'
@@ -221,15 +222,13 @@ export function LiveLesson({
   const path = 'courses/' + course.id + '/lesson'
   const [task, setTask] = useState<Task | null>()
   const desk = useCourseDraft(workspace)
-  const [question, setQuestion] = useState(desk?.question?.slice(0, 500) ?? '')
+  const {question,setQuestion,draft,setDraft,textbook,setTextbook} = useQuestionDraft(workspace,course.id,desk?.question)
   const [reply, setReply] = useState(false)
   const fieldRef = useRef<HTMLTextAreaElement>(null)
   const [minutes, setMinutes] = useState(15)
   const [selected, setSelected] = useState('')
   const [cloud, setCloud] = useState(false)
-  const [textbook, setTextbook] = useState(!!desk?.question)
   const [talking, setTalking] = useState(false)
-  const [draft, setDraft] = useState('')
   const [follow, setFollow] = useState(false)
   const chat = useStudyChat()
   const [settings, setSettings] = useState(false)

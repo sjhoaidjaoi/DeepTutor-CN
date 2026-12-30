@@ -4,6 +4,7 @@ import { type Entry, types, initialGrowth, gpa } from './growth-data'
 import { initial } from './exams/domain'
 import { local, emptyAgenda } from './agenda'
 import { useSection, Assistant, download } from './shared'
+import { PracticeMetrics } from '../learning/practice/StudyActivity'
 import { MasteryHeatmap } from './MasterySandbox'
 
 export function Gpa() {
@@ -103,6 +104,7 @@ export default function Growth() {
   const minutes = rows.filter(x => x.type === '学习时长').reduce((n, x) => n + x.score, 0)
   return (
     <div className="sv-stack">
+      <PracticeMetrics />
       <section className="sv-card">
         <h2>学习复盘</h2>
         <div className="sv-metrics">

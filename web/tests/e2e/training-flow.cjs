@@ -215,7 +215,7 @@ async function verify(page) {
     }
   }
   await page.goto(home)
-  await page.getByRole('button', { name: '独立复测', exact: true }).first().click()
+  await page.getByRole('button', { name: /刷题练习/ }).first().click()
   await button('生成复习安排').waitFor()
   await inspect()
   await dialog.getByRole('combobox', { name: '训练目标', exact: true }).selectOption('stack')

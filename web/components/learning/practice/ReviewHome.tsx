@@ -1,6 +1,7 @@
 'use client'
 
-import { useContext, useId, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useId, useState, type ReactNode } from 'react'
+import { StudyActivity } from './StudyActivity'
 import { HomeSurface } from './toolNavigation'
 import { DailyReviewContext, ReviewSurface, type DailyReview } from './DailyReviewContext'
 import { useSearchParams } from 'next/navigation'
@@ -28,6 +29,11 @@ function WorkspaceReview({ workspace }: { workspace: string }) {
   const inline = useContext(HomeSurface)
   const [saving, setSaving] = useState(false)
   const { summary, session } = daily
+  const publish = useContext(StudyActivity)?.publish
+  useEffect(() => {
+    publish?.(summary)
+    return () => publish?.(undefined)
+  }, [publish, summary])
   const [revision, setRevision] = useState(0)
   const [importing, setImporting] = useState(false)
   const [importNotice, setNotice] = useState('')

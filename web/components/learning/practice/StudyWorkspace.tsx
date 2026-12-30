@@ -16,6 +16,7 @@ import {
 } from './materialActions'
 import { MaterialTabs } from './MaterialTabs'
 import { ClassroomBridge } from '../classroom/ClassroomBridge'
+import { StudySession } from './StudyActivity'
 import { StudyNavigation, StudyShelf, StudyHub, useHub } from './StudyNavigation'
 import './workspace.css'
 import './studyNavigation.css'
@@ -91,75 +92,77 @@ export function StudyWorkspace({ children }: { children: ReactNode }) {
   return (
     <HomeSurface.Provider value>
       <StudyShelf>
-        <ClassroomBridge port={course}>
-          <CurrentCourse.Provider value={course}>
-            <div className="home-lesson" hidden={!!page} inert={!!page}>
-              <PublishCourse.Provider value={publishCourse}>
-                <PublishDialog.Provider value={publishDialog}>{children}</PublishDialog.Provider>
-              </PublishCourse.Provider>
-            </div>
-            <div className="home-tool-frame" hidden={!page} data-tool={page}>
-              {page && (
-                <header className="home-tool-bar">
-                  <a href="#dialog" aria-label="返回课程对话">
-                    <ArrowLeft size={16} />
-                    <span>课程对话</span>
-                  </a>
-                  <ChevronRight size={14} aria-hidden />
-                  <h1 tabIndex={-1} ref={heading}>
-                    {hub
-                      ? { courses: '课程', practice: '练习', more: '更多工具' }[hub]
-                      : tool && toolName(tool)}
-                  </h1>
-                  <StudentShortcuts header />
-                </header>
-              )}
-              {hub && (
-                <div className="zl-hub-body" key={hub}>
-                  <StudyHub section={hub} />
-                </div>
-              )}
-              {visited && (
-                <div className="home-tool-content" hidden={!studentArea}>
-                  <CapabilityGate
-                    route="/learning/student"
-                    memberTool={
-                      studentArea === 'community' || studentArea === 'notes'
-                        ? studentArea
-                        : undefined
-                    }
-                  >
-                    <CurrentCourse.Provider value={course}>
-                      <CurrentDialog.Provider value={dialog}>
-                        <Student inlineArea={studentArea} />
-                      </CurrentDialog.Provider>
-                    </CurrentCourse.Provider>
-                  </CapabilityGate>
-                </div>
-              )}
-              {openedReview && (
-                <div className="home-knowledge" hidden={tool !== 'closebook'}>
-                  <CapabilityGate route="/learning/student" memberTool="closebook">
-                    <CloseBookPanel port={course} active={tool === 'closebook'} />
-                  </CapabilityGate>
-                </div>
-              )}
-              {tool === 'knowledge' && (
-                <div className="home-knowledge material-knowledge">
-                  <MaterialTabs active="knowledge" />
-                  <div className="material-kb-content">
-                    <CapabilityGate route="/knowledge-bases">
+        <StudySession>
+          <ClassroomBridge port={course}>
+            <CurrentCourse.Provider value={course}>
+              <div className="home-lesson" hidden={!!page} inert={!!page}>
+                <PublishCourse.Provider value={publishCourse}>
+                  <PublishDialog.Provider value={publishDialog}>{children}</PublishDialog.Provider>
+                </PublishCourse.Provider>
+              </div>
+              <div className="home-tool-frame" hidden={!page} data-tool={page}>
+                {page && (
+                  <header className="home-tool-bar">
+                    <a href="#dialog" aria-label="返回课程对话">
+                      <ArrowLeft size={16} />
+                      <span>课程对话</span>
+                    </a>
+                    <ChevronRight size={14} aria-hidden />
+                    <h1 tabIndex={-1} ref={heading}>
+                      {hub
+                        ? { courses: '课程', practice: '练习', more: '更多工具' }[hub]
+                        : tool && toolName(tool)}
+                    </h1>
+                    <StudentShortcuts header />
+                  </header>
+                )}
+                {hub && (
+                  <div className="zl-hub-body" key={hub}>
+                    <StudyHub section={hub} />
+                  </div>
+                )}
+                {visited && (
+                  <div className="home-tool-content" hidden={!studentArea}>
+                    <CapabilityGate
+                      route="/learning/student"
+                      memberTool={
+                        studentArea === 'community' || studentArea === 'notes'
+                          ? studentArea
+                          : undefined
+                      }
+                    >
                       <CurrentCourse.Provider value={course}>
-                        <Knowledge embedded />
+                        <CurrentDialog.Provider value={dialog}>
+                          <Student inlineArea={studentArea} />
+                        </CurrentDialog.Provider>
                       </CurrentCourse.Provider>
                     </CapabilityGate>
                   </div>
-                </div>
-              )}
-            </div>
-            <StudyNavigation mobile />
-          </CurrentCourse.Provider>
-        </ClassroomBridge>
+                )}
+                {openedReview && (
+                  <div className="home-knowledge" hidden={tool !== 'closebook'}>
+                    <CapabilityGate route="/learning/student" memberTool="closebook">
+                      <CloseBookPanel port={course} active={tool === 'closebook'} />
+                    </CapabilityGate>
+                  </div>
+                )}
+                {tool === 'knowledge' && (
+                  <div className="home-knowledge material-knowledge">
+                    <MaterialTabs active="knowledge" />
+                    <div className="material-kb-content">
+                      <CapabilityGate route="/knowledge-bases">
+                        <CurrentCourse.Provider value={course}>
+                          <Knowledge embedded />
+                        </CurrentCourse.Provider>
+                      </CapabilityGate>
+                    </div>
+                  </div>
+                )}
+              </div>
+              <StudyNavigation mobile />
+            </CurrentCourse.Provider>
+          </ClassroomBridge>
+        </StudySession>
       </StudyShelf>
     </HomeSurface.Provider>
   )
