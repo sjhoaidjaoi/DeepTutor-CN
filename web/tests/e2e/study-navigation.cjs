@@ -169,7 +169,7 @@ async function check(page) {
   console.log('PASS back/forward, classroom and chat drafts, no timer or training command')
 
   await page
-    .locator('[data-desktop-sidebar]')
+    .locator('.zl-tiles')
     .getByRole('link', { name: 'AI 互动课堂', exact: true })
     .click()
   await button('继续上次课堂').click()
@@ -200,7 +200,7 @@ async function check(page) {
   // Count a fresh home → create → player path separately from the checks above.
   await page.goto(home)
   await page
-    .locator('[data-desktop-sidebar]')
+    .locator('.zl-tiles')
     .getByRole('link', { name: 'AI 互动课堂', exact: true })
     .click()
   await topic.fill('保留的课堂草稿')

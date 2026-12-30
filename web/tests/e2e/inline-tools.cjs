@@ -63,10 +63,12 @@ async function main() {
       await draft.fill('浏览器检查草稿，不发送')
       const initial = new URL(page.url())
       const handle = await draft.elementHandle()
-      const sidemenu = page.locator('[data-desktop-sidebar] nav[aria-label="常用学习工具"]')
+      const sidemenu = page.locator(width < 768 ? '.zl-dock' : '[data-desktop-sidebar] .zl-nav')
+      const groups = { resources: '课程', exams: '练习', growth: '成长', planning: '成长' }
+      assert.equal(await sidemenu.getByRole('link').count(), 5)
       for (const [id, title, ready] of cases) {
-        if (width < 768) await btn('学习工具').click()
-        const menu = width < 768 ? page.locator('[data-study-tools]:visible') : sidemenu
+        await btn('学习工具').click()
+        const menu = page.locator('[data-study-tools]:visible')
         await menu.getByRole('link', { name: title, exact: true }).click()
         await page.locator('.home-tool-frame[data-tool="' + id + '"]').waitFor()
         if (id === 'schedule') await btn('＋ 添加日程').click()
@@ -80,7 +82,7 @@ async function main() {
         assert.equal(await page.locator('[data-study-tools]:visible').count(), 0)
         assert.equal(
           await sidemenu.locator('[aria-current="page"]').getAttribute('aria-label'),
-          title
+          groups[id] || '更多'
         )
         await screenshot(id)
         if (id === 'resources') {
@@ -97,7 +99,7 @@ async function main() {
           await screenshot('saved')
           assert.equal(
             await sidemenu.locator('[aria-current="page"]').getAttribute('aria-label'),
-            title
+            groups[id] || '更多'
           )
           assert.equal(new URL(page.url()).pathname, initial.pathname)
           assert.equal(await handle.evaluate(el => el.isConnected), true)

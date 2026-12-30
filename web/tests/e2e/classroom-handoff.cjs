@@ -72,6 +72,7 @@ async function run(page) {
   const button = name => page.getByRole('button', { name, exact: true })
   const dialog = page.locator('dialog[open]')
   await page.goto(home)
+  await button('更多操作').click()
   await button('课程资料').click()
   await dialog.getByRole('button', { name: /离线走查\.pdf.*页码 3/ }).click()
   await button('用本页练习').click()
