@@ -16,6 +16,17 @@ DIST = ".next-cn34-research"
 URL = "http://127.0.0.1:19066/learning/practice?dt_workspace=#closebook"
 
 
+def catalog_path(project: Path) -> Path:
+    """Respect an explicit private catalog and the existing installation layout."""
+    configured = os.getenv("DEEPTUTOR_CN_CATALOG_PATH")
+    if configured:
+        return Path(configured).resolve()
+    relative = Path("data/user/settings/model_catalog.json")
+    original = project.parent.parent / relative
+    local = project / relative
+    return original if original.is_file() or not local.is_file() else local
+
+
 def open_when_ready(url=URL):
     opener = build_opener(ProxyHandler({}))
     for _ in range(60):
@@ -78,12 +89,11 @@ def main():
     # the browser or the companion's Node environment, and the main app keeps
     # its existing offline policy. Verification uses no live model.
     if not args.verify_reader and not model_stopped:
-        default = study.tutor.PROJECT.parent.parent / "data/user/settings/model_catalog.json"
         env.update(LECTURE_PYTHON=sys.executable, PYTHONUTF8="1",
                    DEEPTUTOR_CN_LECTURE_USAGE_ONLY="1",
                    PYTHONPATH=os.environ.get("PYTHONPATH", ""),
                    DEEPTUTOR_HOME=str(root/"lecture-model"),
-                   DEEPTUTOR_CN_CATALOG_PATH=str(Path(os.getenv("DEEPTUTOR_CN_CATALOG_PATH") or default).resolve()))
+                   DEEPTUTOR_CN_CATALOG_PATH=str(catalog_path(study.tutor.PROJECT)))
         from deeptutor.services.cn_study import photo_qa
         from scripts.photo_model import PhotoModel
         photo_qa.provider = PhotoModel(env, f"http://127.0.0.1:{ports[1]}")
