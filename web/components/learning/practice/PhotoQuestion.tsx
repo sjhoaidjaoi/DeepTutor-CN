@@ -60,7 +60,8 @@ export function usePhotoQuestion(
   active: boolean,
   busy: boolean,
   question: string,
-  setQuestion: (value: string) => void
+  setQuestion: (value: string) => void,
+  enter?: () => void
 ) {
   const [image, setImage] = useState('')
   const [problem, setProblem] = useState('')
@@ -110,6 +111,7 @@ export function usePhotoQuestion(
       setOutgoing(undefined)
       setReading(false)
       setHistory([])
+      setSavedCards({})
       setThread(undefined)
       setProblem('')
       setImage('')
@@ -127,6 +129,7 @@ export function usePhotoQuestion(
 
   async function pick(file: File) {
     if (busy || controller.current || !enabled) return
+    enter?.()
     const id = ++seq.current
     setReading(true)
     setImage('')
@@ -229,47 +232,25 @@ export function usePhotoQuestion(
         }}
       />
       <button
-        type="button"
-        className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-2 text-sm hover:bg-muted disabled:opacity-50"
-        title="选择、拖入或粘贴题目图片"
-        aria-label="图片答题"
-        disabled={busy || pending || reading}
-        onClick={() => picker.current?.click()}
-      >
-        <ImagePlus size={18} />
-        <span className="hidden sm:inline">图片答题</span>
+        type="button" className="zl-camera"
+        aria-label="拍照答题" disabled={busy || pending || reading}
+        onClick={() => {
+          const touch = window.matchMedia?.('(pointer: coarse)').matches
+          ;(touch ? camera : picker).current?.click()
+        }}>
+        <Camera size={18} />拍照答题
       </button>
-      <button
-        type="button"
-        className="rounded-full p-2 hover:bg-muted sm:hidden"
-        disabled={busy || pending || reading}
-        aria-label="拍照答题"
-        onClick={() => camera.current?.click()}
-      >
-        <Camera size={17} />
+      <button type="button" className="zl-album rounded-full p-2 hover:bg-muted"
+        disabled={busy || pending || reading} aria-label="从相册选择题目图片"
+        onClick={() => picker.current?.click()}>
+        <ImagePlus size={18} />
       </button>
     </>
   )
-  const preview = (
-    <>
-      {reading && (
-        <p role="status" className="px-3 text-sm">
-          正在读取图片…
-        </p>
-      )}
-      {!pending && (
-        <div className="mx-1 flex min-w-0 items-center gap-2 px-1 pb-1 text-sm">
-          {image && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={image}
-              alt="待发送的题目"
-              className="size-14 shrink-0 rounded-lg bg-muted object-contain"
-            />
-          )}
-          <select
+  const source = (
+    <select
             aria-label={image ? '图片答题教材' : '问答素材'}
-            className="min-w-0 max-w-full truncate rounded-xl border border-border bg-muted/50 px-2 py-1.5 text-sm font-medium text-primary"
+            className="zl-source min-w-0 max-w-full truncate rounded-xl border border-border bg-muted/50 px-2 py-1.5 text-sm font-medium text-primary"
             disabled={busy || reading}
             value={local ? 'local' : book}
             onChange={e => {
@@ -277,7 +258,7 @@ export function usePhotoQuestion(
               setProblem('')
             }}
           >
-            <option value="">通用回答（不绑定素材）</option>
+            <option value="">智能问答</option>
             {invalid && (
               <option value={book} disabled>
                 素材已失效，请重新选择
@@ -293,6 +274,25 @@ export function usePhotoQuestion(
             ))}
             {!image && <option value="local">本机教材练习与自测</option>}
           </select>
+  )
+  const preview = (
+    <>
+      {reading && (
+        <p role="status" className="px-3 text-sm">
+          正在读取图片…
+        </p>
+      )}
+      {image && !pending && (
+        <div className="mx-1 flex min-w-0 items-center gap-2 px-1 pb-1 text-sm">
+          {image && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={image}
+              alt="待发送的题目"
+              className="size-14 shrink-0 rounded-lg bg-muted object-contain"
+            />
+          )}
+          {source}
           {image && (
             <button
               type="button"
@@ -332,7 +332,7 @@ export function usePhotoQuestion(
     send,
     latest,
     leave: () => setLatest(false),
-    composer: enabled ? { button, preview, pick, attached: !!image } : undefined,
+    composer: enabled ? { button, preview, pick, attached: !!image, source: !image && !pending && source } : undefined,
     turns: enabled && (
       <>
         {history.map((turn, i) => (

@@ -22,7 +22,7 @@ import {
   chip,
   displayName,
 } from './StudyChat'
-import { Plus, SlidersHorizontal, BookOpenCheck, ArrowUpRight } from 'lucide-react'
+import { SlidersHorizontal, BookOpenCheck, ArrowUpRight } from 'lucide-react'
 import { useCourseDraft } from './courseBridge'
 import { HomeDialog } from './HomeDialog'
 import { usePhotoQuestion } from './PhotoQuestion'
@@ -257,7 +257,16 @@ export function LiveLesson({
   const links = course.links.filter(s => !s.unavailable)
   const link = links.find(s => s.id === task?.ref)
   const current = selected && links.some(s => s.id === selected) ? selected : ''
-  const photo = usePhotoQuestion(workspace, course, selected, active, busy, question, setQuestion)
+  function readQuestion(value: string) {
+    setQuestion(value.slice(0, 500))
+    setNotice(value.length > 500 ? '教材问题只带入前 500 字，请核对后发送。' : '')
+    setTextbook(true)
+    setFollow(false)
+    setCloud(false)
+    setSettings(false)
+  }
+  const photo = usePhotoQuestion(workspace, course, selected, active, busy || talking, question, setQuestion,
+    () => { if (course.dialog_model && !textbook) readQuestion(draft) })
   const load = useCallback(async () => {
     const seq = Symbol()
     generation.current = seq
@@ -1005,14 +1014,8 @@ export function LiveLesson({
             block={setTalking}
             notice={error || notice}
             upload={upload}
-            read={value => {
-              setQuestion(value.slice(0, 500))
-              setNotice(value.length > 500 ? '教材问题只带入前 500 字，请核对后发送。' : '')
-              setTextbook(true)
-              setFollow(false)
-              setCloud(false)
-              setSettings(false)
-            }}
+            read={readQuestion}
+            photo={photo.composer}
           />
         </>
       )
@@ -1024,7 +1027,13 @@ export function LiveLesson({
         value={question}
         change={setQuestion}
         photo={photo.composer}
-        placeholder={photo.attached ? '可补充问题，或直接发送图片…' : photo.canFollow ? '继续追问，例如“第二步怎么算的？”或“换种方法讲”…' : ready || follow ? '继续追问，或选择一道练习…' : '输入想弄懂的问题…'}
+        upload={!ready && !composing && !photo.attached ? upload : undefined}
+        direct={<>
+            {question.trim() && !answering && !photo.attached && (
+              <ClassroomEntry course={course} entry={{ question }} disabled={busy || photo.pending} />
+            )}
+        </>}
+        placeholder={photo.attached ? '可补充问题，或直接发送图片…' : photo.canFollow ? '继续追问，例如“第二步怎么算的？”或“换种方法讲”…' : ready || follow ? '继续追问，或选择一道练习…' : photo.composer ? '输入问题，或粘贴题目截图…' : '输入想弄懂的问题…'}
         disabled={busy || task === undefined || photo.pending}
         locked={photo.reading || (photo.joint ? photo.invalid : invalidTime)}
         limit={500}
@@ -1036,9 +1045,6 @@ export function LiveLesson({
         }}
         tools={
           <>
-            {question.trim() && !answering && !photo.attached && (
-              <ClassroomEntry course={course} entry={{ question }} disabled={busy || photo.pending} />
-            )}
             {course.dialog_model && (
               <button
                 type="button"
@@ -1053,20 +1059,7 @@ export function LiveLesson({
                 返回智能对话
               </button>
             )}
-            {!ready && !composing && !photo.attached && (
-              <Tooltip inlineAnchor label={copy.upload}>
-                <button
-                  type="button"
-                  disabled={busy}
-                  aria-label={copy.upload}
 
-                  className="rounded-full p-2 hover:bg-muted"
-                  onClick={upload}
-                >
-                  <Plus size={18} />
-                </button>
-              </Tooltip>
-            )}
             {ready && visible && !photo.attached && (
               <button
                 type="button"
@@ -1094,7 +1087,7 @@ export function LiveLesson({
                 }}
               >
                 <SlidersHorizontal size={16} />
-                {course.cloud_available && '自测设置'}
+                自测设置
               </button>
             </Tooltip>}
           </>

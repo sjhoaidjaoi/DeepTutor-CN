@@ -60,6 +60,7 @@ type Props = {
   setDraft: (text: string) => void
   busy: boolean
   block: (value: boolean) => void
+  photo?: import("react").ComponentProps<typeof StudyComposer>["photo"]
   upload: () => void
   read: (question: string) => void
   notice: string
@@ -184,6 +185,7 @@ export function HomeDialog({
   busy,
   block,
   upload,
+  photo,
   read,
   notice,
 }: Props) {
@@ -602,7 +604,9 @@ export function HomeDialog({
           limit={2000}
           locked={tooLong}
           placeholder="直接提问，或继续刚才的话题…"
-          tools={tools}
+          upload={upload}
+          photo={photo && { ...photo, source: undefined }}
+          mode={tools}
           extra={extra}
           caption={
             bound.length

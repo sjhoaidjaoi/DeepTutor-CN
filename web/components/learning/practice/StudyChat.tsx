@@ -1,5 +1,6 @@
 'use client'
 
+import './studyComposer.css'
 import { Tooltip } from '@/shared/ui/Tooltip'
 import {
   createContext,
@@ -16,6 +17,8 @@ import { StudentShortcuts } from './StudentShortcuts'
 import { useCoursePanel } from './useCoursePanel'
 import Image from 'next/image'
 import {
+  Paperclip,
+  Ellipsis,
   GraduationCap,
   ArrowUp,
   BookOpen,
@@ -328,6 +331,29 @@ export function ChatPane({
     </section>
   )
 }
+function MoreActions({ children }: { children: ReactNode }) {
+  const [open,setOpen] = useState(false)
+  const trigger = useRef<HTMLButtonElement>(null)
+  return (
+    <>
+      <button ref={trigger} type="button" aria-label="更多操作" aria-expanded={open}
+        className={tool + ' zl-more'} onClick={() => setOpen(!open)}>
+        <Ellipsis size={18}/>
+      </button>
+      {open && <div role="group" aria-label="其他学习操作" className="zl-options"
+        onKeyDown={e => {
+          if (e.key === 'Escape') {
+            setOpen(false)
+            trigger.current?.focus()
+          }
+        }}
+        onClick={e => { if ((e.target as Element).closest('button')) setOpen(false) }}>
+        {children}
+      </div>}
+    </>
+  )
+}
+
 export function StudyComposer({
   label,
   placeholder,
@@ -344,7 +370,13 @@ export function StudyComposer({
   locked,
   caption,
   photo,
+  upload,
+  mode,
+  direct,
 }: {
+  upload?: () => void
+  mode?: ReactNode
+  direct?: ReactNode
   label: string
   placeholder: string
   value: string
@@ -362,60 +394,15 @@ export function StudyComposer({
   photo?: {
     attached: boolean
     pick: (file: File) => void
+    source?: ReactNode
     preview: ReactNode
     button: ReactNode
   }
 }) {
   const chat = useStudyChat()
-  const invalid = disabled || (!value.trim() && !photo?.attached) || locked
-  return (
-    <div className="study-draft space-y-1.5"
-      onDragOver={e => {
-        if (photo && e.dataTransfer.types.includes('Files')) e.preventDefault()
-      }}
-      onDrop={e => {
-        if (!photo || !e.dataTransfer.files.length) return
-        e.preventDefault()
-        if (!disabled) photo.pick(e.dataTransfer.files[0])
-      }}>
-      {extra}
-      <div className="dt-composer-surface rounded-[26px] border border-border bg-card p-2 shadow-[0_1px_2px_rgba(0,0,0,0.025),0_10px_28px_-10px_rgba(0,0,0,0.08)] transition-colors focus-within:border-primary/45">
-        {photo?.preview}
-        <textarea
-          ref={fieldRef}
-          onPaste={e => {
-            const file = photo && Array.from(e.clipboardData.files).find(f => f.type.startsWith('image/'))
-            if (file && photo) {
-              e.preventDefault()
-              photo.pick(file)
-            }
-          }}
-          value={value}
-          aria-label={label}
-          placeholder={placeholder}
-          rows={2}
-          className="block max-h-36 min-h-14 w-full resize-none bg-transparent px-3 pt-2 text-[15px] [field-sizing:content] leading-6 outline-none placeholder:text-muted-foreground"
-          maxLength={limit}
-          disabled={disabled}
-          onChange={e => change(e.target.value)}
-          onKeyDown={e => {
-            if (
-              e.key !== 'Enter' ||
-              e.nativeEvent.isComposing ||
-              e.keyCode === 229 ||
-              e.shiftKey ||
-              e.repeat
-            )
-              return
-            if (answer && !e.ctrlKey && !e.metaKey) return
-            e.preventDefault()
-            if (!invalid) send()
-          }}
-        />
-        <div className="flex items-center gap-1">
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-0.5 max-sm:[&_button]:px-2">
+  const compact = useContext(HomeSurface) && !answer && !chat?.team
+  const extras = (<>
             {tools}
-            {photo?.button}
             {chat && !answer && (
               <>
                 <button
@@ -453,6 +440,65 @@ export function StudyComposer({
                 </button>
               </>
             )}
+
+  </>)
+  const invalid = disabled || (!value.trim() && !photo?.attached) || locked
+  return (
+    <div className="study-draft space-y-1.5"
+      onDragOver={e => {
+        if (photo && e.dataTransfer.types.includes('Files')) e.preventDefault()
+      }}
+      onDrop={e => {
+        if (!photo || !e.dataTransfer.files.length) return
+        e.preventDefault()
+        if (!disabled) photo.pick(e.dataTransfer.files[0])
+      }}>
+      {extra}
+      {direct}
+      <div className="dt-composer-surface rounded-[26px] border border-border bg-card p-2 shadow-[0_1px_2px_rgba(0,0,0,0.025),0_10px_28px_-10px_rgba(0,0,0,0.08)] transition-colors focus-within:border-primary/45">
+        {photo?.preview}
+        <textarea
+          ref={fieldRef}
+          onPaste={e => {
+            const file = photo && Array.from(e.clipboardData.files).find(f => f.type.startsWith('image/'))
+            if (file && photo) {
+              e.preventDefault()
+              photo.pick(file)
+            }
+          }}
+          value={value}
+          aria-label={label}
+          placeholder={placeholder}
+          rows={2}
+          className="block max-h-36 min-h-14 w-full resize-none bg-transparent px-3 pt-2 text-[15px] [field-sizing:content] leading-6 outline-none placeholder:text-muted-foreground"
+          maxLength={limit}
+          disabled={disabled}
+          onChange={e => change(e.target.value)}
+          onKeyDown={e => {
+            if (
+              e.key !== 'Enter' ||
+              e.nativeEvent.isComposing ||
+              e.keyCode === 229 ||
+              e.shiftKey ||
+              e.repeat
+            )
+              return
+            if (answer && !e.ctrlKey && !e.metaKey) return
+            e.preventDefault()
+            if (!invalid) send()
+          }}
+        />
+        <div className="flex items-center gap-1">
+          <div className={(compact ? 'zl-tools ' : '') + 'flex min-w-0 flex-1 flex-wrap items-center gap-0.5 max-sm:[&_button]:px-2'}>
+            {photo?.button}
+            {upload && (
+              <button type="button" className={tool + ' zl-upload'} aria-label="上传课程资料" disabled={disabled} onClick={upload}>
+                <Paperclip size={18} /><span>上传资料</span>
+              </button>
+            )}
+            {compact ? <MoreActions>{extras}</MoreActions> : extras}
+            {mode}
+            {photo?.source}
           </div>
           <Tooltip inlineAnchor label={action}>
             <button
