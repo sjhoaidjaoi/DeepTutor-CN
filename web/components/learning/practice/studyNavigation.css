@@ -1,0 +1,213 @@
+.zl-nav,
+.zl-dock {
+  display: grid;
+  gap: 4px;
+  flex: none;
+  margin: 18px 12px 12px;
+}
+.zl-nav a,
+.zl-dock a {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-height: 44px;
+  padding: 9px 14px;
+  font-size: 15px;
+  color: var(--foreground);
+  border-radius: 11px;
+}
+.zl-nav a:hover,
+.zl-links a:hover,
+.zl-links button:hover,
+.zl-subject:hover {
+  background: var(--muted);
+}
+.zl-nav a[aria-current],
+.zl-dock a[aria-current] {
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+  font-weight: 600;
+}
+.zl-mini {
+  margin-inline: 0;
+  justify-content: center;
+  overflow: auto;
+  max-height: 48dvh;
+}
+.zl-mini a {
+  justify-content: center;
+  padding: 8px;
+}
+.dt-product-sidebar:has(.zl-nav) .study-record-toggle {
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  padding-top: 17px;
+  color: var(--muted-foreground);
+}
+.zl-hub-body {
+  grid-area: 4 / 1 / 5 / -1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--studio-desk);
+  border-top: 1px solid var(--border);
+}
+.zl-hub {
+  margin: auto;
+  max-width: 960px;
+  padding: 28px var(--tool-pad) 62px;
+}
+.zl-hub h2 {
+  font-size: 18px;
+  font-weight: 600;
+  margin: 22px 0 12px;
+}
+.zl-hub p {
+  color: var(--muted-foreground);
+  font-size: 14px;
+  margin-top: 12px;
+}
+.zl-row,
+.zl-subject {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.zl-subject {
+  background: var(--card);
+  padding: 20px;
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  color: var(--primary);
+  margin-top: 12px;
+  font-size: 14px;
+}
+.zl-subject span {
+  flex: 1;
+  text-align: left;
+  overflow-wrap: anywhere;
+  color: var(--foreground);
+}
+.zl-subject small,
+.zl-links small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.zl-row h2 {
+  margin: 0;
+}
+.zl-row button,
+.zl-hub > a {
+  font-size: 14px;
+  color: var(--primary);
+  min-height: 44px;
+}
+.zl-hub input {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+  padding: 12px 16px;
+}
+.zl-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: 12px;
+}
+.zl-links > div {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+  padding: 5px;
+}
+.zl-links a {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: 1;
+  min-width: 0;
+  padding: 9px;
+  border-radius: 10px;
+  font-size: 14px;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+.zl-links svg {
+  color: var(--primary);
+  flex: none;
+}
+.zl-links button {
+  border-radius: 8px;
+  width: 36px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+}
+.zl-links button[aria-pressed='false'] svg {
+  color: var(--muted-foreground);
+}
+.zl-nav :focus-visible,
+.zl-dock :focus-visible,
+.zl-hub :focus-visible,
+.zl-links :focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -1px;
+}
+.zl-dock {
+  display: none;
+}
+@media (max-width: 767px) {
+  .zl-dock {
+    display: flex;
+    justify-content: space-around;
+    gap: 0;
+    margin: 0;
+    border-top: 1px solid var(--border);
+    background: var(--card);
+    padding: 5px 2px max(5px, env(safe-area-inset-bottom));
+  }
+  .zl-dock a {
+    flex: 1;
+    justify-content: center;
+    font-size: 12px;
+    gap: 3px;
+    flex-direction: column;
+    padding: 4px 1px;
+  }
+  .zl-dock a[aria-current] {
+    background: none;
+  }
+  .zl-hub {
+    padding: 16px;
+  }
+  .zl-links {
+    gap: 8px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .zl-links a {
+    padding: 6px;
+    font-size: 13px;
+    gap: 4px;
+  }
+  .zl-links button {
+    width: 30px;
+  }
+  .zl-links a svg:last-child {
+    display: none;
+  }
+}
+@media (max-width: 364px) {
+  .zl-links {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-height: 500px) {
+  [data-desktop-main]:has(:is(textarea, input):focus) .zl-dock {
+    display: none;
+  }
+}

@@ -1,5 +1,5 @@
 "use client";
-import { StudentShortcuts } from "@/components/learning/practice/StudentShortcuts";
+import { StudyNavigation } from "@/components/learning/practice/StudyNavigation";
 import { CourseButton, StudentButton } from "@/components/learning/practice/CourseDesk";
 
 
@@ -347,7 +347,7 @@ export function SidebarShell({
           </Tooltip>
         )}
 
-        {chatHome && !homeSlot ? <StudentShortcuts compact close={() => drawer?.close()} /> : homeSlot ? homeSlot(true) : studentHome ? <StudentButton compact onOpen={() => drawer?.close()} /> : <CategoryTabs nav={categoryNav} collapsed />}
+        {chatHome && !homeSlot ? <StudyNavigation compact close={() => drawer?.close()} /> : homeSlot ? homeSlot(true) : studentHome ? <StudentButton compact onOpen={() => drawer?.close()} /> : <CategoryTabs nav={categoryNav} collapsed />}
         <div className="min-h-0 w-full flex-1 overflow-y-auto overscroll-contain">
           {bodySlot ? bodySlot(true) : <CategoryBody nav={categoryNav} collapsed sessions={null} />}
         </div>
@@ -437,7 +437,7 @@ export function SidebarShell({
         </div>
       )}
 
-      {chatHome && !homeSlot ? <StudentShortcuts close={() => drawer?.close()} /> : homeSlot ? homeSlot(false) : studentHome ? <StudentButton onOpen={() => drawer?.close()} /> : <CategoryTabs nav={categoryNav} collapsed={false} />}
+      {chatHome && !homeSlot ? <StudyNavigation close={() => drawer?.close()} /> : homeSlot ? homeSlot(false) : studentHome ? <StudentButton onOpen={() => drawer?.close()} /> : <CategoryTabs nav={categoryNav} collapsed={false} />}
 
       {/* Partner previews stay visible while their conversation list scrolls. */}
       {studyMenu && (
