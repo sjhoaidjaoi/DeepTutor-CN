@@ -687,6 +687,15 @@ async def photo_question(course_id: str, request: Request, response: Response):
             import base64
             data = json.loads(body)
             continuation = None
+            transcribe = False
+            checked = ""
+            if request.headers.get("x-study-joint") == "confirmed" and isinstance(data, dict):
+                transcribe = data.pop("transcribe", False)
+                checked = data.pop("checked", "")
+                if (not isinstance(transcribe, bool) or not isinstance(checked, str)
+                        or len(checked) > 3000 or (checked and not checked.strip())
+                        or (checked and transcribe) or ((checked or transcribe) and not data.get("image"))):
+                    raise ValueError
             if (request.headers.get("x-study-joint") == "confirmed"
                     and isinstance(data, dict) and "continuation" in data):
                 continuation = data.pop("continuation")
@@ -706,7 +715,8 @@ async def photo_question(course_id: str, request: Request, response: Response):
             if not raw and not data["question"].strip():
                 raise HTTPException(400)
             from functools import partial
-            stream = _joint_stream(partial(photo_qa.solve, continuation=continuation),
+            stream = _joint_stream(partial(photo_qa.solve, continuation=continuation,
+                                           transcribe=transcribe, checked=checked.strip()),
                 (store, course_id, data["book"], data["question"], raw, model), photo_qa.slots)
             streaming = True
             return stream

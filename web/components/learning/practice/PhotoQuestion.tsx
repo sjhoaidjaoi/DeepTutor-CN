@@ -64,6 +64,8 @@ export function usePhotoQuestion(
   enter?: () => void
 ) {
   const [image, setImage] = useState('')
+  const [checked, setChecked] = useState<string>()
+  const [scanning, setScanning] = useState(false)
   const [problem, setProblem] = useState('')
   const [reading, setReading] = useState(false)
   const [outgoing, setOutgoing] = useState<{ image: string; question: string }>()
@@ -111,6 +113,8 @@ export function usePhotoQuestion(
       setOutgoing(undefined)
       setReading(false)
       setHistory([])
+      setScanning(false)
+      setChecked(undefined)
       setSavedCards({})
       setThread(undefined)
       setProblem('')
@@ -131,6 +135,7 @@ export function usePhotoQuestion(
     if (busy || controller.current || !enabled) return
     enter?.()
     const id = ++seq.current
+    setChecked(undefined)
     setReading(true)
     setImage('')
     setProblem('')
@@ -144,7 +149,32 @@ export function usePhotoQuestion(
     }
   }
 
+  async function transcribe() {
+    if (!image || !enabled || busy || invalid || controller.current) return
+    const id = ++seq.current
+    const abort = new AbortController()
+    controller.current = abort
+    setProblem('')
+    setScanning(true)
+    try {
+      const reply = await askPhoto(workspace,course.id,image,book,'',abort.signal,
+        () => {}, undefined, undefined, { transcribe:true })
+      if (seq.current !== id) return
+      if (reply.mode === 'transcript' && reply.recognized) setChecked(reply.recognized)
+      else setProblem(reply.mode === 'unclear' ? reply.answer : '识别未完成，请重试或直接发送图片。')
+    } catch (e) {
+      if (seq.current === id && !abort.signal.aborted)
+        setProblem(problems[(e as Error).message] || '识别失败，请重试或直接发送图片。')
+    } finally {
+      if (seq.current === id) {
+        controller.current = null
+        setScanning(false)
+      }
+    }
+  }
+
   async function send() {
+    if (checked !== undefined && !checked.trim()) return
     if ((!image && !question.trim()) || local || busy || invalid || controller.current || !enabled)
       return
     const id = ++seq.current
@@ -179,9 +209,11 @@ export function usePhotoQuestion(
             frame = 0
             if (seq.current === id) setPartial(draft)
           })
-        }
+        },
+        image && checked ? { checked: checked.trim() } : undefined
       )
       if (seq.current !== id) return
+      setChecked(undefined)
       const { continuation: token, ...reply } = result
       if (token) setThread({ scope, token })
       else if (image) setThread(undefined)
@@ -233,7 +265,7 @@ export function usePhotoQuestion(
       />
       <button
         type="button" className="zl-camera"
-        aria-label="拍照答题" disabled={busy || pending || reading}
+        aria-label="拍照答题" disabled={busy || pending || reading || scanning}
         onClick={() => {
           const touch = window.matchMedia?.('(pointer: coarse)').matches
           ;(touch ? camera : picker).current?.click()
@@ -241,7 +273,7 @@ export function usePhotoQuestion(
         <Camera size={18} />拍照答题
       </button>
       <button type="button" className="zl-album rounded-full p-2 hover:bg-muted"
-        disabled={busy || pending || reading} aria-label="从相册选择题目图片"
+        disabled={busy || pending || reading || scanning} aria-label="从相册选择题目图片"
         onClick={() => picker.current?.click()}>
         <ImagePlus size={18} />
       </button>
@@ -251,7 +283,7 @@ export function usePhotoQuestion(
     <select
             aria-label={image ? '图片答题教材' : '问答素材'}
             className="zl-source min-w-0 max-w-full truncate rounded-xl border border-border bg-muted/50 px-2 py-1.5 text-sm font-medium text-primary"
-            disabled={busy || reading}
+            disabled={busy || reading || scanning}
             value={local ? 'local' : book}
             onChange={e => {
               setBinding({ selection: selected, id: e.target.value })
@@ -296,16 +328,33 @@ export function usePhotoQuestion(
           {image && (
             <button
               type="button"
+              disabled={scanning}
               aria-label="移除图片"
               className="ml-auto rounded-full p-1 hover:bg-muted"
               onClick={() => {
                 setImage('')
+                setChecked(undefined)
                 setProblem('')
               }}
             >
               <X size={16} />
             </button>
           )}
+        </div>
+      )}
+      {!!image && !pending && (
+        <div className="px-2 py-1 text-sm">
+          {scanning ? <p role="status">正在识别题目…
+            <button type="button" className="ml-2 text-primary" onClick={() => controller.current?.abort()}>停止识别</button>
+          </p> : checked !== undefined ? (
+            <label>核对题目
+              <textarea aria-label="核对题目" rows={3} value={checked} maxLength={3000} disabled={busy}
+                className="block w-full rounded-xl border bg-muted/40 p-2" onChange={e=>setChecked(e.target.value)} />
+              确认后将连同原图解答。
+              <button type="button" className="text-primary" onClick={()=>setChecked(undefined)}>取消核对</button>
+            </label>
+          ) : <button type="button" className="text-primary" disabled={busy || invalid}
+                onClick={()=>void transcribe()}>先识别并核对题目</button>}
         </div>
       )}
       {problem && (
@@ -317,7 +366,8 @@ export function usePhotoQuestion(
   )
 
   return {
-    pending,
+    pending: pending || scanning,
+    confirmed: checked !== undefined,
     reading,
     attached: !!image,
     canFollow: !!continuation && enabled && !local,
@@ -328,7 +378,7 @@ export function usePhotoQuestion(
         (image ? ' · 双视图核对题目' : '') +
         (book ? ' · 引用所选素材' : '') +
         (continuation ? ' · 追问会带上最近 6 轮文字，新对话可清空' : ' · 请勿发送敏感信息'),
-    invalid,
+    invalid: invalid || (checked !== undefined && !checked.trim()),
     send,
     latest,
     leave: () => setLatest(false),
@@ -351,6 +401,7 @@ export function usePhotoQuestion(
                 />
               )}
               {turn.question || '请解答图中的题目。'}
+              {turn.recognized && <details><summary>查看题干</summary>{turn.recognized}</details>}
             </Student>
             <Tutor />
             <p className="text-sm font-medium text-primary">

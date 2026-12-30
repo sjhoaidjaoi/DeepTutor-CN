@@ -519,13 +519,14 @@ export function StudyComposer({
           <Tooltip inlineAnchor label={action}>
             <button
               type="button"
+              data-confirm={action === "确认并解答" || undefined}
               className="study-send inline-flex h-9 shrink-0 items-center justify-center gap-1 rounded-full bg-primary px-2.5 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-40"
               disabled={invalid}
               aria-label={action}
 
               onClick={() => send()}
             >
-              {answer && action}
+              {(answer || action === '确认并解答') && action}
               <ArrowUp size={18} />
             </button>
           </Tooltip>

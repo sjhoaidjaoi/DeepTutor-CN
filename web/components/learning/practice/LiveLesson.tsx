@@ -1037,7 +1037,7 @@ export function LiveLesson({
         disabled={busy || task === undefined || photo.pending}
         locked={photo.reading || (photo.joint ? photo.invalid : invalidTime)}
         limit={500}
-        action={photo.attached ? '发送图片答题' : photo.joint ? '发送问题' : copy.ask}
+        action={photo.confirmed ? '确认并解答' : photo.attached ? '发送图片答题' : photo.joint ? '发送问题' : copy.ask}
         send={() => {
           if (photo.joint) return void photo.send()
           photo.leave()
