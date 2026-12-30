@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { BookOpen, ChevronRight, Moon, Play, Sun } from 'lucide-react'
+import { useLastClassroom } from '../classroom/ClassroomBridge'
 import { CurrentCourse } from './materialActions'
 import { ShelfContext, ToolGrid } from './StudyNavigation'
 import './studyLanding.css'
@@ -117,7 +118,9 @@ export function LaunchCards({ actions, review, training, deadline, busy, error }
   const classroom = shelf?.tools.some(tool => tool.id === 'classroom')
   const port = useContext(CurrentCourse)
   const course = port?.current
-  const primary = actions[0]
+  const resume = useLastClassroom(!!classroom)
+  const choices: Action[] = resume ? [resume, ...actions] : actions
+  const primary = choices[0]
   const reviewTitle = busy ? '加载中…' : error ? '重试' : review.label
   const materials = course?.links.filter(item => !item.unavailable) || []
   const fallback = materials.length ? '课程资料' : '添加课程资料'
@@ -184,14 +187,14 @@ export function LaunchCards({ actions, review, training, deadline, busy, error }
           <button
             className="zl-continue"
             type="button"
-            disabled={!primary && (port?.busy || port?.locked)}
+            disabled={(!primary || !!resume) && (port?.busy || port?.locked)}
             onClick={primary?.run ?? (() => port?.open('materials'))}
           >
             {content}
           </button>
         )
       )}
-      {actions.slice(1).map(action =>
+      {choices.slice(1).map(action =>
         action.href ? (
           <a className="zl-task" key={action.label} href={action.href}>
             {action.title} · {action.label}

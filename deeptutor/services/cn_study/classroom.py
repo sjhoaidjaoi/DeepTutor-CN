@@ -84,18 +84,37 @@ def availability():
         return "practice"
 
 
-def check(db, scope):
+def check(db, scope, *, read_only=False):
     row = db.execute("SELECT course,term FROM courses WHERE owner=? AND id=? AND archived=0",
                      scope).fetchone()
     if not row:
         raise LookupError
     team._guard_independent(db, scope[0])
     team._guard(db, *scope)
+    if read_only:
+        return row
     db.execute(SCHEMA)
     db.execute(VISITS)
     db.execute("UPDATE classroom_jobs SET status='unknown' WHERE owner=? AND course_id=? "
                "AND status='starting' AND created<?", (*scope, int(time.time())-120))
     return row
+
+
+def resume(store, cid):
+    """Read the last confirmed visit without booting the engine or changing the queue."""
+    scope = store.owner, cid
+    with store.read() as db:
+        check(db, scope, read_only=True)
+        tables = db.execute("SELECT COUNT(*) FROM sqlite_master WHERE type='table' "
+                            "AND name IN ('classroom_visits', 'classroom_jobs')").fetchone()[0]
+        if tables != 2:
+            return None
+        row = db.execute(
+            "SELECT j.request,j.topic,j.stage,v.opened_ms FROM classroom_visits v "
+            "JOIN classroom_jobs j USING(owner,course_id,request,stage) "
+            "WHERE v.owner=? AND v.course_id=? AND v.opened_ms>0 AND j.status='succeeded'", scope
+        ).fetchone()
+        return dict(row) if row else None
 
 
 def history(store, cid):

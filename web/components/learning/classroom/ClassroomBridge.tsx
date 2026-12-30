@@ -1,14 +1,16 @@
 'use client'
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import type { Course, Material } from '@/lib/course-library'
+import { study, type Course, type Material } from '@/lib/course-library'
 import type { CourseActions } from '../practice/materialActions'
 import { referencePages } from './references'
 import type { initialDraft } from './Composer'
 
 type Entry = { question: string } | { material: Material } | { book: string; page?: number }
 
+type LastVisit = {request:string;stage:string;opened_ms:number;topic:string}
 type Seed = {
+  resume?: LastVisit
   course: string
   topic?: string
   exercise?: { book: string; page: number; digest: string }
@@ -127,4 +129,40 @@ export function ClassroomEntry({
       {seed.topic ? label || '用此问题生成课堂' : seed.exercise?.page ? '用本页练习' : '选页做随堂练习'}
     </button>
   )
+}
+
+
+export function useLastClassroom(allowed: boolean) {
+  const bridge = useContext(Bridge)
+  const id = allowed && bridge && !bridge.port.locked ? bridge.port.current?.id : undefined
+  const [visit, setVisit] = useState<{course:string;last:LastVisit|null}>()
+  useEffect(() => {
+    if (!id) return
+    let ticket = 0
+    function refresh() {
+      const key = ++ticket
+      if (location.hash && location.hash !== '#dialog') return
+      study<{last:LastVisit|null}>('', 'courses/' + id + '/classroom', {action:'resume'}).then(
+        data => { if (id && key===ticket) setVisit({course:id,last:data.last}) },
+        () => { if (key===ticket) setVisit(undefined) }
+      )
+    }
+    refresh()
+    window.addEventListener('hashchange',refresh)
+    return () => {
+      ticket++
+      window.removeEventListener('hashchange',refresh)
+    }
+  },[id])
+  const last = id && visit?.course === id && visit.last
+  if (!last || !id || !bridge) return
+  return {
+    title:last.topic,
+    label:'继续课堂',
+    run:()=>{
+      if (bridge.port.busy || bridge.port.locked) return
+      bridge.open({course:id,resume:last})
+      location.hash='classroom'
+    }
+  }
 }

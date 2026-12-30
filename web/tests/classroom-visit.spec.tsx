@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
+import { ClassroomSeed } from '@/components/learning/classroom/ClassroomBridge'
 import { Lessons } from '@/components/learning/classroom/Classroom'
 import type { CourseActions } from '@/components/learning/practice/materialActions'
 import { study, type Course } from '@/lib/course-library'
@@ -108,4 +109,20 @@ it('keeps a late visit response out of another course', async () => {
   await act(async () => finish({ opened_ms: 400000 }))
   expect(screen.queryByText('继续上次课堂')).toBeNull()
   expect(screen.queryByText('上次的课堂')).toBeNull()
+})
+
+
+it.each([true,false])('revalidates a home visit against the current list before opening (valid=%s)',async valid=>{
+  call.mockResolvedValueOnce({engine:'ready',jobs})
+  render(<ClassroomSeed.Provider value={{course:course.id,resume:{...last,stage:valid?last.stage:'stale'}}}>
+    <Lessons course={course} port={port}/>
+  </ClassroomSeed.Provider>)
+  if(valid){
+    expect(await screen.findByTitle('OpenMAIC 互动课堂')).toHaveAttribute('src','http://127.0.0.1:19069/classroom/old-stage')
+  }else{
+    await screen.findByText(/上次课堂已变化/)
+    expect(screen.queryByTitle('OpenMAIC 互动课堂')).toBeNull()
+  }
+  expect(call).toHaveBeenCalledOnce()
+  expect(call).toHaveBeenCalledWith('','courses/math/classroom',{action:'list'})
 })

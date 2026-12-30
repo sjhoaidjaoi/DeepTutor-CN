@@ -45,6 +45,7 @@ async function run(page) {
   )
   await page.route(api + '/courses/*/classroom**', async route => {
     const command = route.request().postDataJSON()
+    if (command.action === 'resume') return route.fulfill({json:{last:null}})
     commands.push(command)
     if (command.action === 'opened') {
       assert.equal(command.request, jobs[0].request)

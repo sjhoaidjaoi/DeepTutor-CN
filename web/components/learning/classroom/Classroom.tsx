@@ -65,7 +65,7 @@ export function Lessons({ course, port }: { course: Course; port: CourseActions 
   const [draft, change] = useState(() => {
     if (port.workspace) return initialDraft
     const previous = drafts?.get(course.id) ?? initialDraft
-    if (seed?.course !== course.id) return previous
+    if (seed?.course !== course.id || seed.resume) return previous
     if (seed.exercise) return { ...previous, practice: true, exercise: seed.exercise }
     return { ...initialDraft, exercise: previous.exercise, topic: seed.topic?.slice(0, 180) ?? '' }
   })
@@ -78,6 +78,7 @@ export function Lessons({ course, port }: { course: Course; port: CourseActions 
   const [notice, notify] = useState(
     (seed?.topic?.length ?? 0) > 180 ? '仅带入问题前 180 字，请核对后生成。' : ''
   )
+  const resume = useRef(seed?.course === course.id ? seed.resume : undefined)
   const gate = useRef(false)
   const [tracking, track] = useState({ start: '', practice: '' })
   const [sending, setSending] = useState('')
@@ -126,6 +127,14 @@ export function Lessons({ course, port }: { course: Course; port: CourseActions 
           ...params,
         })
         setJobs(data.jobs)
+        if (action === 'list' && resume.current) {
+          const last = resume.current
+          resume.current = undefined
+          const job = data.jobs.find(item => item.request === last.request &&
+            item.stage === last.stage && item.status === 'succeeded' && item.opened_ms)
+          if (job && data.engine !== 'offline') show(job.request)
+          else notify('上次课堂已变化或暂不可用，请从记录中重新选择。')
+        }
         if (data.engine) setEngine(data.engine)
         if (action === 'refresh') notify('')
         if (action === 'practice') notify('随堂练习已创建，题目取自所选教材页。')
@@ -199,7 +208,7 @@ export function Lessons({ course, port }: { course: Course; port: CourseActions 
     )
   return (
     <>
-      {!pending && !seed && !trackedRequest && engine !== 'offline' && (
+      {!pending && (!seed || seed.resume) && !trackedRequest && engine !== 'offline' && (
         <ContinueLesson jobs={jobs} enter={enter} busy={busy} />
       )}
       <Composer

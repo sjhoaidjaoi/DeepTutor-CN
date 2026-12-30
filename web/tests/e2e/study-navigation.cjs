@@ -78,6 +78,9 @@ async function check(page) {
   })
   await page.route(courses + '/*/classroom**', async route => {
     const cmd = route.request().postDataJSON()
+    if (cmd.action === 'resume') {
+      return route.fulfill({ json: { last: jobs.find(job => job.opened_ms) ?? null } })
+    }
     commands.push(cmd)
     if (cmd.action === 'opened') {
       if (cmd.request === 'old')
@@ -221,13 +224,14 @@ async function check(page) {
   await resume.getByText('保留的课堂草稿').waitFor()
   assert.equal(commands.filter(c => c.action === 'start').length, 1)
   assert.equal(commands.filter(c => c.action === 'opened').length, 2)
+  await page.getByRole('link',{ name:'返回课程对话' }).click()
   const openedAgain = page.waitForResponse(
     r =>
       r.url().includes('/classroom') &&
       r.request().method() === 'POST' &&
       r.request().postDataJSON().action === 'opened'
   )
-  await button('继续上次课堂').click()
+  await page.getByRole('button', {name:/继续课堂/}).click()
   await openedAgain
   await button('同步错题到课程疑问').click()
   await page.getByText('没有新的已批改错题。').waitFor()

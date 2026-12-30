@@ -196,6 +196,7 @@ def test_last_opened_is_a_course_scoped_pointer(bridge, monkeypatch):
     recent, older = c.history(store, cid)
     assert older["request"] == request and older["opened_ms"] == stamp
     assert recent["opened_ms"] is None
+    assert c.resume(store, cid)["request"] == request
     other = store.course_change("", 0, "create", dict(course="对照", term=""))
     with pytest.raises(LookupError):
         c.opened(store, other, request, "first")
@@ -230,6 +231,7 @@ def test_no_bookmark_for_previews_or_missing_stages(bridge):
     with pytest.raises(LookupError):
         c.opened(*key, "one")
     assert c.history(*key[:2])[0]["opened_ms"] is None
+    assert c.resume(*key[:2]) is None
 
 
 def test_opened_route_checks_origin_scope_and_job(flow, bridge, monkeypatch):
@@ -250,6 +252,8 @@ def test_opened_route_checks_origin_scope_and_job(flow, bridge, monkeypatch):
     monkeypatch.setenv("DEEPTUTOR_CN_CLASSROOM", "1")
     monkeypatch.setattr(routes, "current_workspace_id", lambda: "")
     monkeypatch.setattr(routes, "get_current_user", lambda: SimpleNamespace(id="local-admin"))
+    assert client.post(path, json={"action": "resume"}).status_code == 403
+    assert client.post(path, json={"action": "resume"}, headers=headers).json() == {"last": None}
     assert client.post(path, json=command).status_code == 403
     assert client.post(path, json=dict(command, stage="wrong"), headers=headers).status_code == 404
     assert client.post(path, json=dict(command, stage="../bad"), headers=headers).status_code == 422
@@ -257,3 +261,8 @@ def test_opened_route_checks_origin_scope_and_job(flow, bridge, monkeypatch):
     result = client.post(path, json=command, headers=headers)
     assert result.json() == {"opened_ms": c.history(*key[:2])[0]["opened_ms"]}
     assert result.json()["opened_ms"] > 0
+    last = client.post(path, json={"action": "resume"}, headers=headers).json()["last"]
+    assert set(last) == {"request", "stage", "topic", "opened_ms"}
+    assert last["request"] == key[2] and last["opened_ms"] == result.json()["opened_ms"]
+    monkeypatch.setattr(routes, "current_workspace_id", lambda: "shared")
+    assert client.post(path, json={"action": "resume"}, headers=headers).status_code == 403
