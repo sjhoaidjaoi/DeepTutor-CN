@@ -1,6 +1,8 @@
 'use client'
 
 import './studyComposer.css'
+import { ShelfContext } from './StudyNavigation'
+import { StudyLanding, LandingMode } from './StudyLanding'
 import { Tooltip } from '@/shared/ui/Tooltip'
 import {
   createContext,
@@ -19,6 +21,7 @@ import Image from 'next/image'
 import {
   Paperclip,
   Ellipsis,
+  Search,
   GraduationCap,
   ArrowUp,
   BookOpen,
@@ -43,7 +46,7 @@ const panels = {
   review: '题库与今日复习',
 }
 export type Panel = keyof typeof panels
-type Context = { team: boolean; switchMode: (team: boolean) => void; show: (panel: Panel) => void }
+type Context = { next?: ReactNode; team: boolean; switchMode: (team: boolean) => void; show: (panel: Panel) => void }
 const ChatContext = createContext<Context | null>(null)
 export const useStudyChat = () => useContext(ChatContext)
 const tool =
@@ -72,6 +75,7 @@ export function StudyFrame({
   blocked: boolean
 }) {
   const inline = useContext(HomeSurface)
+  const landing = !!useContext(ShelfContext) && inline
   const daily = useContext(DailyReviewContext)
   const reviewing = !!daily?.session
   const closePanel = useCoursePanel(inline,setPanel,locked,blocked || reviewing)
@@ -121,6 +125,11 @@ export function StudyFrame({
           {selector}
           <ChevronDown size={15} className="pointer-events-none absolute right-2" />
         </div>
+        {inline && (
+          <button className="zl-search" type="button" aria-label="搜索学习工具和对话" onClick={() => window.dispatchEvent(new Event('cn-open-search'))}>
+            <Search size={17} />搜索 <kbd>Ctrl K</kbd>
+          </button>
+        )}
         {process.env.NEXT_PUBLIC_CN_CHAT_HOME === '1' ? (
           <StudentShortcuts header />
         ) : (
@@ -166,8 +175,8 @@ export function StudyFrame({
           </button>
         </Tooltip>
       </header>
-      {!locked && daily && next}
-      <ChatContext.Provider value={{ team, switchMode, show: setPanel }}>
+      {!locked && daily && (!landing || !!empty) && next}
+      <ChatContext.Provider value={{ team, switchMode, show: setPanel, next: landing && daily && next }}>
         {empty ||
           (locked ? (
             <div className={line + ' my-auto text-center'}>
@@ -298,6 +307,8 @@ export function ChatPane({
   center?: boolean
   suggestions?: ReactNode
 }) {
+  const chat = useStudyChat()
+  const inline = useContext(ShelfContext)
   const scroll = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const el = scroll.current
@@ -311,7 +322,11 @@ export function ChatPane({
         : 0
     }
   }, [step])
+  if (inline && center && !chat?.team && footer)
+    return <StudyLanding label={label} next={chat?.next} footer={footer} suggestions={suggestions}>{children}</StudyLanding>
   return (
+    <>
+    {chat?.next}
     <section
       aria-label={label}
       data-landing={suggestions ? '' : undefined}
@@ -329,6 +344,7 @@ export function ChatPane({
       </div>
       {suggestions}
     </section>
+    </>
   )
 }
 function MoreActions({ children }: { children: ReactNode }) {
@@ -536,6 +552,8 @@ export function Welcome({
   campus?: boolean
   children?: ReactNode
 }) {
+  if (useContext(LandingMode))
+    return children ? <details className="zl-extra"><summary>更多学习操作</summary>{children}</details> : null
   return (
     <div
       className={campus ? 'campus-welcome' : 'study-welcome mx-auto max-w-lg space-y-4 text-center'}

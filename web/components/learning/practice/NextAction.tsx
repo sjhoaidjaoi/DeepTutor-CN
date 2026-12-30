@@ -1,3 +1,5 @@
+import { useContext } from 'react'
+import { LandingMode, LaunchCards } from './StudyLanding'
 import { useTranslation } from 'react-i18next'
 import { ArrowRight, CalendarClock, ChevronDown, Loader2, RefreshCw } from 'lucide-react'
 import { agendaTime } from '@/components/student/agenda'
@@ -31,6 +33,7 @@ export function NextAction({
   openBank,
 }: Props) {
   const { t } = useTranslation()
+  const landing = useContext(LandingMode)
   const due = daily.summary?.due
   const actions: Action[] = []
   const error = daily.summaryError || daily.queueError
@@ -49,6 +52,7 @@ export function NextAction({
       run: daily.start,
     })
   }
+  const review = landing && actions.shift()
   if (plan && training) actions.push({ title: plan, label: '查看复习计划', run: training })
   if (drafts)
     actions.push({ title: drafts + ' 套试卷尚未完成', label: '继续作答', href: link('exams') })
@@ -58,6 +62,10 @@ export function NextAction({
       label: '去订正',
       href: link('exams?tab=revise'),
     })
+  if (landing)
+    return <LaunchCards actions={actions} training={training} deadline={deadline && {title: deadline.name + ' · ' + agendaTime(deadline.at) + ' 截止', href: link('schedule?day=' + encodeURIComponent(deadline.at))}}
+      review={review || {title: daily.notice || '今天没有到期题目', label: '查看题库', run: openBank}}
+      busy={daily.starting} error={!!error} />
   const today = !!error || due !== 0 || !actions.length
   const main = actions.shift() ?? {
     title: daily.notice || '今天没有到期题目',

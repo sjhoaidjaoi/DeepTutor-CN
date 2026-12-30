@@ -202,8 +202,13 @@ export function SidebarShell({
   useEffect(() => {
     if (bodySlot) return;
     const onKeyDown = (event: KeyboardEvent) => hotkeys.current(event);
+    const search = () => setPaletteOpen(true);
+    window.addEventListener("cn-open-search", search);
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("cn-open-search", search);
+      window.removeEventListener("keydown", onKeyDown);
+    };
   }, [bodySlot]);
 
   const palette =
@@ -437,6 +442,11 @@ export function SidebarShell({
         </div>
       )}
 
+      {studyMenu && !footerOverride && (
+        <Link prefetch={false} href="/learning/practice" onClick={handleHomeClick} className="zl-new-dialog">
+          <SquarePen size={17} /> {t("navigation.newChat")}
+        </Link>
+      )}
       {chatHome && !homeSlot ? <StudyNavigation close={() => drawer?.close()} /> : homeSlot ? homeSlot(false) : studentHome ? <StudentButton onOpen={() => drawer?.close()} /> : <CategoryTabs nav={categoryNav} collapsed={false} />}
 
       {/* Partner previews stay visible while their conversation list scrolls. */}
@@ -463,12 +473,12 @@ export function SidebarShell({
       {/* Secondary nav + footer */}
       {footerOverride ? footerOverride(false) : (
         <div className="dt-sidebar-footer">
-          <Tooltip label={t("navigation.newChat")} side="top" shortcut={SHORTCUTS.newChat} as="div" className="min-w-0 flex-1">
+          {!studyMenu && <Tooltip label={t("navigation.newChat")} side="top" shortcut={SHORTCUTS.newChat} as="div" className="min-w-0 flex-1">
             <Link prefetch={false} href="/chat" onClick={handleHomeClick} className="dt-new-conversation">
               <SquarePen size={16} strokeWidth={1.7} />
               <span className="truncate">{t("navigation.newChat")}</span>
             </Link>
-          </Tooltip>
+          </Tooltip>}
           <Tooltip label={t("Settings")} side="top">
             <Link prefetch={false} href="/settings" onClick={() => drawer?.close()} aria-label={t("Settings")} className="dt-sidebar-settings">
               <Settings size={17} strokeWidth={1.65} />
