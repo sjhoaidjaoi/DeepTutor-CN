@@ -102,6 +102,11 @@ export const savePracticeReview = (
     json(body),
     workspaceId
   )
+export const saveStudyAnswer = (
+  body: { question: string; answer: string; course: string; target: 'bank' | 'mistakes' },
+  workspace: string
+) => request<{ entry_id: number }>('/study-answer', json(body), workspace)
+
 export function previewPracticeImport(file: File, target: 'bank' | 'mistakes') {
   const data = new FormData()
   data.append('file', file)

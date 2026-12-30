@@ -9,10 +9,11 @@ import rehypeKatex from 'rehype-katex'
 import { askPhoto, type Course, type PhotoResult } from '@/lib/course-library'
 import { courseBooks } from './TextbookMenu'
 import { displayName, Student, Tutor } from './StudyChat'
+import { AnswerActions } from './AnswerActions'
 import { VerificationCard } from './VerificationCard'
 import { enqueueCardDraft } from '@/components/student/cards/bridge'
 
-type PhotoTurn = PhotoResult & { image: string; question: string; book: string; name: string }
+type PhotoTurn = PhotoResult & { id: number; image: string; question: string; book: string; name: string }
 
 async function preparePhoto(file: File) {
   if (!/^image\/(png|jpeg|webp)$/i.test(file.type))
@@ -217,7 +218,7 @@ export function usePhotoQuestion(
       const { continuation: token, ...reply } = result
       if (token) setThread({ scope, token })
       else if (image) setThread(undefined)
-      const turn = { ...reply, image, question: text, book, name: bound?.name || '' }
+      const turn = { ...reply, id, image, question: text, book, name: bound?.name || '' }
       setHistory(old => [...old.slice(-5), turn])
     } catch (e) {
       if (seq.current === id) {
@@ -387,7 +388,7 @@ export function usePhotoQuestion(
       <>
         {history.map((turn, i) => (
           <article
-            key={i}
+            key={turn.id}
             className="space-y-3 pb-4"
             data-current-turn={latest && !pending && i === history.length - 1 ? '' : undefined}
           >
@@ -445,6 +446,10 @@ export function usePhotoQuestion(
               </details>
             )}
             <div className="flex flex-wrap items-center gap-3 text-sm">
+              {(turn.mode === 'textbook' || turn.mode === 'general') && (
+                <AnswerActions workspace={workspace} course={course} question={turn.recognized || turn.question}
+                  answer={turn.answer} disabled={pending || busy || reading || scanning} />
+              )}
               {turn.image && (
                 <button
                   type="button"
@@ -465,7 +470,7 @@ export function usePhotoQuestion(
                 onClick={() => {
                   const firstRef = turn.refs[0]
                   enqueueCardDraft({
-                    front: turn.question || '请复述这道题目的核心思路与结论。',
+                    front: turn.recognized || turn.question || '请复述这道题目的核心思路与结论。',
                     back: turn.answer.slice(0, 800),
                     mode: 'feynman',
                     source: {
@@ -475,12 +480,12 @@ export function usePhotoQuestion(
                     },
                     tags: ['拍题问答'],
                   })
-                  setSavedCards(prev => ({ ...prev, [i]: true }))
+                  setSavedCards(prev => ({ ...prev, [turn.id]: true }))
                 }}
               >
-                {savedCards[i] ? '已存入记忆卡' : '存入记忆卡'}
+                {savedCards[turn.id] ? '已存入记忆卡' : '存入记忆卡'}
               </button>
-              {savedCards[i] && (
+              {savedCards[turn.id] && (
                 <a href="#cards" className="text-xs text-muted-foreground hover:text-foreground">
                   去合卷复测 →
                 </a>

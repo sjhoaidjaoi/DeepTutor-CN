@@ -20,6 +20,7 @@ import {
   ArrowUpRight,
 } from 'lucide-react'
 import { useAuthStatus } from '@/hooks/useAuthStatus'
+import { questionBankRoute } from '@/lib/learning-routes'
 import { activeWorkspaceId, scopedUrl } from '@/lib/workspace-scope'
 import { browserStorage, defineStorageKey } from '@/shared/storage'
 import { Tooltip } from '@/shared/ui/Tooltip'
@@ -257,6 +258,11 @@ export function StudyHub({ section }: { section: 'courses' | 'practice' | 'more'
       <div className="zl-hub">
         <h2>练习与复习</h2>
         <ToolGrid items={practiceIds} />
+        {shelf.tools.some(t => t.id === '/space/questions' || t.id === 'review') && (
+          <a className="zl-subject" href={questionBankRoute(new URLSearchParams({view:'mistakes'}))}>
+            <NotebookPen size={19} />我的错题<ArrowUpRight size={15}/>
+          </a>
+        )}
         <h2>进度与规划</h2>
         <ToolGrid items={growthIds} />
       </div>

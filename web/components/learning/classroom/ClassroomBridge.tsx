@@ -98,11 +98,13 @@ export function prepareEntry(course: Course, entry: Entry): Seed | null {
 export function ClassroomEntry({
   course,
   entry,
+  label,
   close,
   disabled,
 }: {
   course: Course
   entry: Entry
+  label?: string
   close?: () => void
   disabled?: boolean
 }) {
@@ -122,7 +124,7 @@ export function ClassroomEntry({
         location.hash = 'classroom'
       }}
     >
-      {seed.topic ? '用此问题生成课堂' : seed.exercise?.page ? '用本页练习' : '选页做随堂练习'}
+      {seed.topic ? label || '用此问题生成课堂' : seed.exercise?.page ? '用本页练习' : '选页做随堂练习'}
     </button>
   )
 }

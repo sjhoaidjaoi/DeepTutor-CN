@@ -23,7 +23,7 @@ from deeptutor.multi_user.context import get_current_user
 from deeptutor.services.cn_study.store import DoubtStore, RevisionConflict
 from deeptutor.services.path_service import get_path_service
 from deeptutor.services.practice.answers import check_answer
-from deeptutor.services.practice.importing import MAX_BYTES, preview
+from deeptutor.services.practice.importing import MAX_BYTES, normalize_question, preview
 from deeptutor.services.practice.scheduler import Rating, day_bounds
 from deeptutor.services.practice.storage import PracticeStore, ReviewConflict
 from deeptutor.services.session import get_sqlite_session_store
@@ -1043,6 +1043,28 @@ async def import_template(format: Literal["csv", "xlsx"] = "csv"):
         media_type=media,
         headers={"Content-Disposition": f'attachment; filename="practice-template.{format}"'},
     )
+
+
+class StudyAnswer(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    question: str = Field(min_length=1, max_length=3000)
+    answer: str = Field(min_length=1, max_length=20000)
+    course: str = Field(min_length=1, max_length=100)
+    target: Literal["bank", "mistakes"]
+
+
+@router.post("/study-answer")
+def save_study_answer(payload: StudyAnswer):
+    """Reuse the question bank's scoped import, deduplication and mistake scheduling."""
+    repo = PracticeStore(get_sqlite_session_store().db_path)
+    question = normalize_question({
+        "question": payload.question,
+        "answer": payload.answer,
+        "question_type": "short_answer",
+        "tags": ["拍题问答", payload.course],
+    })
+    token = repo.stage_import("拍题问答", payload.target, [question])
+    return repo.commit_import(token, single_entry=True)
 
 
 @router.post("/import/preview")
