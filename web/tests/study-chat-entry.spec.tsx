@@ -25,11 +25,17 @@ it.each([false, true])(
   'keeps a management action when courses are empty or archived=%s',
   async archived => {
     vi.mocked(courseQuestions).mockResolvedValueOnce([])
-    vi.mocked(study).mockResolvedValueOnce({
+    const catalog = {
       libraries: {},
       courses: archived
         ? [{ id: 'archived', course: '微积分', term: '春', archived: 1, links: [], revision: 1 }]
         : [],
+    }
+    // The independently loaded StudyNext can request its summary in either order.
+    vi.mocked(study).mockImplementation(async (_workspace, path) => {
+      if (path === 'courses') return catalog
+      if (path === 'student/next') return { drafts: 0, revisions: 0, deadline: null }
+      throw new Error('Unexpected study request: ' + path)
     })
     start()
     expect(await screen.findByText(archived ? '这门课已归档' : '从一门课程开始')).toBeVisible()

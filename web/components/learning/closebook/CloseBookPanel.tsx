@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { FilePlus2 } from 'lucide-react'
+import { ClassroomEntry } from '../classroom/ClassroomBridge'
 import { study } from '@/lib/course-library'
 import { courseBooks } from '../practice/TextbookMenu'
 import type { CourseActions } from '../practice/materialActions'
@@ -144,6 +145,7 @@ export default function CloseBookPanel({
               <span className="max-w-[48vw] truncate">导入「{book.name}」</span>
             </button>
           )}
+          {course && book && <ClassroomEntry course={course} entry={{book: book.id}} disabled={busy} />}
           {message && <span role="status">{message}</span>}
           {status === 'starting' && <span role="status">正在打开 ForkLearn…</span>}
           {id && (

@@ -670,3 +670,24 @@ def test_entry_patch_derives_correctness_from_the_result(bank):
     client.patch(f"/bank/entries/{entry['id']}", json={"result": "correct"})
     stored = client.get(f"/bank/entries/{entry['id']}").json()
     assert (stored["is_correct"], stored["result"], stored["resolved"]) == (True, "correct", True)
+
+
+def test_study_answer_saves_single_question_without_claiming_a_grade(bank):
+    store, repo, client = bank
+    path = "/practice/study-answer"
+    data = dict(question="斜率的含义？", answer="纵坐标变化量与横坐标变化量之比", course="函数", target="bank")
+    for change in (dict(answer=" "), dict(question=""), dict(target="passed"), dict(image="raw")):
+        assert client.post(path, json={**data, **change}).status_code == 422
+    assert repo.overview("UTC")["total"] == 0
+    saved = client.post(path, json=data).json()
+    assert saved["created"] == 1 and saved["entry_id"] > 0
+    assert repo.overview("UTC")["mistakes"] == 0
+    entry = asyncio.run(store.list_notebook_entries())["items"][0]
+    assert entry["result"] == "ungraded" and entry["id"] == saved["entry_id"]
+    assert {tag["name"] for tag in entry["categories"]} == {"拍题问答", "函数"}
+    for _ in range(2):
+        marked = client.post(path, json={**data, "target": "mistakes"}).json()
+        assert marked["entry_id"] == saved["entry_id"] and marked["duplicates"] == 1
+    summary = repo.overview("UTC")
+    assert summary["mistakes"] == summary["total"] == 1
+    assert summary["due"] == summary["reviewed_today"] == 0

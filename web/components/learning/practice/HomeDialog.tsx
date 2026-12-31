@@ -22,7 +22,7 @@ import {
   Square,
   Trash2,
 } from 'lucide-react'
-import { study, streamLesson, type Course, type CourseProgress } from '@/lib/course-library'
+import { study, streamLesson, type Course } from '@/lib/course-library'
 import {
   ChatPane,
   Student,
@@ -33,7 +33,6 @@ import {
   displayName,
   useStudyChat,
 } from './StudyChat'
-import { StudyNext } from './StudyNext'
 import { TextbookMenu, courseBooks } from './TextbookMenu'
 import { VerificationCard } from './VerificationCard'
 import { enqueueCardDraft } from '@/components/student/cards/bridge'
@@ -57,11 +56,11 @@ type Step = { current: string; roles: string[]; model?: string }
 type Props = {
   workspace: string
   course: Course
-  progress?: CourseProgress
   draft: string
   setDraft: (text: string) => void
   busy: boolean
   block: (value: boolean) => void
+  photo?: import("react").ComponentProps<typeof StudyComposer>["photo"]
   upload: () => void
   read: (question: string) => void
   notice: string
@@ -181,12 +180,12 @@ function Reply({ turn }: { turn: Turn }) {
 export function HomeDialog({
   workspace,
   course,
-  progress,
   draft,
   setDraft,
   busy,
   block,
   upload,
+  photo,
   read,
   notice,
 }: Props) {
@@ -590,11 +589,6 @@ export function HomeDialog({
                 <ArrowUpRight aria-hidden="true" />
               </button>
             </div>
-            <StudyNext
-              workspace={workspace}
-              progress={progress}
-              training={disabled ? undefined : () => chat?.show('training')}
-            />
           </div>
         )
       }
@@ -610,7 +604,9 @@ export function HomeDialog({
           limit={2000}
           locked={tooLong}
           placeholder="直接提问，或继续刚才的话题…"
-          tools={tools}
+          upload={upload}
+          photo={photo && { ...photo, source: undefined, options: undefined }}
+          mode={tools}
           extra={extra}
           caption={
             bound.length

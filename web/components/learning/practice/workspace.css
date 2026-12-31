@@ -158,10 +158,23 @@
 .dt-product-sidebar:has(.study-record-toggle[aria-expanded=true]) .study-nav {
   max-height: 50dvh;
 }
-.dt-product-sidebar .study-nav > .grid {
+.dt-product-sidebar .study-nav .study-tool-group > .grid {
   grid-template-columns: 1fr;
   gap: 1px;
 }
+.study-tool-group + .study-tool-group {
+  border-top: 1px solid var(--border);
+  padding-top: 5px;
+  margin-top: 5px;
+}
+.study-tool-group summary:hover { background: var(--muted); }
+.study-tool-group :is(a,summary):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+.study-tool-group summary { min-height: 36px; }
+.study-nav .study-tool-group { margin-top: 8px; }
+[data-study-tools] .study-tool-group a { min-height: 42px; }
 .dt-product-sidebar .study-nav .study-nav-heading {
   padding: 17px 13px 8px;
   color: var(--muted-foreground);

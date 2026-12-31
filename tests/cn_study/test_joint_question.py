@@ -34,6 +34,7 @@ def test_question_stream_and_retrieval(qa, linked_books, book, photo):
     assert frames[-2]["stage"] == "正在核验"
     result = frames[-1]["result"]
     assert result["mode"] == ("textbook" if book else "general")
+    assert bool(result.get("recognized")) == photo
     assert bool(logs[-1]["image"]) == photo
     assert len(logs) == 1 + photo
     if book:
@@ -144,3 +145,60 @@ def test_network_interruption_only_retries_review_once(monkeypatch, failures):
         assert asyncio.run(run)["answer"] == "方法"
     assert calls.count("audit") == 2
     assert all(calls.count(model) == 1 for model in joint.ark.RATES)
+
+
+def test_read_and_correct_before_solving(qa):
+    c, model, data = qa
+    seen = []
+
+    @contextmanager
+    def team(progress):
+        def exchange(**packet):
+            seen.append(packet)
+            return {"answer": "原题" if packet["kind"] == "read" else "解答"}
+        yield exchange
+
+    model.team = team
+    headers = {"x-study-joint": "confirmed"}
+
+    def post(**fields):
+        return c.post("photo-question", headers=headers, json={**data, **fields})
+
+    first = json.loads(post(transcribe=True).text.splitlines()[-1])["result"]
+    assert first == {"mode": "transcript", "recognized": "原题", "refs": [], "answer": ""}
+    assert [p["kind"] for p in seen] == ["read"]
+    last = json.loads(post(checked="已核对题干").text.splitlines()[-1])["result"]
+    assert last["recognized"] == seen[-1]["topic"] == "已核对题干"
+    assert [p["kind"] for p in seen] == ["read", "solve"]
+    assert seen[-1]["image"] and last["continuation"]
+    for bad in (dict(image="", transcribe=True), dict(checked=" "), dict(checked="a" * 3001),
+                dict(transcribe=1), dict(transcribe=True, checked="冲突")):
+        assert post(**bad).status_code == 400
+    assert c.post("photo-question", json={**data, "transcribe": True}).status_code == 400
+    assert len(seen) == 2
+
+
+@pytest.mark.parametrize("style", ["hint", "steps"])
+def test_guidance_uses_real_solver_without_polluting_student_text(qa, style):
+    c, model, data = qa
+    logs = []
+
+    @contextmanager
+    def team(progress):
+        def exchange(**packet):
+            logs.append(packet)
+            return {"answer": "提示：先画出切线。\n分步推导"}
+        yield exchange
+
+    model.team = team
+    headers = {"x-study-joint": "confirmed"}
+    data.update(image="", question="求导", guidance=style)
+    frames = c.post("photo-question", headers=headers, json=data).text.splitlines()
+    result = json.loads(frames[-1])["result"]
+    assert ("提示" if style == "hint" else "分步") in logs[-1]["question"]
+    assert result.get("hint") == ("先画出切线。" if style == "hint" else None)
+    data.update(continuation=result["continuation"], guidance="auto", question="继续")
+    c.post("photo-question", headers=headers, json=data)
+    assert logs[-1]["history"][-1]["question"] == "求导"
+    data["guidance"] = "unknown"
+    assert c.post("photo-question", headers=headers, json=data).status_code == 400

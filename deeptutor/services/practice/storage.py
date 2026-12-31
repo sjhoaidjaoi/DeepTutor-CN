@@ -334,7 +334,7 @@ class PracticeStore:
             )
         return token
 
-    def commit_import(self, token: str) -> dict:
+    def commit_import(self, token: str, *, single_entry: bool = False) -> dict:
         now = time.time()
         with self.connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
@@ -349,6 +349,8 @@ class PracticeStore:
                 raise ValueError("Import preview expired. Select the file again.")
             payload = json.loads(staged["payload_json"])
             questions = payload if isinstance(payload, list) else payload["questions"]
+            if single_entry and len(questions) != 1:
+                raise ValueError("Expected one question")
             # All practice-file imports share one durable origin namespace.
             # ``question_id`` is a content hash, so re-importing the same
             # question remains idempotent without tying ownership to an
@@ -410,6 +412,8 @@ class PracticeStore:
                         (entry_id, tag),
                     )
             result = {"created": created, "duplicates": skipped, "total": created + skipped}
+            if single_entry:
+                result["entry_id"] = entry_id
             conn.execute(
                 "UPDATE practice_imports SET result_json=?, payload_json='[]' WHERE token=?",
                 (json.dumps(result), token),

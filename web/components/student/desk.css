@@ -224,6 +224,24 @@ main.sv {
   display: block;
   margin-bottom: 2px;
 }
+.sv .sv-mastery-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.sv .sv-mastery-filters button {
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+.sv .sv-mastery-filters button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+@media (min-width: 940px) {
+  .sv .sv-mastery-filters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 .sv-metrics strong {
   color: var(--primary);
   font-size: 29px;

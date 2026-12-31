@@ -51,6 +51,10 @@ python -m scripts.lecture_local
 
 默认在本机回环地址启动后端 `19065`、网页 `19066` 与 ForkLearn 服务 `19067`。个人学习记录、账本与教材仅保存在本机忽略目录中，请勿将密钥、教材、答卷或运行数据提交到公开仓库。
 
+### 可选的 AI 互动课堂
+
+本机个人版支持按主题生成课堂、教材随堂练习、同步错题与复习。详见[OpenMAIC 安装与验收说明](docs/agent/OPENMAIC.md)。
+
 ### 历史 06-X 离线体验入口
 ~~~powershell
 .\scripts\06X-local.cmd

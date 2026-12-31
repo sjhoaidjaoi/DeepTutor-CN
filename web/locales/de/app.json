@@ -94,6 +94,7 @@
   "c1.why.mixed": "Rechts ist oben. pop entfernt das Element, top liest es nur.",
   "c1.why.full": "Ein voller Stapel lehnt push ab und bleibt unverändert. Oben ist rechts.",
   "c1.explain": "Lösung ansehen",
+  "c1.hintNote": "Mit einem Hinweis zählt dieser Versuch nur als Übung und nicht als eigenständig bestanden.",
   "c1.resetNote": "Die Lösung startet die Wartezeit für dieses Ziel neu. Die Antwort bleibt erhalten.",
   "c1.appeal": "Prüfung beantragen",
   "c1.cancelAppeal": "Einspruch zurücknehmen",

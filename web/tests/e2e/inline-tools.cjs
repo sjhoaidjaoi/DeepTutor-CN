@@ -12,8 +12,8 @@ const cases = [
   ['notes', '笔记', '.sv-n-grid'],
   ['schedule', '课表', '.sv-stack form'],
   ['resources', '我的资料', '.course-shelf'],
-  ['tools', '工具箱', '.sv-stack textarea'],
-  ['growth', '成长档案', '.sv-metrics'],
+  ['tools', '工具箱', '[data-area="tools"] .sv-stack h2'],
+  ['growth', '成绩与复盘', '.sv-metrics'],
   ['planning', '学习规划', '.route-list'],
   ['contests', '竞赛发现', '[data-area="contests"] h2'],
   ['exams', '四六级真题', '.cet-reader,.cet-gallery,.pub'],
@@ -28,6 +28,7 @@ async function main() {
       [1280, 720],
       [820, 1024],
       [390, 844],
+      [360, 800],
       [320, 640],
     ]) {
       const page = await browser.newPage({ viewport: { width, height }, locale: 'zh-CN' })
@@ -62,12 +63,15 @@ async function main() {
       await draft.fill('浏览器检查草稿，不发送')
       const initial = new URL(page.url())
       const handle = await draft.elementHandle()
-      const sidemenu = page.locator('[data-desktop-sidebar] nav[aria-label="常用学习工具"]')
+      const sidemenu = page.locator(width < 768 ? '.zl-dock' : '[data-desktop-sidebar] .zl-nav')
+      const groups = { resources: '课程', exams: '练习', growth: '成长', planning: '成长' }
+      assert.equal(await sidemenu.getByRole('link').count(), 5)
       for (const [id, title, ready] of cases) {
-        if (width < 768) await btn('学习工具').click()
-        const menu = width < 768 ? page.locator('[data-study-tools]:visible') : sidemenu
+        await btn('学习工具').click()
+        const menu = page.locator('[data-study-tools]:visible')
         await menu.getByRole('link', { name: title, exact: true }).click()
         await page.locator('.home-tool-frame[data-tool="' + id + '"]').waitFor()
+        if (id === 'schedule') await btn('＋ 添加日程').click()
         await page.locator(ready).first().waitFor()
         await page.mouse.move(width - 8, height - 8)
         await page.waitForTimeout(280)
@@ -78,7 +82,7 @@ async function main() {
         assert.equal(await page.locator('[data-study-tools]:visible').count(), 0)
         assert.equal(
           await sidemenu.locator('[aria-current="page"]').getAttribute('aria-label'),
-          title
+          groups[id] || '更多'
         )
         await screenshot(id)
         if (id === 'resources') {
@@ -95,7 +99,7 @@ async function main() {
           await screenshot('saved')
           assert.equal(
             await sidemenu.locator('[aria-current="page"]').getAttribute('aria-label'),
-            title
+            groups[id] || '更多'
           )
           assert.equal(new URL(page.url()).pathname, initial.pathname)
           assert.equal(await handle.evaluate(el => el.isConnected), true)
@@ -103,6 +107,12 @@ async function main() {
         if (id === 'tools') {
           await page.getByRole('heading', { name: '常用模板' }).waitFor()
           await page.getByRole('heading', { name: '网站导航' }).waitFor()
+        }
+        if (id === 'growth') {
+          const filters = page.getByRole('group', { name: '按掌握状态筛选' })
+          const rows = await filters.getByRole('button').evaluateAll(buttons =>
+            new Set(buttons.map(b => b.getBoundingClientRect().top)).size)
+          assert.equal(rows, width >= 940 ? 1 : 2)
         }
         if (id === 'notes') {
           const toggle = btn('目录')

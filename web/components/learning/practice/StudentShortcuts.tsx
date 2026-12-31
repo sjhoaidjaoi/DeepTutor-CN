@@ -3,78 +3,11 @@
 import { Tooltip } from '@/shared/ui/Tooltip'
 import { useId } from 'react'
 import { usePathname } from 'next/navigation'
-import {
-  FlaskConical,
-  GitFork,
-  GraduationCap,
-  Layers,
-  ClipboardList,
-  Trophy,
-  CalendarDays,
-  NotebookPen,
-  Library,
-  FileOutput,
-  Shapes,
-  ChartNoAxesCombined,
-  CalendarClock,
-  BookOpenText,
-  Target,
-  LibraryBig,
-  PenLine,
-  PanelsTopLeft,
-  Users,
-  MessagesSquare,
-  Clapperboard,
-  Settings2,
-  NotebookTabs,
-  FolderOpen,
-  ChevronDown,
-} from 'lucide-react'
-import { homePath, useHomeTool } from './toolNavigation'
+import { ChevronDown, GraduationCap } from 'lucide-react'
+import { useHomeTool } from './toolNavigation'
+import { homePath, studyHref, type StudyTool, type ToolGroup } from './studyTools'
+import { useStudyTools } from './useStudyTools'
 import { scopedUrl } from '@/lib/workspace-scope'
-
-const primary = [
-  [MessagesSquare, '课程对话', '/learning/practice'],
-  ...(process.env.NEXT_PUBLIC_CN_CHAT_HOME === '1'
-    ? [[GitFork, '课件精讲', '/learning/practice#closebook'] as const]
-    : []),
-  [FlaskConical, '科研工作台', '/learning/student#research'],
-  ...(process.env.NEXT_PUBLIC_CN_COMMUNITY === '1'
-    ? [[Users, '学习社区', '/learning/student#community'] as const]
-    : []),
-  [ClipboardList, '四六级真题', '/learning/student#exams'],
-  [Trophy, '竞赛发现', '/learning/student#contests'],
-] as const
-
-const daily = [
-  [NotebookPen, '笔记', '/learning/student#notes'],
-  [Layers, '记忆卡片', '/learning/student#cards'],
-  [CalendarDays, '课表', '/learning/student#schedule'],
-  [Library, '我的资料', '/learning/student#resources'],
-  [CalendarClock, '学习规划', '/learning/student#planning'],
-  [FileOutput, 'PDF 与文档', '/learning/student#documents'],
-  [ChartNoAxesCombined, '成绩与复盘', '/learning/student#growth'],
-  [Shapes, '学习工具', '/learning/student#tools'],
-] as const
-
-const more = [
-  [
-    MessagesSquare,
-    '自由对话',
-    process.env.NEXT_PUBLIC_CN_DIALOG === '1' ? '/learning/practice' : '/chat',
-  ],
-  [BookOpenText, '沉浸阅读', '/learning/reading'],
-  [Clapperboard, '视频学习', '/learning/watching'],
-  [Target, '掌握路径', '/learning/mastery'],
-  [LibraryBig, '书架', '/learning/books'],
-  [PenLine, '协作写作', '/co-writer'],
-  [PanelsTopLeft, '任务看板', '/kanban'],
-  [CalendarDays, '日历', '/calendar'],
-  [Users, '伙伴', '/partners'],
-  [FolderOpen, '资源总览', '/space'],
-  [NotebookTabs, '原版笔记本', '/notebooks'],
-  [Settings2, '个性化', '/personalization'],
-] as const
 
 export function StudentShortcuts({
   compact,
@@ -89,23 +22,38 @@ export function StudentShortcuts({
   const active = useHomeTool(pathname)
   const onHome = pathname === homePath && process.env.NEXT_PUBLIC_CN_CHAT_HOME === '1'
   const id = useId()
-  function links(list: ReadonlyArray<readonly [typeof GraduationCap, string, string]>, small = false) {
-    return list.map(([Icon, title, path]) => {
-      const tool = path.split('#')[1]
-      const inline = onHome && (tool || path === homePath)
+  const tools = useStudyTools()
+  const primary = tools.filter(t => t.group === '学习空间')
+  const daily = tools.filter(t => t.group === '常用工具')
+  function section(group: ToolGroup) {
+    const list = tools.filter(t => t.group === group)
+    if (!list.length) return null
+    return (
+      <details key={group} open={group !== '更多工具'} className="study-tool-group">
+        <summary className="cursor-pointer rounded-lg px-2 py-2 text-xs font-medium text-muted-foreground">
+          {group}
+        </summary>
+        <div className="grid grid-cols-2 gap-1">{links(list, group === '更多工具')}</div>
+      </details>
+    )
+  }
+  function links(list: StudyTool[], small = false) {
+    return list.map(item => {
+      const { icon: Icon, label: title, path } = item
       const selected = active === 'knowledge' || active === 'saved' ? 'resources' : active
-      const current = inline ? (tool ?? '') === selected : path === pathname
+      const current = onHome ? item.id === (selected || 'dialog') : path === pathname
+      const href = studyHref(item, pathname)
       const link = (
         <a
-          key={path}
+          key={item.id}
           aria-label={title}
           aria-current={current ? 'page' : undefined}
-          onClick={(event) => {
+          onClick={event => {
             if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
             if (header) event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover?.()
             close?.()
           }}
-          href={inline ? '#' + (tool ?? 'dialog') : scopedUrl(tool && process.env.NEXT_PUBLIC_CN_CHAT_HOME === '1' ? homePath + '#' + tool : path)}
+          href={scopedUrl(href)}
           className={
             compact
               ? 'dt-nav-icon shrink-0'
@@ -116,11 +64,18 @@ export function StudentShortcuts({
           }
         >
           <Icon size={small ? 15 : 17} strokeWidth={1.75} className="shrink-0" />
-          {!compact && <span className="truncate">{title}</span>}
+          {!compact && (
+            <span className="min-w-0 [overflow-wrap:anywhere]">
+              {title}
+              {item.detail && (
+                <small className="block text-xs text-muted-foreground">{item.detail}</small>
+              )}
+            </span>
+          )}
         </a>
       )
       return compact ? (
-        <Tooltip inlineAnchor label={title} key={path}>
+        <Tooltip inlineAnchor label={title} key={item.id}>
           {link}
         </Tooltip>
       ) : (
@@ -151,11 +106,10 @@ export function StudentShortcuts({
           data-study-tools=""
           className="fixed inset-auto top-[6rem] right-3 m-0 max-h-[70dvh] w-[min(94vw,360px)] overflow-y-auto rounded-2xl border bg-background p-3 text-foreground shadow-lg sm:right-10"
         >
-          <div className="grid grid-cols-2">
-            {links(primary)}
-            {links(daily)}
-          </div>
-          <div className="mt-2 grid grid-cols-2 border-t pt-2">{links(more, true)}</div>
+          {section('学习空间')}
+          {section('课程与复习')}
+          {section('常用工具')}
+          {section('更多工具')}
         </nav>
       </>
     )
@@ -170,14 +124,7 @@ export function StudentShortcuts({
     >
       {!compact && <div className="study-nav-heading">学习空间</div>}
       {links(primary)}
-      {compact ? (
-        links(daily, true)
-      ) : (
-        <>
-          <div className="study-nav-heading">常用工具</div>
-          <div className="grid grid-cols-2">{links(daily, true)}</div>
-        </>
-      )}
+      {compact ? links(daily, true) : section('常用工具')}
     </nav>
   )
 }

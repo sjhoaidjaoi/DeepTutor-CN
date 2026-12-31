@@ -19,7 +19,13 @@ function nextStep(row: Drill) {
   return 'retry'
 }
 
-export function C1Progress({ session, goal }: { session: Pick<Session, 'objectives'>; goal: string }) {
+export function C1Progress({
+  session,
+  goal,
+}: {
+  session: Pick<Session, 'objectives'>
+  goal: string
+}) {
   const { t, i18n } = useTranslation()
   return (
     <div className="grid gap-2 sm:grid-cols-2">
@@ -29,7 +35,13 @@ export function C1Progress({ session, goal }: { session: Pick<Session, 'objectiv
           <section key={key} className="rounded-lg border border-border bg-card p-3">
             <div className="flex flex-wrap items-center justify-between gap-1">
               <strong>
-                {t(key === 'binary' ? 'study.topicBinary' : key === 'stack' ? 'study.topicStack' : 'study.' + key)}
+                {t(
+                  key === 'binary'
+                    ? 'study.topicBinary'
+                    : key === 'stack'
+                      ? 'study.topicStack'
+                      : 'study.' + key
+                )}
               </strong>
               <span className={subdued}>
                 {t('c1.proven')} {info.conditions.length} / 3 · {info.days} {t('c1.days')}
@@ -103,7 +115,7 @@ export function C1Evidence({ session, preview, update }: Props) {
   const current = history.find(r => r.id === selected) ?? history[0] ?? session.last
   if (!current) return null
   return (
-    <div className="space-y-3 rounded-xl border border-border bg-card p-3">
+    <div className="min-w-0 space-y-2 rounded-xl border border-border bg-card p-3 [overflow-wrap:anywhere]">
       <div className="flex flex-wrap items-center gap-2">
         <strong>{t('c1.record')}</strong>
         {history.length > 1 && (
@@ -122,11 +134,6 @@ export function C1Evidence({ session, preview, update }: Props) {
           </select>
         )}
       </div>
-      {session.evidence_counts && (
-        <p className={subdued}>
-          {t('c1.counts', session.evidence_counts)}
-        </p>
-      )}
       <Attempt
         key={current.id + ':' + current.revision}
         row={current}
@@ -134,6 +141,9 @@ export function C1Evidence({ session, preview, update }: Props) {
         preview={preview}
         update={update}
       />
+      {session.evidence_counts && (
+        <p className={subdued}>{t('c1.counts', session.evidence_counts)}</p>
+      )}
     </div>
   )
 }
@@ -144,45 +154,62 @@ function Attempt({ row, session, preview, update }: Props & { row: Drill }) {
   const [reason, setReason] = useState('grading')
   const closed = row.status === 'closed'
   const solution = session.explanation?.id === row.id ? session.explanation : null
+  const objective = row.goal ? session.objectives?.[row.goal] : undefined
+  const next = nextStep(row)
+  const exhausted = objective?.unseen.length === 0 && next !== 'review' && next !== 'source'
+  const grade = !closed
+    ? row.status === 'expired'
+      ? 'c2.ended'
+      : 'c2.skipped'
+    : row.grade === 'correct'
+      ? 'study.correct'
+      : row.grade === 'incorrect'
+        ? 'study.incorrect'
+        : 'c1.grade.' + (row.grade ?? 'unknown')
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2">
-        <strong>{t('study.' + row.condition)}</strong>
-        <span className="rounded-md bg-muted px-2 py-1 text-xs">{t('c1.role.' + row.role)}</span>
-        {closed && (
-          <span role="status">
-            {t(
-              row.grade === 'correct'
-                ? 'study.correct'
-                : row.grade === 'incorrect'
-                  ? 'study.incorrect'
-                  : 'c1.grade.' + row.grade
-            )}
+      <div className="space-y-1 rounded-lg bg-muted/50 p-3" role="status">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <strong className="text-base">{t(grade)}</strong>
+          <span className={subdued}>
+            {t('study.' + row.condition)} · {t('c1.role.' + row.role)}
           </span>
-        )}
-      </div>
-      <Prompt row={row} />
-      {closed && (
-        <p className="break-words">
-          {t('study.answer')} <code>{row.answer}</code>
-        </p>
-      )}
-      <div className="border-l-2 border-primary pl-3 text-sm">
+        </div>
         <p>{t(row.reason === 'assisted' ? 'study.assisted' : 'c1.reason.' + row.reason)}</p>
-        <p className={subdued}>{t('c1.next.' + nextStep(row))}</p>
+        <p className="text-sm font-medium text-primary">
+          {t(exhausted ? 'c1.exhausted' : 'c1.next.' + next)}
+        </p>
+        {!exhausted && next === 'wait' && objective?.next_ms != null && (
+          <p className={subdued}>
+            {t('c1.earliest')} {date(Math.ceil(objective.next_ms / 1000) * 1000, i18n.language)}
+          </p>
+        )}
       </div>
       {row.appealed && row.appeal_reason && (
         <p className={subdued}>
           {t('c1.appealReason')} · {t('c1.category.' + row.appeal_reason)}
         </p>
       )}
-      {preview(row)}
+      <details className="space-y-2">
+        <summary className="cursor-pointer text-sm font-medium">
+          {t('Details')} · {t('study.' + row.condition)}
+        </summary>
+        <Prompt row={row} />
+        {closed && (
+          <p>
+            {t('study.answer')} <code>{row.answer}</code>
+          </p>
+        )}
+        {preview(row)}
+      </details>
       {solution && (
         <div className="space-y-2 rounded-lg bg-muted/60 p-3">
           <strong>
             {t('study.solution')} <code>{solution.solution}</code>
           </strong>
-          {row.role !== 'legacy' && <p>{t('c1.why.' + row.condition)}</p>}
+          {row.role !== 'legacy' && i18n.exists('c1.why.' + row.condition) && (
+            <p>{t('c1.why.' + row.condition)}</p>
+          )}
           <ol className="list-inside list-decimal space-y-1 text-xs">
             {solution.steps.map((step, i) => (
               <li key={i}>

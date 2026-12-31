@@ -1,4 +1,5 @@
 'use client'
+import { ClassroomEntry } from '../classroom/ClassroomBridge'
 
 import { Tooltip } from '@/shared/ui/Tooltip'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
@@ -9,7 +10,6 @@ import {
   uploadLesson,
   type Course,
   type Citation,
-  type CourseProgress,
 } from '@/lib/course-library'
 
 import {
@@ -22,9 +22,9 @@ import {
   chip,
   displayName,
 } from './StudyChat'
-import { Plus, SlidersHorizontal, BookOpenCheck, ArrowUpRight } from 'lucide-react'
+import { SlidersHorizontal, BookOpenCheck, ArrowUpRight } from 'lucide-react'
+import { useQuestionDraft } from './StudyActivity'
 import { useCourseDraft } from './courseBridge'
-import { StudyNext } from './StudyNext'
 import { HomeDialog } from './HomeDialog'
 import { usePhotoQuestion } from './PhotoQuestion'
 
@@ -193,7 +193,6 @@ type Task = {
 }
 type Props = {
   team?: ReactNode
-  progress?: CourseProgress
   onBlock?: (value: boolean) => void
   workspace: string
   course: Course
@@ -213,7 +212,6 @@ function message(e: unknown) {
 export function LiveLesson({
   onBlock,
   team,
-  progress,
   workspace,
   course,
   active,
@@ -224,15 +222,13 @@ export function LiveLesson({
   const path = 'courses/' + course.id + '/lesson'
   const [task, setTask] = useState<Task | null>()
   const desk = useCourseDraft(workspace)
-  const [question, setQuestion] = useState(desk?.question?.slice(0, 500) ?? '')
+  const {question,setQuestion,draft,setDraft,textbook,setTextbook} = useQuestionDraft(workspace,course.id,desk?.question)
   const [reply, setReply] = useState(false)
   const fieldRef = useRef<HTMLTextAreaElement>(null)
   const [minutes, setMinutes] = useState(15)
   const [selected, setSelected] = useState('')
   const [cloud, setCloud] = useState(false)
-  const [textbook, setTextbook] = useState(!!desk?.question)
   const [talking, setTalking] = useState(false)
-  const [draft, setDraft] = useState('')
   const [follow, setFollow] = useState(false)
   const chat = useStudyChat()
   const [settings, setSettings] = useState(false)
@@ -260,7 +256,16 @@ export function LiveLesson({
   const links = course.links.filter(s => !s.unavailable)
   const link = links.find(s => s.id === task?.ref)
   const current = selected && links.some(s => s.id === selected) ? selected : ''
-  const photo = usePhotoQuestion(workspace, course, selected, active, busy, question, setQuestion)
+  function readQuestion(value: string) {
+    setQuestion(value.slice(0, 500))
+    setNotice(value.length > 500 ? '教材问题只带入前 500 字，请核对后发送。' : '')
+    setTextbook(true)
+    setFollow(false)
+    setCloud(false)
+    setSettings(false)
+  }
+  const photo = usePhotoQuestion(workspace, course, selected, active, busy || talking, question, setQuestion,
+    () => { if (course.dialog_model && !textbook) readQuestion(draft) })
   const load = useCallback(async () => {
     const seq = Symbol()
     generation.current = seq
@@ -1002,21 +1007,14 @@ export function LiveLesson({
           <HomeDialog
             workspace={workspace}
             course={course}
-            progress={progress}
             draft={draft}
             setDraft={setDraft}
             busy={busy || talking}
             block={setTalking}
             notice={error || notice}
             upload={upload}
-            read={value => {
-              setQuestion(value.slice(0, 500))
-              setNotice(value.length > 500 ? '教材问题只带入前 500 字，请核对后发送。' : '')
-              setTextbook(true)
-              setFollow(false)
-              setCloud(false)
-              setSettings(false)
-            }}
+            read={readQuestion}
+            photo={photo.composer}
           />
         </>
       )
@@ -1028,11 +1026,17 @@ export function LiveLesson({
         value={question}
         change={setQuestion}
         photo={photo.composer}
-        placeholder={photo.attached ? '可补充问题，或直接发送图片…' : photo.canFollow ? '继续追问，例如“第二步怎么算的？”或“换种方法讲”…' : ready || follow ? '继续追问，或选择一道练习…' : '输入想弄懂的问题…'}
+        upload={!ready && !composing && !photo.attached ? upload : undefined}
+        direct={<>
+            {question.trim() && !answering && !photo.attached && (
+              <ClassroomEntry course={course} entry={{ question }} disabled={busy || photo.pending} />
+            )}
+        </>}
+        placeholder={photo.attached ? '可补充问题，或直接发送图片…' : photo.canFollow ? '继续追问，例如“第二步怎么算的？”或“换种方法讲”…' : ready || follow ? '继续追问，或选择一道练习…' : photo.composer ? '输入问题，或粘贴题目截图…' : '输入想弄懂的问题…'}
         disabled={busy || task === undefined || photo.pending}
         locked={photo.reading || (photo.joint ? photo.invalid : invalidTime)}
         limit={500}
-        action={photo.attached ? '发送图片答题' : photo.joint ? '发送问题' : copy.ask}
+        action={photo.confirmed ? '确认并解答' : photo.attached ? '发送图片答题' : photo.joint ? '发送问题' : copy.ask}
         send={() => {
           if (photo.joint) return void photo.send()
           photo.leave()
@@ -1054,20 +1058,7 @@ export function LiveLesson({
                 返回智能对话
               </button>
             )}
-            {!ready && !composing && !photo.attached && (
-              <Tooltip inlineAnchor label={copy.upload}>
-                <button
-                  type="button"
-                  disabled={busy}
-                  aria-label={copy.upload}
 
-                  className="rounded-full p-2 hover:bg-muted"
-                  onClick={upload}
-                >
-                  <Plus size={18} />
-                </button>
-              </Tooltip>
-            )}
             {ready && visible && !photo.attached && (
               <button
                 type="button"
@@ -1095,7 +1086,7 @@ export function LiveLesson({
                 }}
               >
                 <SlidersHorizontal size={16} />
-                {course.cloud_available && '自测设置'}
+                自测设置
               </button>
             </Tooltip>}
           </>
@@ -1206,13 +1197,6 @@ export function LiveLesson({
                 {displayName(links[0].filename)} · 已关联 {links.length} 处教材
               </button>
             )}
-            {process.env.NEXT_PUBLIC_CN_CHAT_HOME === '1' && (
-              <StudyNext
-                workspace={workspace}
-                progress={progress}
-                training={busy ? undefined : () => chat.show('training')}
-              />
-            )}
           </Welcome>
         )}
         {!photo.latest && !blank && photo.turns}
@@ -1231,6 +1215,9 @@ export function LiveLesson({
         {task?.question && (
           <div data-current-turn={photo.latest ? undefined : ''}>
             <Student>{task.question}</Student>
+            {!question.trim() && !answering && !photo.latest && (
+              <ClassroomEntry course={course} entry={{ question: task.question }} disabled={busy} />
+            )}
           </div>
         )}
         {!blank && <Tutor />}

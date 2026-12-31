@@ -1,5 +1,8 @@
 'use client'
 
+import './studyComposer.css'
+import { ShelfContext } from './StudyNavigation'
+import { StudyLanding, LandingMode } from './StudyLanding'
 import { Tooltip } from '@/shared/ui/Tooltip'
 import {
   createContext,
@@ -11,9 +14,14 @@ import {
   type Ref,
 } from 'react'
 import { HomeSurface } from './toolNavigation'
+import { DailyReviewContext, ReviewSurface } from './DailyReviewContext'
 import { StudentShortcuts } from './StudentShortcuts'
+import { useCoursePanel } from './useCoursePanel'
 import Image from 'next/image'
 import {
+  Paperclip,
+  Ellipsis,
+  Search,
   GraduationCap,
   ArrowUp,
   BookOpen,
@@ -38,7 +46,7 @@ const panels = {
   review: '题库与今日复习',
 }
 export type Panel = keyof typeof panels
-type Context = { team: boolean; switchMode: (team: boolean) => void; show: (panel: Panel) => void }
+type Context = { next?: ReactNode; team: boolean; switchMode: (team: boolean) => void; show: (panel: Panel) => void }
 const ChatContext = createContext<Context | null>(null)
 export const useStudyChat = () => useContext(ChatContext)
 const tool =
@@ -47,6 +55,7 @@ const line = 'mx-auto w-full min-w-0 max-w-[780px] px-3 sm:px-6'
 
 export function StudyFrame({
   children,
+  next,
   selector,
   tools,
   panel,
@@ -56,6 +65,7 @@ export function StudyFrame({
   blocked,
 }: {
   children: ReactNode
+  next?: ReactNode
   selector: ReactNode
   tools: Record<Panel, ReactNode>
   panel: Panel | null
@@ -65,14 +75,45 @@ export function StudyFrame({
   blocked: boolean
 }) {
   const inline = useContext(HomeSurface)
+  const landing = !!useContext(ShelfContext) && inline
+  const daily = useContext(DailyReviewContext)
+  const reviewing = !!daily?.session
+  const closePanel = useCoursePanel(inline,setPanel,locked,blocked || reviewing)
+  const opened = !!panel || reviewing
   const [team, switchMode] = useState(false)
   const modal = useRef<HTMLDialogElement>(null)
+  const previousSession = useRef(false)
+  const bankButton = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     const el = modal.current
     if (!el) return
-    if (panel && !el.open) el.showModal()
-    if (!panel && el.open) el.close()
-  }, [panel])
+    if (opened && !el.open) el.showModal()
+    if (!opened && el.open) el.close()
+    if (previousSession.current && !reviewing) {
+      const target = panel === 'review'
+        ? el.querySelector<HTMLElement>('[data-review-start]:enabled') ??
+          el.querySelector<HTMLElement>('[data-review-import]')
+        : el.parentElement?.querySelector<HTMLElement>('[data-next-action]')
+      const restore = target ?? bankButton.current
+      restore?.focus()
+    }
+    previousSession.current = reviewing
+  }, [opened, reviewing, panel])
+  function close() {
+    if (reviewing) {
+      if (!daily?.saving) daily?.closeSession()
+      return
+    }
+    daily?.cancelStart()
+    closePanel()
+  }
+  useEffect(() => {
+    if (!daily?.starting) return
+    const cancel = daily.cancelStart
+    if (locked) cancel()
+    window.addEventListener('hashchange', cancel)
+    return () => window.removeEventListener('hashchange', cancel)
+  }, [daily, locked])
   return (
     <main
       className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-background text-foreground"
@@ -84,6 +125,11 @@ export function StudyFrame({
           {selector}
           <ChevronDown size={15} className="pointer-events-none absolute right-2" />
         </div>
+        {inline && (
+          <button className="zl-search" type="button" aria-label="搜索学习工具和对话" onClick={() => window.dispatchEvent(new Event('cn-open-search'))}>
+            <Search size={17} />搜索 <kbd>Ctrl K</kbd>
+          </button>
+        )}
         {process.env.NEXT_PUBLIC_CN_CHAT_HOME === '1' ? (
           <StudentShortcuts header />
         ) : (
@@ -106,6 +152,7 @@ export function StudyFrame({
         </Tooltip>
         <Tooltip inlineAnchor label="题库与今日复习">
           <button
+            ref={bankButton}
             type="button"
             className={tool}
             onClick={() => setPanel('review')}
@@ -128,7 +175,8 @@ export function StudyFrame({
           </button>
         </Tooltip>
       </header>
-      <ChatContext.Provider value={{ team, switchMode, show: setPanel }}>
+      {!locked && daily && (!landing || !!empty) && next}
+      <ChatContext.Provider value={{ team, switchMode, show: setPanel, next: landing && daily && next }}>
         {empty ||
           (locked ? (
             <div className={line + ' my-auto text-center'}>
@@ -139,7 +187,7 @@ export function StudyFrame({
                 className={tool + ' text-primary'}
                 onClick={() => setPanel('training')}
               >
-                继续练习
+                返回当前训练
               </button>
             </div>
           ) : (
@@ -148,14 +196,18 @@ export function StudyFrame({
       </ChatContext.Provider>
       <dialog
         ref={modal}
-        aria-label={panel ? panels[panel] : undefined}
-        onCancel={() => setPanel(null)}
+        aria-label={reviewing ? '今日复习' : panel ? panels[panel] : undefined}
+        onCancel={event => {
+          event.preventDefault()
+          close()
+        }}
         onClick={e => {
-          if (e.target === modal.current) setPanel(null)
+          if (!reviewing && e.target === modal.current) close()
         }}
         className="m-auto max-h-[88dvh] w-[min(94vw,760px)] overflow-hidden rounded-3xl border border-border bg-card text-sm text-foreground shadow-2xl backdrop:bg-black/25"
       >
-        <div className="flex max-h-[86dvh] flex-col">
+        {reviewing && <section className="max-h-[86dvh] overflow-y-auto overscroll-contain p-4 sm:p-6">{daily?.sessionView}</section>}
+        <div hidden={reviewing} className="flex max-h-[86dvh] flex-col">
           <div className="flex items-center border-b border-border px-5 py-3">
             <h2 className="mr-auto text-base font-semibold">{panel && panels[panel]}</h2>
             {inline && (panel === 'materials' || panel === 'training') && (
@@ -169,7 +221,7 @@ export function StudyFrame({
               type="button"
               aria-label="关闭面板"
               className={tool}
-              onClick={() => setPanel(null)}
+              onClick={close}
             >
               <X size={18} />
             </button>
@@ -180,7 +232,12 @@ export function StudyFrame({
               key={name}
               className="min-h-0 space-y-4 overflow-y-auto overscroll-contain p-4 [overflow-wrap:anywhere] sm:p-6"
             >
-              {(panel === name || name === 'training') && content}
+              {name === 'review' && panel === 'review' && !reviewing && (
+                <ReviewSurface.Provider value={locked ? 'locked' : 'panel'}>
+                  {content}
+                </ReviewSurface.Provider>
+              )}
+              {name !== 'review' && ((!reviewing && panel === name) || name === 'training') && content}
               {name === 'progress' && (
                 <div className="flex flex-wrap gap-2">
                   <button
@@ -250,6 +307,8 @@ export function ChatPane({
   center?: boolean
   suggestions?: ReactNode
 }) {
+  const chat = useStudyChat()
+  const inline = useContext(ShelfContext)
   const scroll = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const el = scroll.current
@@ -263,7 +322,11 @@ export function ChatPane({
         : 0
     }
   }, [step])
+  if (inline && center && !chat?.team && footer)
+    return <StudyLanding label={label} next={chat?.next} footer={footer} suggestions={suggestions}>{children}</StudyLanding>
   return (
+    <>
+    {chat?.next}
     <section
       aria-label={label}
       data-landing={suggestions ? '' : undefined}
@@ -281,8 +344,32 @@ export function ChatPane({
       </div>
       {suggestions}
     </section>
+    </>
   )
 }
+function MoreActions({ children }: { children: ReactNode }) {
+  const [open,setOpen] = useState(false)
+  const trigger = useRef<HTMLButtonElement>(null)
+  return (
+    <>
+      <button ref={trigger} type="button" aria-label="更多操作" aria-expanded={open}
+        className={tool + ' zl-more'} onClick={() => setOpen(!open)}>
+        <Ellipsis size={18}/>
+      </button>
+      {open && <div role="group" aria-label="其他学习操作" className="zl-options"
+        onKeyDown={e => {
+          if (e.key === 'Escape') {
+            setOpen(false)
+            trigger.current?.focus()
+          }
+        }}
+        onClick={e => { if ((e.target as Element).closest('button')) setOpen(false) }}>
+        {children}
+      </div>}
+    </>
+  )
+}
+
 export function StudyComposer({
   label,
   placeholder,
@@ -299,7 +386,13 @@ export function StudyComposer({
   locked,
   caption,
   photo,
+  upload,
+  mode,
+  direct,
 }: {
+  upload?: () => void
+  mode?: ReactNode
+  direct?: ReactNode
   label: string
   placeholder: string
   value: string
@@ -317,60 +410,17 @@ export function StudyComposer({
   photo?: {
     attached: boolean
     pick: (file: File) => void
+    options?: ReactNode
+    source?: ReactNode
     preview: ReactNode
     button: ReactNode
   }
 }) {
   const chat = useStudyChat()
-  const invalid = disabled || (!value.trim() && !photo?.attached) || locked
-  return (
-    <div className="study-draft space-y-1.5"
-      onDragOver={e => {
-        if (photo && e.dataTransfer.types.includes('Files')) e.preventDefault()
-      }}
-      onDrop={e => {
-        if (!photo || !e.dataTransfer.files.length) return
-        e.preventDefault()
-        if (!disabled) photo.pick(e.dataTransfer.files[0])
-      }}>
-      {extra}
-      <div className="dt-composer-surface rounded-[26px] border border-border bg-card p-2 shadow-[0_1px_2px_rgba(0,0,0,0.025),0_10px_28px_-10px_rgba(0,0,0,0.08)] transition-colors focus-within:border-primary/45">
-        {photo?.preview}
-        <textarea
-          ref={fieldRef}
-          onPaste={e => {
-            const file = photo && Array.from(e.clipboardData.files).find(f => f.type.startsWith('image/'))
-            if (file && photo) {
-              e.preventDefault()
-              photo.pick(file)
-            }
-          }}
-          value={value}
-          aria-label={label}
-          placeholder={placeholder}
-          rows={2}
-          className="block max-h-36 min-h-14 w-full resize-none bg-transparent px-3 pt-2 text-[15px] [field-sizing:content] leading-6 outline-none placeholder:text-muted-foreground"
-          maxLength={limit}
-          disabled={disabled}
-          onChange={e => change(e.target.value)}
-          onKeyDown={e => {
-            if (
-              e.key !== 'Enter' ||
-              e.nativeEvent.isComposing ||
-              e.keyCode === 229 ||
-              e.shiftKey ||
-              e.repeat
-            )
-              return
-            if (answer && !e.ctrlKey && !e.metaKey) return
-            e.preventDefault()
-            if (!invalid) send()
-          }}
-        />
-        <div className="flex items-center gap-1">
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-0.5 max-sm:[&_button]:px-2">
+  const compact = useContext(HomeSurface) && !answer && !chat?.team
+  const extras = (<>
+            {photo?.options}
             {tools}
-            {photo?.button}
             {chat && !answer && (
               <>
                 <button
@@ -408,17 +458,77 @@ export function StudyComposer({
                 </button>
               </>
             )}
+
+  </>)
+  const invalid = disabled || (!value.trim() && !photo?.attached) || locked
+  return (
+    <div className="study-draft space-y-1.5"
+      onDragOver={e => {
+        if (photo && e.dataTransfer.types.includes('Files')) e.preventDefault()
+      }}
+      onDrop={e => {
+        if (!photo || !e.dataTransfer.files.length) return
+        e.preventDefault()
+        if (!disabled) photo.pick(e.dataTransfer.files[0])
+      }}>
+      {extra}
+      {direct}
+      <div className="dt-composer-surface rounded-[26px] border border-border bg-card p-2 shadow-[0_1px_2px_rgba(0,0,0,0.025),0_10px_28px_-10px_rgba(0,0,0,0.08)] transition-colors focus-within:border-primary/45">
+        {photo?.preview}
+        <textarea
+          ref={fieldRef}
+          onPaste={e => {
+            const file = photo && Array.from(e.clipboardData.files).find(f => f.type.startsWith('image/'))
+            if (file && photo) {
+              e.preventDefault()
+              photo.pick(file)
+            }
+          }}
+          value={value}
+          aria-label={label}
+          placeholder={placeholder}
+          rows={2}
+          className="block max-h-36 min-h-14 w-full resize-none bg-transparent px-3 pt-2 text-[15px] [field-sizing:content] leading-6 outline-none placeholder:text-muted-foreground"
+          maxLength={limit}
+          disabled={disabled}
+          onChange={e => change(e.target.value)}
+          onKeyDown={e => {
+            if (
+              e.key !== 'Enter' ||
+              e.nativeEvent.isComposing ||
+              e.keyCode === 229 ||
+              e.shiftKey ||
+              e.repeat
+            )
+              return
+            if (answer && !e.ctrlKey && !e.metaKey) return
+            e.preventDefault()
+            if (!invalid) send()
+          }}
+        />
+        <div className="flex items-center gap-1">
+          <div className={(compact ? 'zl-tools ' : '') + 'flex min-w-0 flex-1 flex-wrap items-center gap-0.5 max-sm:[&_button]:px-2'}>
+            {photo?.button}
+            {upload && (
+              <button type="button" className={tool + ' zl-upload'} aria-label="上传课程资料" disabled={disabled} onClick={upload}>
+                <Paperclip size={18} /><span>上传资料</span>
+              </button>
+            )}
+            {compact ? <MoreActions>{extras}</MoreActions> : extras}
+            {mode}
+            {photo?.source}
           </div>
           <Tooltip inlineAnchor label={action}>
             <button
               type="button"
+              data-confirm={action === "确认并解答" || undefined}
               className="study-send inline-flex h-9 shrink-0 items-center justify-center gap-1 rounded-full bg-primary px-2.5 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-40"
               disabled={invalid}
               aria-label={action}
 
               onClick={() => send()}
             >
-              {answer && action}
+              {(answer || action === '确认并解答') && action}
               <ArrowUp size={18} />
             </button>
           </Tooltip>
@@ -445,6 +555,8 @@ export function Welcome({
   campus?: boolean
   children?: ReactNode
 }) {
+  if (useContext(LandingMode))
+    return children ? <details className="zl-extra"><summary>更多学习操作</summary>{children}</details> : null
   return (
     <div
       className={campus ? 'campus-welcome' : 'study-welcome mx-auto max-w-lg space-y-4 text-center'}

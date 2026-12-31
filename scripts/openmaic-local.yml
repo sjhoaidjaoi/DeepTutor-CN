@@ -1,0 +1,8 @@
+# Local text generation only. No API key or commercial provider.
+providers:
+  local:
+    preset: openai-compatible
+    baseUrl: http://127.0.0.1:11434/v1
+    models: ["qwen2.5:1.5b"]
+slots:
+  llm: "local:qwen2.5:1.5b"

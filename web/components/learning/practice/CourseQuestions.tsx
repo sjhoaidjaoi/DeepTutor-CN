@@ -1,6 +1,7 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { DailyReviewContext } from './DailyReviewContext'
 import { useSearchParams } from 'next/navigation'
 import { useTranslation } from 'react-i18next'
 import { BookOpen, Plus, RefreshCw, Trash2 } from 'lucide-react'
@@ -21,6 +22,8 @@ export function CourseQuestions({ review }: { review?: ReactNode } = {}) {
 function WorkspaceQuestions({ workspace, review }: { workspace: string; review?: ReactNode }) {
   const { t } = useTranslation()
   const [rows, setRows] = useState<Doubt[] | null>(null)
+  const daily = useContext(DailyReviewContext)
+  const [loaded, setLoaded] = useState(false)
   const [selection, select] = useState<CourseKey | null>(null)
   const filter = selection ? group(selection) : ''
   const [editing, setEditing] = useState(false)
@@ -43,6 +46,8 @@ function WorkspaceQuestions({ workspace, review }: { workspace: string; review?:
         setEditing(false)
         setError('')
       } else setError('cnStudy.error')
+    } finally {
+      if (n === sequence.current) setLoaded(true)
     }
   }, [workspace])
 
@@ -95,6 +100,7 @@ function WorkspaceQuestions({ workspace, review }: { workspace: string; review?:
     })
   }
 
+  if (daily && !loaded) return <p role="status" className="p-5 text-sm text-muted-foreground">{t('Loading…')}</p>
   if (!rows && !error) return review ?? null
   const groups = new Map<string, CourseKey>(rows?.map(row => [group(row), row]))
   if (selection) groups.set(filter, selection)

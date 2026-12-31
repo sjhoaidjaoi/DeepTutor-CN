@@ -27,11 +27,13 @@ export function PracticeSession({
   ids,
   questions,
   onClose,
+  onSaving,
   backLabel,
 }: {
   ids?: number[]
   questions?: PracticeRef[]
   onClose: () => void
+  onSaving?: (busy: boolean) => void
   backLabel?: string
 }) {
   const [queue, setQueue] = useState<PracticeRef[]>(
@@ -46,6 +48,10 @@ export function PracticeSession({
   const [nextDue, setNextDue] = useState<number | null>(null)
   const dueDates = useRef(new Map<string, number>())
   const complete = index >= queue.length
+  const resultHeading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (complete) resultHeading.current?.focus()
+  }, [complete])
   return (
     <section className="mx-auto max-w-3xl">
       <div className="mb-5 flex items-center justify-between gap-3">
@@ -71,7 +77,7 @@ export function PracticeSession({
       {complete ? (
         <div className="rounded-2xl border border-border bg-card px-6 py-12 text-center">
           <CheckCircle2 className="mx-auto mb-4 text-emerald-600" size={32} />
-          <h2 className="font-serif text-2xl font-semibold">{t('Practice complete')}</h2>
+          <h2 ref={resultHeading} tabIndex={-1} className="font-serif text-2xl font-semibold">{t('Practice complete')}</h2>
           <p className="mt-3 text-sm text-muted-foreground">
             {t('{{count}} reviews saved. Your next review dates have been updated.', {
               count: saved,
@@ -100,7 +106,10 @@ export function PracticeSession({
           key={`${index}:${queue[index].content_workspace_id}:${queue[index].id}`}
           id={queue[index].id}
           workspaceId={queue[index].content_workspace_id}
-          onBusy={setSaving}
+          onBusy={value => {
+            setSaving(value)
+            onSaving?.(value)
+          }}
           onSaved={(due, rating) => {
             if (rating === 'again') setQueue(current => [...current, current[index]])
             else setSaved(value => value + 1)
@@ -138,6 +147,10 @@ function PracticeTurn({
 }) {
   const { t } = useTranslation()
   const [question, setQuestion] = useState<PracticeQuestion | null>(null)
+  const prompt = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (question) prompt.current?.focus()
+  }, [question])
   const [answer, setAnswer] = useState('')
   const [revealed, setRevealed] = useState(false)
   const [correct, setCorrect] = useState<boolean | null>(null)
@@ -250,7 +263,8 @@ function PracticeTurn({
               </span>
             ))}
           </div>
-          <div className="text-base leading-relaxed">
+          <div ref={prompt} role="heading" aria-level={2} tabIndex={-1}
+            className="rounded-md text-base leading-relaxed focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">
             <Markdown
               learningTextSize={16}
               content={practiceMarkdown(entry.question)}

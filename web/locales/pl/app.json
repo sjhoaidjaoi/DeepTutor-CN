@@ -94,6 +94,7 @@
   "c1.why.mixed": "Szczyt jest po prawej. pop usuwa, top tylko czyta.",
   "c1.why.full": "Pełny stos odrzuca push i zachowuje zawartość. Szczyt jest po prawej.",
   "c1.explain": "Pokaż rozwiązanie",
+  "c1.hintNote": "Po użyciu wskazówki ta próba liczy się tylko jako ćwiczenie, bez samodzielnego zaliczenia.",
   "c1.resetNote": "Otwarcie rozwiązania ponownie rozpoczyna oczekiwanie dla celu bez zmiany odpowiedzi.",
   "c1.appeal": "Poproś o sprawdzenie",
   "c1.cancelAppeal": "Anuluj odwołanie",

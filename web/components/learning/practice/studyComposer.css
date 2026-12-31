@@ -1,0 +1,135 @@
+.study-draft .dt-composer-surface:has(.zl-tools) {
+  container: composer / inline-size;
+  border: 1px solid color-mix(in srgb, var(--primary) 45%, var(--border));
+  box-shadow: 0 8px 32px #275edb0c;
+  padding: 12px 16px;
+  background: var(--card);
+}
+.study-draft .dt-composer-surface:has(.zl-tools):focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 9%, transparent);
+}
+.study-draft .dt-composer-surface:has(.zl-tools) textarea {
+  padding: 6px 4px;
+  font-size: 16px;
+}
+.zl-tools {
+  gap: 4px;
+}
+.study-draft .dt-composer-surface .zl-tools > button {
+  min-height: 44px;
+  min-width: 40px;
+  border-radius: 12px;
+}
+.study-draft .dt-composer-surface button.zl-camera {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 98px;
+  background: color-mix(in srgb, var(--primary) 10%, var(--card));
+  color: var(--primary);
+  font-size: 14px;
+  font-weight: 600;
+  padding: 0 12px;
+  border-radius: 12px;
+}
+.study-draft .dt-composer-surface button.zl-camera:hover {
+  background: color-mix(in srgb, var(--primary) 16%, var(--card));
+}
+.zl-tools .zl-source {
+  margin-left: auto;
+  width: clamp(105px, 26%, 180px);
+  background: transparent;
+  border-color: transparent;
+  font-size: 13px;
+  color: var(--foreground);
+  cursor: pointer;
+  min-height: 40px;
+}
+.zl-tools .zl-source:hover {
+  border-color: var(--border);
+}
+.zl-options {
+  order: 5;
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.zl-options button span.hidden {
+  display: inline !important;
+}
+.zl-options button {
+  min-height: 40px;
+}
+@media (pointer: fine) {
+  .zl-album {
+    display: none;
+  }
+}
+@container composer (max-width:530px) {
+  .zl-tools .zl-upload span {
+    display: none;
+  }
+  .zl-tools {
+    gap: 0;
+  }
+  .study-draft .dt-composer-surface .zl-tools > button {
+    padding: 0 7px;
+  }
+}
+@container composer (max-width:391px) {
+  .zl-tools .zl-source {
+    order: 4;
+    width: 100%;
+    min-height: 32px;
+    padding: 3px 6px;
+  }
+  .zl-tools {
+    align-items: center;
+  }
+  .dt-composer-surface:has(.zl-tools) > div:has(.zl-tools) {
+    align-items: flex-start;
+  }
+}
+@container composer (max-width:255px) {
+  .study-draft .dt-composer-surface .zl-tools > button:not(.zl-camera) {
+    min-width: 33px;
+    padding: 0 5px;
+  }
+  .study-draft .dt-composer-surface button.zl-camera {
+    min-width: 90px;
+    font-size: 13px;
+  }
+}
+.study-draft .dt-composer-surface .study-send[data-confirm] {
+  width: auto;
+  min-width: 94px;
+  padding: 0 9px;
+  font-size: 13px;
+}
+
+.zl-tools .zl-source[aria-label='解答方式'] {
+  width: 104px;
+  font-size: 13px;
+  padding: 3px 7px;
+}
+.zl-tools .zl-options .zl-source {
+  width: auto;
+  max-width: 190px;
+}
+.zl-tools .zl-source + .zl-source {
+  margin-left: 0;
+}
+@container composer (max-width:391px) {
+  .zl-tools .zl-source[aria-label='解答方式'] {
+    margin-left: 0;
+    margin-right: auto;
+    width: 100%;
+  }
+}

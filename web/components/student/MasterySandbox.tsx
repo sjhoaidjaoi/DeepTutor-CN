@@ -98,12 +98,13 @@ export function MasteryHeatmap() {
         自动聚合全局记忆卡、四六级错题与课程知识点，支持配置先修关系并直观区分「假会（高把握误判）」与「真会（隔日无提示复测通过）」。
       </p>
 
-      <div className="sv-metrics">
+      <div className="sv-metrics sv-mastery-filters" role="group" aria-label="按掌握状态筛选">
         {(Object.entries(masteryMeta) as [MasteryState, (typeof masteryMeta)[MasteryState]][]).map(
           ([key, meta]) => (
             <button
               key={key}
               type="button"
+              aria-pressed={filter === key}
               onClick={() => setFilter(filter === key ? 'all' : key)}
               style={{
                 textAlign: 'left',
@@ -116,7 +117,7 @@ export function MasteryHeatmap() {
               }}
             >
               <span style={{ display: 'block', fontSize: 12 }}>{meta.label}</span>
-              <strong style={{ fontSize: 22 }}>{counts[key]}</strong> 项
+              <span><strong style={{ fontSize: 22 }}>{counts[key]}</strong> 项</span>
             </button>
           )
         )}

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useEffectEvent, useState } from 'react'
+import { type ReactNode, useEffect, useEffectEvent, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Execution, Session } from '@/lib/course-library'
 
@@ -23,7 +23,7 @@ function Clock({ run, elapsed, left }: { run: Execution; elapsed: number; left: 
     <div className="flex flex-wrap items-center gap-x-5 gap-y-2 tabular-nums">
       <div>
         <span className={subtle}>{t('c2.remaining')}</span>
-        <strong className="block text-2xl tracking-tight" role="timer">
+        <strong className="block text-2xl tracking-tight" role="timer" aria-label={t('c2.remaining')} aria-live="off">
           {duration(left, true)}
         </strong>
       </div>
@@ -52,24 +52,47 @@ type ExecutionProps = {
   send: Send
   busy: boolean
   disabled: boolean
+  children?: ReactNode
 }
 
 export function C2Execution(props: ExecutionProps) {
   const run = props.session.execution
-  if (!run) return null
-  const key = [run.revision, run.state, run.spent_ms, run.window_ms, run.remaining_ms, run.deadline_remaining_ms].join('-')
+  if (!run) return props.children ?? null
+  const key = [
+    run.revision,
+    run.state,
+    run.spent_ms,
+    run.window_ms,
+    run.remaining_ms,
+    run.deadline_remaining_ms,
+  ].join('-')
   return <TimedExecution key={key} {...props} run={run} />
 }
 
-function TimedExecution({ session, send, busy, disabled, run }: ExecutionProps & { run: Execution }) {
+function TimedExecution({
+  session,
+  send,
+  busy,
+  disabled,
+  run,
+  children,
+}: ExecutionProps & { run: Execution }) {
   const { t } = useTranslation()
   const [elapsed, setElapsed] = useState(0)
+  const tasksId = useId()
   const active = run.state === 'running' || run.state === 'paused'
   const ticking = active || run.state === 'ready'
   const deadline = run.deadline_remaining_ms ?? Infinity
-  const limit = Math.min(run.window_ms ?? Infinity, deadline)
+  const limit = Math.min(
+    run.window_ms ?? Infinity,
+    deadline,
+    run.state === 'running' ? run.remaining_ms : Infinity
+  )
   const expired = ticking && elapsed >= limit
-  const left = Math.min(run.remaining_ms - (run.state === 'running' ? elapsed : 0), deadline - elapsed)
+  const left = Math.min(
+    run.remaining_ms - (run.state === 'running' ? elapsed : 0),
+    deadline - elapsed
+  )
   const sync = useEffectEvent(() => {
     if (busy || (!active && disabled)) return false
     send('resume')
@@ -94,7 +117,14 @@ function TimedExecution({ session, send, busy, disabled, run }: ExecutionProps &
   }, [limit, ticking])
   const labels = (ids: string[]) => ids.map(k => t('study.' + k)).join('、')
   const unavailable = run.source_invalid || run.blocked.includes(run.condition)
-  const canStart = (key: string) => !expired && run.startable.includes(key) && session.minutes[key] * 60000 <= left
+  const canStart = (key: string) =>
+    run.state === 'ready' &&
+    !expired &&
+    !run.source_invalid &&
+    !run.blocked.includes(key) &&
+    run.startable.includes(key) &&
+    session.minutes[key] * 60000 <= left
+  const first = disabled ? undefined : session.saved.find(canStart)
   return (
     <section
       className="min-w-0 space-y-3 rounded-xl border border-border bg-muted/30 p-3"
@@ -102,7 +132,7 @@ function TimedExecution({ session, send, busy, disabled, run }: ExecutionProps &
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <strong>
-          {t('c2.title')} · {t('c2.' + (expired && !active ? 'ended' : run.state))}
+          {t('c2.title')} · {t('c2.' + (expired ? 'ended' : run.state))}
         </strong>
         <span className={subtle}>
           {t('c2.done')} {run.completed.length} /{' '}
@@ -120,7 +150,11 @@ function TimedExecution({ session, send, busy, disabled, run }: ExecutionProps &
           {t('c2.skipped')} · {labels(run.skipped)}
         </p>
       )}
-      {active ? (
+      {expired && active ? (
+        <p role="status">
+          {t('c2.ended')} · {t('study.resume')}
+        </p>
+      ) : active ? (
         <>
           <p className={subtle}>
             {t('study.' + run.condition)} · {t('c2.limit')}
@@ -128,11 +162,11 @@ function TimedExecution({ session, send, busy, disabled, run }: ExecutionProps &
           {unavailable && <p role="alert">{t('c2.lost')}</p>}
           <div className="flex flex-wrap gap-2">
             {run.state === 'running' ? (
-              <button className={btn} disabled={expired} onClick={() => send('pause')}>
+              <button className={btn} onClick={() => send('pause')}>
                 {t('c2.pause')}
               </button>
             ) : (
-              <button className={primary} disabled={unavailable || expired} onClick={() => send('continue')}>
+              <button className={primary} disabled={unavailable} onClick={() => send('continue')}>
                 {t('c2.continue')}
               </button>
             )}
@@ -152,10 +186,13 @@ function TimedExecution({ session, send, busy, disabled, run }: ExecutionProps &
               </p>
             )}
             {session.saved.map((key, i) => (
-              <div key={key} className="flex flex-wrap items-center gap-2">
-                <span className="min-w-0 flex-1 text-sm">
+              <div
+                key={key}
+                className="flex flex-wrap items-center gap-2 border-t border-border pt-2"
+              >
+                <span className="min-w-0 flex-[1_1_9rem] text-sm [overflow-wrap:anywhere]">
                   {i + 1}. {t('study.' + key)}
-                  <span className={'block ' + subtle}>
+                  <span id={tasksId + '-' + key} className={'block ' + subtle}>
                     {session.minutes[key]} {t('study.unit')}
                     {!canStart(key) &&
                       ' · ' +
@@ -169,8 +206,9 @@ function TimedExecution({ session, send, busy, disabled, run }: ExecutionProps &
                   </span>
                 </span>
                 <button
-                  className={primary}
+                  className={first === key ? primary : btn}
                   aria-label={t('c2.begin') + ' · ' + t('study.' + key)}
+                  aria-describedby={tasksId + '-' + key}
                   disabled={disabled || !canStart(key)}
                   onClick={() => send('begin', key)}
                 >
@@ -190,101 +228,7 @@ function TimedExecution({ session, send, busy, disabled, run }: ExecutionProps &
           </>
         )
       )}
+      {(!active || (run.state === 'running' && !expired && !unavailable)) && children}
     </section>
-  )
-}
-
-const deferredReasons = new Set(['deferred', 'dependency', 'tooLong', 'conflicting', 'reduced'])
-
-function disposition(before: number | null, after: number | null, reason: string) {
-  if (after === null) return deferredReasons.has(reason) ? 'deferred' : 'removed'
-  if (before === null) return 'added'
-  return after > before ? 'later' : 'retained'
-}
-
-function Comparison({ comparison }: { comparison: NonNullable<Session['comparison']> }) {
-  const { t } = useTranslation()
-  const { trigger, condition, before_total, after_total, before_budget, remaining, budget, tasks, applied } = comparison
-  return (
-    <section className="space-y-2 rounded-lg border border-border p-3" aria-label={t('c2.comparison')}>
-      <p><strong>{t('c2.comparison')}</strong> · {t(applied ? 'c2.applied' : 'c2.proposed')}</p>
-      <p>{t('c2.trigger.' + trigger, { task: condition ? t('study.' + condition) : '' })}</p>
-      <p className={subtle}>{t('c2.comparisonBudget', { before_total, after_total, remaining, budget })}</p>
-      {before_budget !== undefined && before_budget !== budget && (
-        <p className={subtle}>{t('c2.remainingChange', { before_budget, budget })}</p>
-      )}
-      <ul className="space-y-2">
-        {tasks.map(({ condition: key, minutes, before, after, reason }) => (
-          <li key={key}>
-            <strong>{t('study.' + key)}</strong> · {minutes} {t('study.unit')} ·{' '}
-            {t('c2.disposition.' + disposition(before, after, reason))}
-            <p className={subtle}>
-              {t('c2.positions', { before: before ?? '—', after: after ?? '—' })} ·{' '}
-              {t(after === null ? 'study.' + reason : 'c2.selection.' + reason)}
-            </p>
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
-}
-
-type PlanChanges = Pick<Session,
-  'comparison' | 'plan' | 'diff' | 'execution' | 'minimum' | 'is_exact' | 'retained' |
-  'candidates' | 'gains' | 'personal'
->
-
-export function Changes({ session, newRound }: { session: PlanChanges; newRound: boolean }) {
-  const { t } = useTranslation()
-  const { diff, execution, minimum } = session
-  const labels = (ids: string[]) => ids.map(k => t('study.' + k)).join(' → ')
-  return (
-    <div className="space-y-1 text-sm">
-      {session.comparison && <Comparison comparison={session.comparison} />}
-      {!session.comparison && !!session.plan.length && (
-        <p>
-          <strong>{t('c2.proposed')}</strong> · {labels(session.plan)}
-        </p>
-      )}
-      {!session.comparison && execution && diff && (
-        <div className={subtle}>
-          {newRound && <p>{t('c2.resetNote')}</p>}
-          {!!diff.added.length && (
-            <p>
-              {t('c2.added')} · {labels(diff.added)}
-            </p>
-          )}
-          {!!diff.removed.length && (
-            <p>
-              {t('c2.removed')} · {labels(diff.removed)}
-            </p>
-          )}
-          {diff.reordered && <p>{t('c2.reordered')}</p>}
-          {!diff.added.length && !diff.removed.length && !diff.reordered && <p>{t('c2.same')}</p>}
-        </div>
-      )}
-      {!!minimum && (
-        <p>
-          {t('c2.minimum')} {minimum} {t('study.unit')}
-        </p>
-      )}
-      {session.is_exact === false && (
-        <p>
-          {t('c2.reduced')} {session.retained} / {session.candidates}
-        </p>
-      )}
-      {!!session.gains && !!session.plan.length && (
-        <details className={subtle}>
-          <summary className="cursor-pointer">{t('c2.why')}</summary>
-          <p>{t('c2.rule')}</p>
-          {session.plan.map(k => (
-            <p key={k}>
-              {t('study.' + k)} · {t('c2.gain')} {session.gains?.[k]} ·{' '}
-              {t(session.personal?.includes(k) ? 'c2.personal' : 'c2.template')}
-            </p>
-          ))}
-        </details>
-      )}
-    </div>
   )
 }

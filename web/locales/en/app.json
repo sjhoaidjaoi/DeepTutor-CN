@@ -94,6 +94,7 @@
   "c1.why.mixed": "The right end is the top. pop removes it, while top only reads it.",
   "c1.why.full": "A full stack refuses a push and leaves existing values intact. The top is at the right.",
   "c1.explain": "View solution",
+  "c1.hintNote": "Using a hint makes this attempt practice only. It cannot count as an independent pass.",
   "c1.resetNote": "Viewing a solution restarts the wait for this goal without changing the submitted answer.",
   "c1.appeal": "Request review",
   "c1.cancelAppeal": "Cancel appeal",

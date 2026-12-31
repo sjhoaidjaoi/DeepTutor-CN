@@ -23,13 +23,14 @@ from deeptutor.multi_user.context import get_current_user
 from deeptutor.services.cn_study.store import DoubtStore, RevisionConflict
 from deeptutor.services.path_service import get_path_service
 from deeptutor.services.practice.answers import check_answer
-from deeptutor.services.practice.importing import MAX_BYTES, preview
+from deeptutor.services.practice.importing import MAX_BYTES, normalize_question, preview
 from deeptutor.services.practice.scheduler import Rating, day_bounds
 from deeptutor.services.practice.storage import PracticeStore, ReviewConflict
 from deeptutor.services.session import get_sqlite_session_store
 from deeptutor.services.workspace.context import current_workspace_id
 
 from .question_notebook import NotebookEntryItem
+from .classroom import create_router as classroom_router
 from .student import create_router as student_router
 
 router = APIRouter()
@@ -66,6 +67,7 @@ def _doubts(response: Response) -> DoubtStore:
 
 
 router.include_router(student_router(_doubts))
+router.include_router(classroom_router(_doubts))
 
 
 @router.get("/cn/v1/desk")
@@ -685,6 +687,19 @@ async def photo_question(course_id: str, request: Request, response: Response):
             import base64
             data = json.loads(body)
             continuation = None
+            guidance = "auto"
+            transcribe = False
+            checked = ""
+            if request.headers.get("x-study-joint") == "confirmed" and isinstance(data, dict):
+                guidance = data.pop("guidance", "auto")
+                if guidance not in ("auto", "steps", "hint"):
+                    raise ValueError
+                transcribe = data.pop("transcribe", False)
+                checked = data.pop("checked", "")
+                if (not isinstance(transcribe, bool) or not isinstance(checked, str)
+                        or len(checked) > 3000 or (checked and not checked.strip())
+                        or (checked and transcribe) or ((checked or transcribe) and not data.get("image"))):
+                    raise ValueError
             if (request.headers.get("x-study-joint") == "confirmed"
                     and isinstance(data, dict) and "continuation" in data):
                 continuation = data.pop("continuation")
@@ -704,7 +719,8 @@ async def photo_question(course_id: str, request: Request, response: Response):
             if not raw and not data["question"].strip():
                 raise HTTPException(400)
             from functools import partial
-            stream = _joint_stream(partial(photo_qa.solve, continuation=continuation),
+            stream = _joint_stream(partial(photo_qa.solve, continuation=continuation,
+                                           transcribe=transcribe, checked=checked.strip(), guidance=guidance),
                 (store, course_id, data["book"], data["question"], raw, model), photo_qa.slots)
             streaming = True
             return stream
@@ -1031,6 +1047,28 @@ async def import_template(format: Literal["csv", "xlsx"] = "csv"):
         media_type=media,
         headers={"Content-Disposition": f'attachment; filename="practice-template.{format}"'},
     )
+
+
+class StudyAnswer(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    question: str = Field(min_length=1, max_length=3000)
+    answer: str = Field(min_length=1, max_length=20000)
+    course: str = Field(min_length=1, max_length=100)
+    target: Literal["bank", "mistakes"]
+
+
+@router.post("/study-answer")
+def save_study_answer(payload: StudyAnswer):
+    """Reuse the question bank's scoped import, deduplication and mistake scheduling."""
+    repo = PracticeStore(get_sqlite_session_store().db_path)
+    question = normalize_question({
+        "question": payload.question,
+        "answer": payload.answer,
+        "question_type": "short_answer",
+        "tags": ["拍题问答", payload.course],
+    })
+    token = repo.stage_import("拍题问答", payload.target, [question])
+    return repo.commit_import(token, single_entry=True)
 
 
 @router.post("/import/preview")

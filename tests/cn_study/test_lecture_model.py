@@ -94,3 +94,23 @@ def test_unfinished_stream_is_not_an_answer():
         yield 'data: [DONE]'
     with pytest.raises(lecture.pilot.Stop):
         asyncio.run(lecture.consume(lines(), lambda text: None))
+
+
+def test_catalog_lookup_preserves_explicit_and_existing_paths(tmp_path, monkeypatch):
+    from scripts.lecture_local import catalog_path
+
+    monkeypatch.delenv("DEEPTUTOR_CN_CATALOG_PATH", raising=False)
+    project = tmp_path / "src" / "repo"
+    relative = "data/user/settings/model_catalog.json"
+    local = project / relative
+    previous = tmp_path / relative
+    local.parent.mkdir(parents=True)
+    local.write_text("{}", encoding="utf-8")
+    assert catalog_path(project) == local
+    previous.parent.mkdir(parents=True)
+    previous.write_text("{}", encoding="utf-8")
+    assert catalog_path(project) == previous
+    chosen = tmp_path / "private.json"
+    monkeypatch.setenv("DEEPTUTOR_CN_CATALOG_PATH", str(chosen))
+    assert catalog_path(project) == chosen
+    assert not chosen.exists()
